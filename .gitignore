@@ -1,0 +1,60 @@
+# ==========================================
+# 1. SECRETS & CLÉS API (CRITIQUE)
+# ==========================================
+.env
+.env.*
+!.env.example
+
+# Fichiers MCP contenant vos clés Linear, Sentry, GitHub...
+.mcp.json
+.cursor/mcp.json
+!.mcp.example.json
+
+# ==========================================
+# 2. DÉPENDANCES & GESTIONNAIRES DE PAQUETS
+# ==========================================
+node_modules/
+.pnpm-store/
+npm-debug.log*
+pnpm-debug.log*
+
+# ==========================================
+# 3. MONOREPO, FRAMEWORKS & BUILDS
+# ==========================================
+# Turborepo & Next.js
+.turbo/
+.next/
+out/
+dist/
+build/
+
+# Expo / React Native
+.expo/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# ==========================================
+# 4. OUTILS IA, TESTS & LOGS LOCAUX
+# ==========================================
+# Logs et rapports de tests (Vitest, Playwright, Maestro, Promptfoo)
+coverage/
+playwright-report/
+test-results/
+.promptfoo/
+
+# Paramètres locaux personnels de Claude Code / Cursor
+.claude/settings.local.json
+CLAUDE.local.md
+
+# ==========================================
+# 5. SYSTÈME & ÉDITEURS
+# ==========================================
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
