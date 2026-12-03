@@ -5,3 +5,4 @@ docs/
 **/.next/
 **/.turbo/
 **/coverage/
+**/migrations/meta/
