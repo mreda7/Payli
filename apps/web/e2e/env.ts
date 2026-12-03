@@ -8,3 +8,12 @@ export const WEB_URL = `http://localhost:${String(WEB_PORT)}`;
 export const API_URL = `http://localhost:${String(API_PORT)}`;
 export const E2E_DATABASE_URL =
   process.env['E2E_DATABASE_URL'] ?? 'postgres://payli:payli@localhost:5432/payli_e2e';
+
+/** Nom de la base E2E. Il doit finir par `_e2e` : les tests vident ses tables. */
+export const E2E_DATABASE_NAME = new URL(E2E_DATABASE_URL).pathname.slice(1);
+if (!/^\w+_e2e$/.test(E2E_DATABASE_NAME)) {
+  throw new Error(
+    `E2E_DATABASE_URL doit viser une base dédiée dont le nom finit par « _e2e » ` +
+      `(reçu : « ${E2E_DATABASE_NAME} ») : les tests E2E vident toutes ses tables.`,
+  );
+}

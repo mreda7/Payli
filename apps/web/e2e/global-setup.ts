@@ -1,21 +1,17 @@
 import { migrateUp, migrationsFolder } from '@payli/db/testing';
 import postgres from 'postgres';
 
-import { E2E_DATABASE_URL } from './env';
+import { E2E_DATABASE_NAME, E2E_DATABASE_URL } from './env';
 
 /** Crée la base E2E si besoin et applique toutes les migrations. */
 export default async function globalSetup() {
-  const url = new URL(E2E_DATABASE_URL);
-  const database = url.pathname.slice(1);
-  if (!/^\w+$/.test(database)) {
-    throw new Error(`Nom de base E2E invalide : « ${database} »`);
-  }
-
-  const admin = postgres({ ...connectionOf(url), database: 'postgres', onnotice: () => undefined });
+  // URL complète (TLS, options…) : seule la base change, pour se connecter à `postgres`.
+  const admin = postgres(E2E_DATABASE_URL, { database: 'postgres', onnotice: () => undefined });
   try {
-    const [exists] = await admin`select 1 from pg_database where datname = ${database}`;
+    const [exists] = await admin`select 1 from pg_database where datname = ${E2E_DATABASE_NAME}`;
     if (!exists) {
-      await admin.unsafe(`create database ${database}`);
+      // Nom validé par env.ts (/^\w+_e2e$/) : sûr à interpoler.
+      await admin.unsafe(`create database ${E2E_DATABASE_NAME}`);
     }
   } finally {
     await admin.end();
@@ -27,13 +23,4 @@ export default async function globalSetup() {
   } finally {
     await sql.end();
   }
-}
-
-function connectionOf(url: URL) {
-  return {
-    host: url.hostname,
-    port: Number(url.port || 5432),
-    username: decodeURIComponent(url.username),
-    password: decodeURIComponent(url.password),
-  };
 }
