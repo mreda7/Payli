@@ -1,18 +1,19 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
-# Revue CodeRabbit de Payli (paie des TPE). Règles projet : docs/prd-validated.md.
-language: fr-FR
+# CodeRabbit review for Payli (payroll for French micro-businesses).
+# Project rules: docs/prd-validated.md.
+language: en-US
 tone_instructions: >-
-  Sois direct et factuel. Signale d'abord ce qui peut fausser un bulletin de paie,
-  fuir une donnée personnelle ou casser l'isolation entre entreprises.
+  Be direct and factual. Flag first anything that could produce a wrong payslip,
+  leak personal data or break isolation between companies.
 
 reviews:
   profile: assertive
-  # Un problème bloquant produit « Request changes ». Le check n'est pas requis sur main
-  # (dépôt privé sur GitHub Free) : ne pas merger tant que la demande n'est pas résolue.
+  # A blocking issue produces "Request changes". The check is not required on main
+  # (private repo on GitHub Free): do not merge until the request is resolved.
   request_changes_workflow: true
   high_level_summary: true
-  # Statut « CodeRabbit » sur chaque commit. Il échoue seulement si la revue plante,
-  # pas quand elle trouve un problème (celui-ci passe par « Request changes »).
+  # "CodeRabbit" status on every commit. It fails only if the review itself errors out,
+  # not when it finds an issue (that goes through "Request changes").
   commit_status: true
   fail_commit_status: true
   auto_review:
@@ -28,71 +29,73 @@ reviews:
     title:
       mode: warning
       requirements: >-
-        Conventional Commits avec l'identifiant du PRD en scope et l'identifiant Linear
-        en fin, par exemple « feat(M0-US1-T4): add Cents type (BON-19) ».
+        Conventional Commits with the PRD id as scope and the Linear id at the end,
+        e.g. "feat(M0-US1-T4): add Cents type (BON-19)".
     description:
       mode: warning
 
   path_instructions:
     - path: '**/*'
       instructions: |
-        Règles globales (bloquantes) :
-        - Le NIR (numéro de sécurité sociale), les salaires et tout montant de paie ne sont
-          jamais écrits dans un log (console.*, logger), un message d'erreur renvoyé au client,
-          ni envoyés à Sentry (captureException, breadcrumbs, contexte, tags).
-        - Aucun secret en dur (clé API, mot de passe, URL de base avec identifiants réels).
-        - La taille de la PR reste sous 300 lignes, hors lockfile et fichiers générés :
-          au-delà, demander un découpage sauf justification dans la description.
+        Global rules (blocking):
+        - The NIR (French social security number), salaries and any payroll amount are never
+          written to a log (console.*, logger), to an error message returned to the client,
+          nor sent to Sentry (captureException, breadcrumbs, context, tags).
+        - No hardcoded secrets (API keys, passwords, database URLs with real credentials).
+        - PRs stay under 300 changed lines, excluding the lockfile and generated files:
+          above that, ask for a split unless the description justifies it.
+        - User-facing UI text is in French; code, comments and identifiers may be in English
+          or French.
 
     - path: 'packages/payroll-engine/**'
       instructions: |
-        Moteur de paie : fonctions pures et déterministes. Bloquant si :
-        - un I/O apparaît (fs, réseau, base de données, variables d'environnement, console) ;
-        - Date.now(), new Date() sans argument ou Math.random() est utilisé (la date et les
-          entrées sont toujours passées en paramètre) ;
-        - un montant est un number flottant ou calculé en flottant : l'argent est en Cents
-          (entier) et les taux en Rate, via applyRate / roundHalfUp de @payli/contracts ;
-        - un taux, un plafond (PMSS, SMIC) ou une constante légale est codé en dur au lieu
-          de venir du référentiel de taux (rate_set) passé en entrée.
-        Vérifier que chaque nouvelle règle de calcul a des tests au centime près.
+        Payroll engine: pure, deterministic functions. Blocking if:
+        - any I/O appears (fs, network, database, environment variables, console);
+        - Date.now(), argument-less new Date() or Math.random() is used (dates and inputs
+          are always passed as parameters);
+        - an amount is a floating-point number or computed in floating point: money is
+          Cents (integer) and rates are Rate, via applyRate / roundHalfUp from @payli/contracts;
+        - a rate, a ceiling (PMSS, SMIC) or a legal constant is hardcoded instead of coming
+          from the rate set (rate_set) passed as input.
+        Check that every new calculation rule has cent-exact tests.
 
     - path: 'packages/db/migrations/**'
       instructions: |
-        Chaque migration NNNN_x.sql doit avoir un NNNN_x.down.sql écrit à la main, dans la
-        même PR (bloquant). Le down défait exactement le up, dans l'ordre inverse (tables
-        dépendantes, puis tables référencées, puis types enum et séquences), et ne touche pas
-        à drizzle.__drizzle_migrations. Une migration déjà mergée sur main n'est jamais
-        modifiée. Les tables métier portent une colonne company_id indexée.
+        Every migration NNNN_x.sql must ship a hand-written NNNN_x.down.sql in the same PR
+        (blocking). The down exactly undoes the up, in reverse order (dependent tables, then
+        referenced tables, then enum types and sequences), and never touches
+        drizzle.__drizzle_migrations. A migration already merged on main is never modified.
+        Business tables have an indexed company_id column.
 
     - path: 'packages/contracts/**'
       instructions: |
-        Contrats partagés API ↔ web. Les montants sont des Cents (entiers) et les taux des
-        Rate, jamais des number libres. Tout changement de schéma Zod existant est un
-        changement d'API : vérifier que l'API et le web sont mis à jour dans la même PR.
+        Contracts shared by the API and the web app. Amounts are Cents (integers) and rates
+        are Rate, never plain numbers. Any change to an existing Zod schema is an API change:
+        check that the API and the web app are updated in the same PR.
 
     - path: 'apps/api/**'
       instructions: |
-        API Hono. Bloquant si :
-        - une requête sur une ressource client n'est pas filtrée par le companyId de la
-          session (isolation multi-tenant), y compris pour les lectures par id ;
-        - une entrée (json, query, param) n'est pas validée par un schéma Zod via validate() ;
-        - une route protégée ne vérifie pas la session utilisateur ;
-        - une erreur ne sort pas au format { error: { code, message, details? } }.
-        Vérifier la présence d'un test d'isolation : une entreprise ne lit ni ne modifie
-        les données d'une autre.
+        Hono API. Blocking if:
+        - a query on a customer resource is not filtered by the session's companyId
+          (multi-tenant isolation), including reads by id;
+        - an input (json, query, param) is not validated by a Zod schema via validate();
+        - a protected route does not check the user session;
+        - an error is not returned in the { error: { code, message, details? } } format.
+        Check that an isolation test exists: one company can neither read nor modify
+        another company's data.
 
     - path: 'apps/web/**'
       instructions: |
-        Next.js App Router. Appels API uniquement via le client typé (lib/api.ts), avec les
-        états de chargement et d'erreur gérés. Aucun montant calculé côté web : l'affichage
-        formate des Cents reçus de l'API. Textes de l'interface en français. Un parcours
-        utilisateur modifié doit avoir son test E2E Playwright.
+        Next.js App Router. API calls only through the typed client (lib/api.ts), with
+        loading and error states handled. No amount is computed in the web app: it only
+        formats Cents received from the API. UI text is in French. A changed user journey
+        must have its Playwright E2E test.
 
     - path: '**/*.test.ts'
       instructions: |
-        Tests Vitest : cas nominal, cas limites (zéro, négatif, arrondi au demi-centime,
-        grands montants) et, côté API, isolation entre entreprises. Pas de données
-        personnelles réelles dans les fixtures.
+        Vitest tests: nominal case, edge cases (zero, negative, half-cent rounding, large
+        amounts) and, on the API side, isolation between companies. No real personal data
+        in fixtures.
 
 chat:
   auto_reply: true
