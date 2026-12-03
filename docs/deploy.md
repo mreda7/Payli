@@ -1,0 +1,115 @@
+# Deployment
+
+The web app and the API run on **Scaleway Serverless Containers** (Paris, `fr-par`). The
+database is on **Neon** for now (AWS Frankfurt), then moves to Scaleway before the first real
+customer data.
+
+| Environment | When                                                     | Containers                           | Database                       |
+| ----------- | -------------------------------------------------------- | ------------------------------------ | ------------------------------ |
+| Preview     | Each pull request, once CI passes                        | `payli-api-pr-N`, `payli-web-pr-N`   | Neon branch `preview/pr-N`     |
+| Production  | Each push to `main`, once CI passes and after approval   | `payli-api`, `payli-web`             | `DATABASE_URL` secret          |
+
+> [!IMPORTANT]
+> Neon is a US company. Until production moves to Scaleway, the database holds **fake data
+> only**: no real NIR, salary or employee.
+
+## How a deployment runs
+
+`.github/workflows/deploy.yml`, called by CI after lint, tests and E2E:
+
+1. Builds the `api` and `web` images from the `Dockerfile` and pushes them to the Scaleway
+   registry, tagged with the commit SHA. In production, the web build also creates the Sentry
+   release and uploads the source maps.
+2. Applies the migrations (`pnpm db:migrate`). For a preview, first creates the Neon branch.
+3. Updates the API container, checks `/health`, then updates the web container with the API
+   URL and checks its home page (`scripts/deploy/deploy.sh`).
+4. For a preview, writes the URL in a comment on the pull request.
+
+When the pull request closes, `preview-cleanup.yml` deletes its containers and its branch.
+
+Containers scale to zero when idle: no traffic costs nothing, and the first request after a
+pause takes a few seconds.
+
+## One-time setup
+
+Until the `SCW_CONTAINER_NAMESPACE_ID` variable exists, the deployment jobs are skipped.
+
+### Scaleway
+
+1. In a project, create a **Container Registry** namespace (`fr-par`, private) and a
+   **Serverless Containers** namespace (`fr-par`).
+2. Create an IAM application with full access to Serverless Containers and Container
+   Registry in this project, then an API key for it.
+
+### Neon
+
+1. Create a project in the **AWS Europe Central (Frankfurt)** region, with Postgres 18 if
+   available (the version of CI and `docker-compose.yml`).
+2. Right away, while the database is empty, create a branch named **`preview`**. Previews are
+   created from it, so they start empty and never copy production data.
+3. Copy the **direct** connection string of the `main` branch (host without `-pooler`) and
+   keep `?sslmode=require`. It becomes the production `DATABASE_URL`.
+4. Create an API key.
+
+### GitHub
+
+Settings → Environments:
+
+- `preview`: no rule.
+- `production`: required reviewer (you), deployment branch `main` only.
+
+| Name                          | Kind                   | Where      | Value                                              |
+| ----------------------------- | ---------------------- | ---------- | -------------------------------------------------- |
+| `SCW_ACCESS_KEY`              | secret                 | repository | Scaleway API key                                   |
+| `SCW_SECRET_KEY`              | secret                 | repository | Scaleway API key                                   |
+| `SCW_DEFAULT_PROJECT_ID`      | variable               | repository | Scaleway project ID                                |
+| `SCW_DEFAULT_ORGANIZATION_ID` | variable               | repository | Scaleway organization ID                           |
+| `SCW_REGISTRY`                | variable               | repository | `rg.fr-par.scw.cloud/<registry namespace>`         |
+| `SCW_CONTAINER_NAMESPACE_ID`  | variable               | repository | Serverless Containers namespace ID                 |
+| `NEON_API_KEY`                | secret                 | `preview`  | Neon API key                                       |
+| `NEON_PROJECT_ID`             | variable               | `preview`  | Neon project ID                                    |
+| `DATABASE_URL`                | secret                 | `production` | Direct connection string, `?sslmode=require`     |
+| `SENTRY_DSN`                  | variable (optional)    | repository | EU DSN, as in `.env.example`                       |
+| `SENTRY_TRACES_SAMPLE_RATE`   | variable (optional)    | repository | From 0 to 1                                        |
+
+`SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT_WEB` are already set for the Sentry
+release.
+
+Set the secrets with `gh secret set NAME` (add `--env production` or `--env preview` for an
+environment), which reads the value without echoing it, and the variables with
+`gh variable set NAME`.
+
+## Rollback
+
+Actions → **Rollback production** → Run workflow, after approval:
+
+- `sha`: full SHA of the `main` commit to restore. Its images are in the registry, since every
+  production deployment pushes them.
+- `keep_migrations` (optional): number of migrations to keep. The workflow runs
+  `pnpm db:rollback --to N` after putting back the earlier images. Leave it empty when the
+  bad release added no migration, or when its migrations are additive.
+
+A rollback that reverts migrations can delete data (dropped columns or tables). In production,
+prefer a new corrective migration when the data matters (`packages/db/README.md`).
+
+## Switching the database provider
+
+The code only reads a Postgres URL ([client.ts](../packages/db/src/client.ts)). The places to
+change are marked `DATABASE PROVIDER` in the repository.
+
+**Production** (Neon → Scaleway Managed Database for PostgreSQL, or any Postgres):
+
+1. Create the database at Scaleway (Paris), Postgres 18.
+2. Copy the data: `pg_dump` from Neon, `pg_restore` into Scaleway. With fake data only,
+   starting empty is simpler: the next deployment applies the migrations.
+3. Replace the `DATABASE_URL` secret of the `production` environment: direct connection,
+   `?sslmode=require`. Nothing else changes for production.
+
+**Previews**:
+
+1. In `deploy.yml`, replace the "Preview database (Neon branch)" step with one that creates an
+   empty database for the pull request and exposes its URL as `db_url`, for instance with the
+   `scw` CLI, already installed in the job.
+2. In `preview-cleanup.yml`, replace the "Delete the database (Neon branch)" step with the
+   matching deletion.
+3. Remove `NEON_API_KEY` and `NEON_PROJECT_ID`, then delete the Neon project.

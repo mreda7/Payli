@@ -1,0 +1,86 @@
+name: Rollback production
+
+# Puts back the production images of an earlier commit of main and, if asked, reverts the
+# migrations applied since then. Needs the approval of the production environment.
+# Runbook: docs/deploy.md.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full SHA of the main commit to restore (deployed to production before)
+        required: true
+        type: string
+      keep_migrations:
+        description: Migrations to keep (pnpm db:rollback --to N). Empty keeps the schema as is.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    name: Rollback (production)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.web_url }}
+    # Same group as the production deployment: the two never run at the same time.
+    concurrency:
+      group: deploy-production-main
+      cancel-in-progress: false
+
+    env:
+      SHA: ${{ inputs.sha }}
+      KEEP_MIGRATIONS: ${{ inputs.keep_migrations }}
+      SCW_CONTAINER_NAMESPACE_ID: ${{ vars.SCW_CONTAINER_NAMESPACE_ID }}
+      TURBO_TELEMETRY_DISABLED: 1
+
+    steps:
+      - name: Check the inputs
+        run: |
+          [[ $SHA =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha must be a full commit SHA"; exit 1; }
+          [[ -z $KEEP_MIGRATIONS || $KEEP_MIGRATIONS =~ ^[0-9]+$ ]] ||
+            { echo "::error::keep_migrations must be a whole number"; exit 1; }
+
+      # The current main holds the down files of every migration, including the newest ones.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install the migration tooling
+        run: pnpm install --frozen-lockfile --filter "@payli/db..."
+
+      - uses: scaleway/action-scw@2e34a1eb35cf3cac627f24643a101fea269cbd83 # v0.0.3
+        with:
+          version: v2.68.0
+          save-config: true
+          access-key: ${{ secrets.SCW_ACCESS_KEY }}
+          secret-key: ${{ secrets.SCW_SECRET_KEY }}
+          default-project-id: ${{ vars.SCW_DEFAULT_PROJECT_ID }}
+          default-organization-id: ${{ vars.SCW_DEFAULT_ORGANIZATION_ID }}
+
+      # The earlier code first, then the schema. Additive migrations keep the earlier code
+      # working on the newer schema meanwhile; the reverse is rarely true.
+      - name: Deploy the earlier images
+        id: deploy
+        env:
+          ENVIRONMENT: production
+          API_IMAGE: ${{ vars.SCW_REGISTRY }}/api:${{ inputs.sha }}
+          WEB_IMAGE: ${{ vars.SCW_REGISTRY }}/web-production:${{ inputs.sha }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+          SENTRY_RELEASE: ${{ inputs.sha }}
+          SENTRY_TRACES_SAMPLE_RATE: ${{ vars.SENTRY_TRACES_SAMPLE_RATE }}
+        run: scripts/deploy/deploy.sh
+
+      - name: Revert the migrations
+        if: inputs.keep_migrations != ''
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: pnpm db:rollback --to "$KEEP_MIGRATIONS"

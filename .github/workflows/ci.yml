@@ -6,9 +6,10 @@ on:
     branches: [main]
 
 # Une seule exécution par branche : un nouveau push annule la précédente.
+# Except on main: a production deployment is never cancelled midway.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -118,47 +119,28 @@ jobs:
             apps/web/playwright-report/
           retention-days: 14
 
-  # Sentry release for each commit on main: production build of the web app, whose Sentry
-  # plugin creates the release (named after the commit SHA) and uploads the source maps.
-  # Skipped until the SENTRY_AUTH_TOKEN secret exists. The API needs no source maps: Node
-  # strips TypeScript types in place, so stack traces already point to the right lines.
-  sentry-release:
-    name: Sentry release
+  # Deployments (deploy.yml): skipped until Scaleway is configured (docs/deploy.md).
+  # The production web build also creates the Sentry release and uploads the source maps.
+  preview:
+    name: Preview
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: [ci, e2e]
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: preview
+    secrets: inherit
+
+  production:
+    name: Production
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [ci, e2e]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    env:
-      # Only says whether the secret exists: the token itself is given to the build step
-      # alone, not to checkout or dependency installation.
-      HAS_SENTRY_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
-      TURBO_TELEMETRY_DISABLED: 1
-      NEXT_TELEMETRY_DISABLED: 1
-
-    steps:
-      - name: Sentry not configured
-        if: env.HAS_SENTRY_TOKEN != 'true'
-        run: echo "::notice::SENTRY_AUTH_TOKEN is not set, Sentry release skipped."
-
-      - if: env.HAS_SENTRY_TOKEN == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - if: env.HAS_SENTRY_TOKEN == 'true'
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - if: env.HAS_SENTRY_TOKEN == 'true'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - if: env.HAS_SENTRY_TOKEN == 'true'
-        run: pnpm install --frozen-lockfile
-      - name: Build, release and source maps upload
-        if: env.HAS_SENTRY_TOKEN == 'true'
-        run: pnpm --filter @payli/web build
-        env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
-          SENTRY_PROJECT_WEB: ${{ vars.SENTRY_PROJECT_WEB }}
-          SENTRY_RELEASE: ${{ github.sha }}
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+    secrets: inherit
