@@ -28,7 +28,7 @@ export default defineConfig({
   webServer: [
     {
       name: 'API',
-      command: 'node src/server.ts',
+      command: 'node --import ./src/instrument.ts src/server.ts',
       cwd: fileURLToPath(new URL('../api', import.meta.url)),
       // Prête dès l'écoute : la base E2E n'est créée qu'ensuite, par globalSetup.
       wait: { stdout: /écoute/ },

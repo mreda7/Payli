@@ -1,0 +1,180 @@
+import type { ErrorEvent, StreamedSpanJSON } from '@sentry/core';
+import { describe, expect, it } from 'vitest';
+
+import { FILTERED, scrubEvent, scrubSpan, scrubString, scrubValue } from './scrub.ts';
+
+describe('scrubString', () => {
+  it.each([
+    ['contact jean.dupont+paie@exemple.fr', 'contact [email]'],
+    ['NIR 1 85 05 78 006 084 36 invalide', 'NIR [nir] invalide'],
+    ['nir:185057800608436', 'nir:[nir]'],
+    ['né en Corse : 2 90 12 2A 004 123', 'né en Corse : [nir]'],
+    ['salaire de 2 345,67 € brut', 'salaire de [montant] brut'],
+    ['total 1500.00 EUR', 'total [montant]'],
+    ['formaté 2\u202f345,67\u00a0€', 'formaté [montant]'],
+  ])('masks %s', (input, expected) => {
+    expect(scrubString(input)).toBe(expected);
+  });
+
+  it.each([
+    ['/payroll?salary=2500&page=2', '/payroll?salary=[Filtered]&page=2'],
+    [
+      'https://api.payli.fr/x?grossCents=250000#top',
+      'https://api.payli.fr/x?grossCents=[Filtered]#top',
+    ],
+    ['net=1950;mode=draft', 'net=[Filtered];mode=draft'],
+    ['token=abc&month=2026-11', 'token=[Filtered]&month=2026-11'],
+    // Short exact names after a path, which a greedy name capture would miss.
+    ['/payroll?net=1950&page=2', '/payroll?net=[Filtered]&page=2'],
+    ['GET /employees/42?nir=185057800608436', 'GET /employees/42?nir=[Filtered]'],
+    // Percent-encoded names are decoded before the check; malformed ones are filtered.
+    ['/payroll?%73alary=2500&page=2', '/payroll?%73alary=[Filtered]&page=2'],
+    ['/payroll?%E0%A4%A=1&page=2', '/payroll?%E0%A4%A=[Filtered]&page=2'],
+    // Path segments and messages.
+    // The value runs to the next separator: the rest of the path is dropped too (fail closed).
+    ['/payroll/salary=2500/edit', '/payroll/salary=[Filtered]'],
+    ['calcul refusé net=1950 mois=11', 'calcul refusé net=[Filtered] mois=11'],
+    // A harmless pair must not hide a later sensitive one.
+    ['/payroll/page=2?net=1950', '/payroll/page=2?net=[Filtered]'],
+    ['/payroll/page=2/net=1950', '/payroll/page=2/net=[Filtered]'],
+    ['/x?page=2&month=2026-11?salary=2500', '/x?page=2&month=2026-11?salary=[Filtered]'],
+    // A sensitive value is dropped whole, even when it contains "/" or "?".
+    ['token=ab/cd?ef&page=2', 'token=[Filtered]&page=2'],
+    // Amount boundaries: zero, negative, half cent, large.
+    ['/payroll?netCents=0&month=2026-11', '/payroll?netCents=[Filtered]&month=2026-11'],
+    ['/payroll?amount=-15000&month=2026-11', '/payroll?amount=[Filtered]&month=2026-11'],
+    ['/payroll?salary=2345.675&month=2026-11', '/payroll?salary=[Filtered]&month=2026-11'],
+    ['/payroll?grossCents=9007199254740991&page=2', '/payroll?grossCents=[Filtered]&page=2'],
+  ])('filters sensitive query parameters in %s', (input, expected) => {
+    expect(scrubString(input)).toBe(expected);
+  });
+
+  it('keeps technical values', () => {
+    const text = 'GET /health 503 in 12 ms, trace 4bf92f3577b34da6a3ce929d0e0e4736';
+    expect(scrubString(text)).toBe(text);
+  });
+});
+
+describe('scrubValue', () => {
+  it('filters sensitive keys at any depth, whatever their casing', () => {
+    expect(
+      scrubValue({
+        employee: {
+          NIR: '185057800608436',
+          grossSalaryCents: 250_000,
+          net: 1950,
+          firstName: 'Jean',
+        },
+        lines: [{ montant_brut: 100, label: 'Prime' }],
+        headers: { Authorization: 'Bearer x', Cookie: 'session=y', 'x-auth-token': 'z' },
+        user_email: 'a@b.fr',
+      }),
+    ).toEqual({
+      employee: { NIR: FILTERED, grossSalaryCents: FILTERED, net: FILTERED, firstName: 'Jean' },
+      lines: [{ montant_brut: FILTERED, label: 'Prime' }],
+      headers: { Authorization: FILTERED, Cookie: FILTERED, 'x-auth-token': FILTERED },
+      user_email: FILTERED,
+    });
+  });
+
+  it('drops a subtree too deep to inspect instead of sending it unchecked', () => {
+    let deep: unknown = { info: 'NIR 185057800608436' };
+    for (let level = 0; level < 22; level++) deep = { level: deep };
+    const scrubbed = JSON.stringify(scrubValue(deep));
+    expect(scrubbed).not.toContain('185057800608436');
+    expect(scrubbed).toContain(FILTERED);
+  });
+
+  it('leaves non-sensitive keys and primitives alone', () => {
+    expect(scrubValue({ status: 503, route: '/health', ok: false, nothing: null })).toEqual({
+      status: 503,
+      route: '/health',
+      ok: false,
+      nothing: null,
+    });
+  });
+});
+
+describe('scrubEvent', () => {
+  it('scrubs an error event: body, user, message, exception, breadcrumbs, extra', () => {
+    const event: ErrorEvent = {
+      type: undefined,
+      message: 'Échec pour jean@exemple.fr',
+      exception: { values: [{ type: 'Error', value: 'NIR 185057800608436 refusé' }] },
+      request: {
+        url: 'https://api.payli.fr/employees/page=2?net=1950&email=jean@exemple.fr',
+        data: { nir: '185057800608436', salary: 3000 },
+        headers: { cookie: 'session=abc', 'user-agent': 'Firefox' },
+      },
+      user: { id: 'u_1', email: 'jean@exemple.fr', ip_address: '1.2.3.4' },
+      breadcrumbs: [
+        { message: 'paie de 2 000 € calculée', data: { url: '/payroll', amount: 2000 } },
+      ],
+      extra: { salaireBrutCents: 300_000 },
+      tags: { companyId: 'c_1' },
+    };
+
+    expect(scrubEvent(event)).toEqual({
+      type: undefined,
+      message: 'Échec pour [email]',
+      exception: { values: [{ type: 'Error', value: 'NIR [nir] refusé' }] },
+      request: {
+        url: 'https://api.payli.fr/employees/page=2?net=[Filtered]&email=[Filtered]',
+        data: FILTERED,
+        headers: { cookie: FILTERED, 'user-agent': 'Firefox' },
+      },
+      user: { id: 'u_1' },
+      breadcrumbs: [
+        { message: 'paie de [montant] calculée', data: { url: '/payroll', amount: FILTERED } },
+      ],
+      extra: { salaireBrutCents: FILTERED },
+      tags: { companyId: 'c_1' },
+    });
+  });
+
+  it('does not mutate the original event', () => {
+    const event: ErrorEvent = { type: undefined, user: { id: 'u_1', email: 'a@b.fr' } };
+    scrubEvent(event);
+    expect(event.user?.email).toBe('a@b.fr');
+  });
+});
+
+describe('scrubSpan', () => {
+  it('keeps tracing attributes and filters headers, PII and amounts', () => {
+    const span: StreamedSpanJSON = {
+      trace_id: '0123456789abcdef0123456789abcdef',
+      span_id: '89abcdef01234567',
+      name: 'GET /employees?email=jean@exemple.fr',
+      start_timestamp: 1,
+      status: 'ok',
+      is_segment: true,
+      attributes: {
+        'http.route': '/employees',
+        'http.response.status_code': 200,
+        'url.full': 'http://localhost:3001/employees?email=jean@exemple.fr',
+        'url.path': '/employees/page=2/net=1950',
+        'http.request.header.cookie': ['session=abc'],
+        'http.request.header.authorization': ['Bearer x'],
+        'http.request.header.sentry-trace': ['0123456789abcdef0123456789abcdef-89abcdef01234567-1'],
+        'payroll.netCents': 180_000,
+        companyId: 'c_1',
+      },
+    };
+
+    expect(scrubSpan(span)).toEqual({
+      ...span,
+      name: 'GET /employees?email=[Filtered]',
+      attributes: {
+        'http.route': '/employees',
+        'http.response.status_code': 200,
+        'url.full': 'http://localhost:3001/employees?email=[Filtered]',
+        'url.path': '/employees/page=2/net=[Filtered]',
+        'http.request.header.cookie': FILTERED,
+        'http.request.header.authorization': FILTERED,
+        'http.request.header.sentry-trace': ['0123456789abcdef0123456789abcdef-89abcdef01234567-1'],
+        'payroll.netCents': FILTERED,
+        companyId: 'c_1',
+      },
+    });
+  });
+});

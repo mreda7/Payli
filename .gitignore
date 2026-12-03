@@ -62,3 +62,6 @@ Thumbs.db
 # Next.js (régénéré par next dev / next typegen)
 next-env.d.ts
 *.tsbuildinfo
+
+# Written by `next dev` (instructions for AI agents), not part of the project.
+apps/web/AGENTS.md

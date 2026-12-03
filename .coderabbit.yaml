@@ -45,10 +45,10 @@ reviews:
           written to a log (console.*, logger), to an error message returned to the client,
           nor sent to Sentry (captureException, breadcrumbs, context, tags).
         - No hardcoded secrets (API keys, passwords, database URLs with real credentials).
-        - PRs stay under 300 changed lines, excluding the lockfile and generated files:
-          above that, ask for a split unless the description justifies it.
-        - User-facing UI text is in French; code, comments and identifiers may be in English
-          or French.
+        - PRs stay around 400 changed lines of code at most, excluding tests, the lockfile and
+          generated files: above that, ask for a split unless the description justifies it.
+        - User-facing UI text is in French. New code comments, commit messages and PR
+          descriptions are in English.
 
     - path: 'packages/payroll-engine/**'
       instructions: |
