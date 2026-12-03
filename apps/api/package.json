@@ -1,0 +1,24 @@
+{
+  "name": "@payli/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=../../.env --watch src/server.ts",
+    "start": "node src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.11",
+    "@hono/zod-validator": "0.9.1",
+    "@payli/contracts": "workspace:*",
+    "@payli/db": "workspace:*",
+    "hono": "4.13.23",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "vitest": "5.1.2"
+  }
+}

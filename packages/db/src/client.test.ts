@@ -41,6 +41,10 @@ describe('createDb', () => {
       const rows = await client.db.execute<{ ok: number }>(sql`select 1 as ok`);
       expect(rows[0]?.ok).toBe(1);
     });
+
+    it('ping() résout quand la base répond', async () => {
+      await expect(client.ping()).resolves.toBeUndefined();
+    });
   });
 });
 

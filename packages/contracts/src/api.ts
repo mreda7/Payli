@@ -1,0 +1,36 @@
+/** Contrats transverses de l'API : format d'erreur et healthcheck. */
+import { z } from 'zod';
+
+export const ApiErrorCodeSchema = z.enum([
+  'VALIDATION_ERROR',
+  'UNAUTHORIZED',
+  'FORBIDDEN',
+  'NOT_FOUND',
+  'CONFLICT',
+  'SERVICE_UNAVAILABLE',
+  'INTERNAL_ERROR',
+]);
+export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>;
+
+/** Détail d'une erreur de validation : chemin du champ et message. */
+export const ValidationIssueSchema = z.object({
+  path: z.array(z.union([z.string(), z.number()])),
+  message: z.string(),
+});
+export type ValidationIssue = z.infer<typeof ValidationIssueSchema>;
+
+/** Corps de toute réponse d'erreur : `{ error: { code, message, details? } }`. */
+export const ApiErrorBodySchema = z.object({
+  error: z.object({
+    code: ApiErrorCodeSchema,
+    message: z.string(),
+    details: z.unknown().optional(),
+  }),
+});
+export type ApiErrorBody = z.infer<typeof ApiErrorBodySchema>;
+
+export const HealthResponseSchema = z.object({
+  status: z.literal('ok'),
+  db: z.literal('ok'),
+});
+export type HealthResponse = z.infer<typeof HealthResponseSchema>;
