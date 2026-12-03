@@ -101,7 +101,9 @@ environment), which reads the value without echoing it, and the variables with
 
 ## Rollback
 
-Actions → **Rollback production** → Run workflow, after approval:
+Actions → **Rollback production** → Run workflow, after approval. The rollback ignores
+`DEPLOY_ENABLED` on purpose: it is the emergency exit. What stops it is the approval of the
+`production` environment.
 
 - `sha`: full SHA of the `main` commit to restore. The workflow checks that the commit is on
   `main`, then deploys its `deployed-<sha>` images. A production deployment adds these tags
