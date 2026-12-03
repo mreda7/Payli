@@ -1,7 +1,13 @@
 import { getIsolationScope, type ErrorEvent } from '@sentry/core';
 import { describe, expect, it } from 'vitest';
 
-import { assertEuDsn, parseSampleRate, sentryOptions, tagCompany } from './options.ts';
+import {
+  assertEuDsn,
+  originPattern,
+  parseSampleRate,
+  sentryOptions,
+  tagCompany,
+} from './options.ts';
 import { FILTERED, scrubSpan } from './scrub.ts';
 
 const EU_DSN = 'https://key@o123.ingest.de.sentry.io/456';
@@ -77,5 +83,33 @@ describe('tagCompany', () => {
   it('sets the companyId tag on the isolation scope', () => {
     tagCompany('c_42');
     expect(getIsolationScope().getScopeData().tags).toMatchObject({ companyId: 'c_42' });
+  });
+});
+
+describe('originPattern', () => {
+  const pattern = originPattern('https://api.payli.fr');
+
+  it.each(['https://api.payli.fr', 'https://api.payli.fr/health', 'https://api.payli.fr?x=1'])(
+    'matches %s',
+    (url) => {
+      expect(pattern.test(url)).toBe(true);
+    },
+  );
+
+  it.each([
+    'https://api.payli.fr.evil.test/health',
+    'https://api.payli.fr:8443/health',
+    'http://api.payli.fr/health',
+    'https://evil.test/?next=https://api.payli.fr',
+    'https://apixpayli.fr/health',
+  ])('rejects %s', (url) => {
+    expect(pattern.test(url)).toBe(false);
+  });
+
+  it('keeps the port of a local API', () => {
+    expect(originPattern('http://localhost:3001').test('http://localhost:3001/health')).toBe(true);
+    expect(originPattern('http://localhost:3001').test('http://localhost:30012/health')).toBe(
+      false,
+    );
   });
 });

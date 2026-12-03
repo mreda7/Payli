@@ -47,6 +47,16 @@ export function sentryOptions(env: SentryEnv) {
   };
 }
 
+/**
+ * Matches URLs on the origin of `url` only, for `tracePropagationTargets`. Sentry matches
+ * plain strings as substrings, so https://api.payli.fr would also match
+ * https://api.payli.fr.evil.test and leak trace headers there.
+ */
+export function originPattern(url: string): RegExp {
+  const origin = new URL(url).origin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^${origin}(?:[/?#]|$)`);
+}
+
 /** Tags every event of the current request with the tenant, to filter issues by company. */
 export function tagCompany(companyId: string): void {
   getIsolationScope().setTag('companyId', companyId);

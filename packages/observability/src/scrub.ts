@@ -49,7 +49,9 @@ export function scrubString(value: string): string {
 /** Deep copy of `value` with sensitive keys replaced and strings masked. */
 export function scrubValue(value: unknown, depth = 0): unknown {
   if (typeof value === 'string') return scrubString(value);
-  if (value === null || typeof value !== 'object' || depth > 20) return value;
+  if (value === null || typeof value !== 'object') return value;
+  // Fail closed: a subtree too deep to inspect is dropped rather than sent unchecked.
+  if (depth > 20) return FILTERED;
   if (Array.isArray(value)) return value.map((item) => scrubValue(item, depth + 1));
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => [

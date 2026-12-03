@@ -1,5 +1,5 @@
 /** Sentry on the Next.js server. Off when SENTRY_DSN is unset. */
-import { sentryOptions } from '@payli/observability';
+import { originPattern, sentryOptions } from '@payli/observability';
 import * as Sentry from '@sentry/nextjs';
 
 import { API_URL } from './lib/api';
@@ -16,6 +16,6 @@ if (options) {
     ...options,
     // Trace headers (sentry-trace, baggage) go to our API only, never to third parties:
     // the API continues the same trace.
-    tracePropagationTargets: [API_URL],
+    tracePropagationTargets: [originPattern(API_URL)],
   });
 }

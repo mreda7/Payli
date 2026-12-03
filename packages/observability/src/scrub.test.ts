@@ -44,6 +44,14 @@ describe('scrubValue', () => {
     });
   });
 
+  it('drops a subtree too deep to inspect instead of sending it unchecked', () => {
+    let deep: unknown = { info: 'NIR 185057800608436' };
+    for (let level = 0; level < 22; level++) deep = { level: deep };
+    const scrubbed = JSON.stringify(scrubValue(deep));
+    expect(scrubbed).not.toContain('185057800608436');
+    expect(scrubbed).toContain(FILTERED);
+  });
+
   it('leaves non-sensitive keys and primitives alone', () => {
     expect(scrubValue({ status: 503, route: '/health', ok: false, nothing: null })).toEqual({
       status: 503,

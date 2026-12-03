@@ -130,29 +130,35 @@ jobs:
     timeout-minutes: 15
 
     env:
-      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-      SENTRY_ORG: ${{ vars.SENTRY_ORG }}
-      SENTRY_PROJECT_WEB: ${{ vars.SENTRY_PROJECT_WEB }}
-      SENTRY_RELEASE: ${{ github.sha }}
+      # Only says whether the secret exists: the token itself is given to the build step
+      # alone, not to checkout or dependency installation.
+      HAS_SENTRY_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN != '' }}
       TURBO_TELEMETRY_DISABLED: 1
       NEXT_TELEMETRY_DISABLED: 1
 
     steps:
       - name: Sentry not configured
-        if: env.SENTRY_AUTH_TOKEN == ''
+        if: env.HAS_SENTRY_TOKEN != 'true'
         run: echo "::notice::SENTRY_AUTH_TOKEN is not set, Sentry release skipped."
 
-      - if: env.SENTRY_AUTH_TOKEN != ''
+      - if: env.HAS_SENTRY_TOKEN == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - if: env.SENTRY_AUTH_TOKEN != ''
+        with:
+          persist-credentials: false
+      - if: env.HAS_SENTRY_TOKEN == 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - if: env.SENTRY_AUTH_TOKEN != ''
+      - if: env.HAS_SENTRY_TOKEN == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
-      - if: env.SENTRY_AUTH_TOKEN != ''
+      - if: env.HAS_SENTRY_TOKEN == 'true'
         run: pnpm install --frozen-lockfile
       - name: Build, release and source maps upload
-        if: env.SENTRY_AUTH_TOKEN != ''
+        if: env.HAS_SENTRY_TOKEN == 'true'
         run: pnpm --filter @payli/web build
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT_WEB: ${{ vars.SENTRY_PROJECT_WEB }}
+          SENTRY_RELEASE: ${{ github.sha }}
