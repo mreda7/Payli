@@ -13,6 +13,8 @@ export default tseslint.config(
       '**/.next/**',
       '**/.turbo/**',
       '**/coverage/**',
+      '**/playwright-report/**',
+      '**/test-results/**',
       'docs/**',
       // Composants shadcn/ui générés (vendored) : mis à jour via la CLI, pas à la main.
       'apps/web/components/ui/**',
