@@ -1,0 +1,95 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Revue CodeRabbit de Payli (paie des TPE). Règles projet : docs/prd-validated.md.
+language: fr-FR
+tone_instructions: >-
+  Sois direct et factuel. Signale d'abord ce qui peut fausser un bulletin de paie,
+  fuir une donnée personnelle ou casser l'isolation entre entreprises.
+
+reviews:
+  profile: assertive
+  # Un problème bloquant produit « Request changes » : la PR n'est pas mergée en l'état.
+  request_changes_workflow: true
+  high_level_summary: true
+  commit_status: true
+  fail_commit_status: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - '!pnpm-lock.yaml'
+    - '!**/migrations/meta/**'
+    - '!apps/web/components/ui/**'
+    - '!apps/web/hooks/**'
+    - '!**/next-env.d.ts'
+  pre_merge_checks:
+    title:
+      mode: warning
+      requirements: >-
+        Conventional Commits avec l'identifiant du PRD en scope et l'identifiant Linear
+        en fin, par exemple « feat(M0-US1-T4): add Cents type (BON-19) ».
+    description:
+      mode: warning
+
+  path_instructions:
+    - path: '**/*'
+      instructions: |
+        Règles globales (bloquantes) :
+        - Le NIR (numéro de sécurité sociale), les salaires et tout montant de paie ne sont
+          jamais écrits dans un log (console.*, logger), un message d'erreur renvoyé au client,
+          ni envoyés à Sentry (captureException, breadcrumbs, contexte, tags).
+        - Aucun secret en dur (clé API, mot de passe, URL de base avec identifiants réels).
+        - La taille de la PR reste sous 300 lignes, hors lockfile et fichiers générés :
+          au-delà, demander un découpage sauf justification dans la description.
+
+    - path: 'packages/payroll-engine/**'
+      instructions: |
+        Moteur de paie : fonctions pures et déterministes. Bloquant si :
+        - un I/O apparaît (fs, réseau, base de données, variables d'environnement, console) ;
+        - Date.now(), new Date() sans argument ou Math.random() est utilisé (la date et les
+          entrées sont toujours passées en paramètre) ;
+        - un montant est un number flottant ou calculé en flottant : l'argent est en Cents
+          (entier) et les taux en Rate, via applyRate / roundHalfUp de @payli/contracts ;
+        - un taux, un plafond (PMSS, SMIC) ou une constante légale est codé en dur au lieu
+          de venir du référentiel de taux (rate_set) passé en entrée.
+        Vérifier que chaque nouvelle règle de calcul a des tests au centime près.
+
+    - path: 'packages/db/migrations/**'
+      instructions: |
+        Chaque migration NNNN_x.sql doit avoir un NNNN_x.down.sql écrit à la main, dans la
+        même PR (bloquant). Le down défait exactement le up, dans l'ordre inverse (tables
+        dépendantes, puis tables référencées, puis types enum et séquences), et ne touche pas
+        à drizzle.__drizzle_migrations. Une migration déjà mergée sur main n'est jamais
+        modifiée. Les tables métier portent une colonne company_id indexée.
+
+    - path: 'packages/contracts/**'
+      instructions: |
+        Contrats partagés API ↔ web. Les montants sont des Cents (entiers) et les taux des
+        Rate, jamais des number libres. Tout changement de schéma Zod existant est un
+        changement d'API : vérifier que l'API et le web sont mis à jour dans la même PR.
+
+    - path: 'apps/api/**'
+      instructions: |
+        API Hono. Bloquant si :
+        - une requête sur une ressource client n'est pas filtrée par le companyId de la
+          session (isolation multi-tenant), y compris pour les lectures par id ;
+        - une entrée (json, query, param) n'est pas validée par un schéma Zod via validate() ;
+        - une route protégée ne vérifie pas la session utilisateur ;
+        - une erreur ne sort pas au format { error: { code, message, details? } }.
+        Vérifier la présence d'un test d'isolation : une entreprise ne lit ni ne modifie
+        les données d'une autre.
+
+    - path: 'apps/web/**'
+      instructions: |
+        Next.js App Router. Appels API uniquement via le client typé (lib/api.ts), avec les
+        états de chargement et d'erreur gérés. Aucun montant calculé côté web : l'affichage
+        formate des Cents reçus de l'API. Textes de l'interface en français. Un parcours
+        utilisateur modifié doit avoir son test E2E Playwright.
+
+    - path: '**/*.test.ts'
+      instructions: |
+        Tests Vitest : cas nominal, cas limites (zéro, négatif, arrondi au demi-centime,
+        grands montants) et, côté API, isolation entre entreprises. Pas de données
+        personnelles réelles dans les fixtures.
+
+chat:
+  auto_reply: true
