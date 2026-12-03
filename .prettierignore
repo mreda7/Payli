@@ -9,3 +9,5 @@ docs/
 apps/web/components/ui/
 apps/web/hooks/
 apps/web/next-env.d.ts
+**/playwright-report/
+**/test-results/

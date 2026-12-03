@@ -43,6 +43,10 @@ Avant d'écrire la logique métier, applique la règle *Contract-First* :
 1. Implémente la logique backend dans `apps/api` (routes Hono typées avec `@hono/zod-validator`, instrumentation Sentry si flux critique).
 2. Si le ticket inclut du frontend (`apps/web`), vérifie si des composants UI générés par `v0` existent déjà dans `apps/web/components` et branche-les sur les contrats Zod avec gestion propre des états de chargement et d'erreur.
 3. Garde la Pull Request atomique et lisible (cible < 400 lignes modifiées hors fichiers générés).
+4. **Langue :**
+   - Les commentaires du code (commentaires en ligne, JSDoc, en-têtes de fichier) sont en **anglais**.
+   - Les textes vus par l'utilisateur restent en **français** : interface, messages d'erreur affichés, bulletins PDF et libellés légaux.
+   - Ne réécris pas les commentaires français existants d'un fichier que le ticket ne touche pas pour une autre raison.
 
 ---
 
@@ -65,6 +69,7 @@ Tu n'as PAS le droit de passer à l'étape 6 tant que toutes les vérifications 
    Refs BON-16
    ```
    - **Aucune ligne d'attribution** : ni `Co-Authored-By`, ni mention de Claude, de l'auteur ou d'un outil, dans les commits comme dans les PR.
+   - **En anglais** : messages de commit, titre et description de la PR. La description devient le message du commit squashé.
 2. Pousse la branche sur GitHub (`git push -u origin HEAD`).
 3. Ouvre la Pull Request sur GitHub (via `gh pr create` si `gh` est disponible, sinon affiche le lien exact `https://github.com/<owner>/<repo>/compare/main...<gitBranchName>?expand=1` pour la créer en 1 clic).
    - **Titre = futur message du commit squashé**, au format Conventional Commits avec l'identifiant Linear : `feat(M0-US1-T1): description claire (BON-16)`.
