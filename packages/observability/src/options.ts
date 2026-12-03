@@ -42,6 +42,8 @@ export function sentryOptions(env: SentryEnv) {
     release: env.release || undefined,
     tracesSampleRate: parseSampleRate(env.tracesSampleRate),
     sendDefaultPii: false,
+    // Explicit, so that spans always go through beforeSendSpan even if the SDK default changes.
+    traceLifecycle: 'stream' as const,
     beforeSend: <T extends Event>(event: T) => scrubEvent(event),
     beforeSendSpan: scrubSpan,
   };
