@@ -12,6 +12,9 @@ reviews:
   # (private repo on GitHub Free): do not merge until the request is resolved.
   request_changes_workflow: true
   high_level_summary: true
+  # Summary goes in the walkthrough comment, never in the PR description: the description
+  # becomes the squash commit message on main.
+  high_level_summary_in_walkthrough: true
   # "CodeRabbit" status on every commit. It fails only if the review itself errors out,
   # not when it finds an issue (that goes through "Request changes").
   commit_status: true

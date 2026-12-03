@@ -64,10 +64,11 @@ Tu n'as PAS le droit de passer à l'étape 6 tant que toutes les vérifications 
 
    Refs BON-16
    ```
+   - **Aucune ligne d'attribution** : ni `Co-Authored-By`, ni mention de Claude, de l'auteur ou d'un outil, dans les commits comme dans les PR.
 2. Pousse la branche sur GitHub (`git push -u origin HEAD`).
 3. Ouvre la Pull Request sur GitHub (via `gh pr create` si `gh` est disponible, sinon affiche le lien exact `https://github.com/<owner>/<repo>/compare/main...<gitBranchName>?expand=1` pour la créer en 1 clic).
    - **Titre = futur message du commit squashé**, au format Conventional Commits avec l'identifiant Linear : `feat(M0-US1-T1): description claire (BON-16)`.
-   - **Description** : `Closes BON-16` (l'identifiant **officiel Linear**, jamais l'identifiant du PRD) et un résumé clair des tests effectués.
+   - **Description** : `Closes BON-16` (l'identifiant **officiel Linear**, jamais l'identifiant du PRD) et un résumé clair des tests effectués. La description devient le message du commit squashé : n'y mets aucune ligne « Generated with », et vérifie avant le merge qu'aucun bloc généré par CodeRabbit (« Summary by CodeRabbit ») n'y a été ajouté.
    - **Merge** : la PR est mergée en **squash** (un seul commit sur `main`) par l'utilisateur, jamais par toi. Le dépôt supprime la branche distante automatiquement après le merge. Si l'utilisateur te demande de merger, utilise `gh pr merge --squash --delete-branch`.
 4. Utilise le MCP `linear` pour passer l'issue officielle (ex. `BON-16`) au statut **"In Review"**, puis ajoute un commentaire résumant l'implémentation, avec le lien de la PR.
 5. Présente un résumé concis de ce qui a été fait et indique les éventuelles commandes manuelles à lancer (ex. `docker compose up -d`, migration DB).
