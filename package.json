@@ -16,7 +16,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:generate": "pnpm --filter @payli/db db:generate",
-    "db:migrate": "pnpm --filter @payli/db db:migrate"
+    "db:migrate": "pnpm --filter @payli/db db:migrate",
+    "db:rollback": "pnpm --filter @payli/db db:rollback",
+    "db:check-reversible": "pnpm --filter @payli/db db:check-reversible"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -54,6 +54,9 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
+      # Base vide : toutes les up → toutes les down → toutes les up (schéma identique).
+      - name: Migrations réversibles
+        run: pnpm db:check-reversible
       - name: Migrations sur le Postgres de CI
         run: pnpm db:migrate
       - run: pnpm test

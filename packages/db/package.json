@@ -10,7 +10,9 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:rollback": "node scripts/rollback.ts",
+    "db:check-reversible": "node scripts/check-reversible.ts"
   },
   "dependencies": {
     "drizzle-orm": "0.45.4",
