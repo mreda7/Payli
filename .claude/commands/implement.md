@@ -42,7 +42,7 @@ Avant d'écrire la logique métier, applique la règle *Contract-First* :
 ### Étape 4 : Implémentation & Intégration UI
 1. Implémente la logique backend dans `apps/api` (routes Hono typées avec `@hono/zod-validator`, instrumentation Sentry si flux critique).
 2. Si le ticket inclut du frontend (`apps/web`), vérifie si des composants UI générés par `v0` existent déjà dans `apps/web/components` et branche-les sur les contrats Zod avec gestion propre des états de chargement et d'erreur.
-3. Garde la Pull Request atomique et lisible (cible < 400 lignes modifiées hors fichiers générés).
+3. Garde la Pull Request atomique et lisible : environ 400 lignes de code modifiées au plus, sans compter les tests, les lockfiles ni les fichiers générés. Au-delà, justifie le dépassement dans la description de la PR. Cette règle du PRD prime sur le « ≤ 300 lignes » encore écrit dans certains tickets.
 4. **Langue :**
    - Les commentaires du code (commentaires en ligne, JSDoc, en-têtes de fichier) sont en **anglais**.
    - Les textes vus par l'utilisateur restent en **français** : interface, messages d'erreur affichés, bulletins PDF et libellés légaux.
