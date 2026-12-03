@@ -1,28 +1,37 @@
 /**
  * Environnement E2E : ports et base dédiés, pour ne jamais toucher à la base de dev.
  * E2E_DATABASE_URL peut être surchargée (CI) ; la base est créée si elle n'existe pas.
+ * La base doit être jetable et réservée à une seule exécution à la fois : les tests
+ * vident toutes ses tables (pas de verrou entre deux exécutions concurrentes).
  */
 export const WEB_PORT = 3100;
 export const API_PORT = 3101;
 export const WEB_URL = `http://localhost:${String(WEB_PORT)}`;
 export const API_URL = `http://localhost:${String(API_PORT)}`;
+
+/**
+ * Valide l'URL de la base E2E et renvoie le nom de la base. Refuse :
+ * - un nom qui ne finit pas par `_e2e` (minuscules : Postgres replie les identifiants) ;
+ * - un paramètre `database` / `dbname`, que postgres-js ferait primer sur le chemin :
+ *   la base réellement vidée pourrait alors différer de celle validée.
+ */
+export function parseE2eDatabaseUrl(raw: string): string {
+  const url = new URL(raw);
+  for (const param of ['database', 'dbname']) {
+    if (url.searchParams.has(param)) {
+      throw new Error(`E2E_DATABASE_URL ne doit pas contenir de paramètre « ${param} ».`);
+    }
+  }
+  const name = url.pathname.slice(1);
+  if (!/^[a-z0-9_]+_e2e$/.test(name)) {
+    throw new Error(
+      `E2E_DATABASE_URL doit viser une base dédiée dont le nom, en minuscules, finit par ` +
+        `« _e2e » (reçu : « ${name} ») : les tests E2E vident toutes ses tables.`,
+    );
+  }
+  return name;
+}
+
 export const E2E_DATABASE_URL =
   process.env['E2E_DATABASE_URL'] ?? 'postgres://payli:payli@localhost:5432/payli_e2e';
-
-const url = new URL(E2E_DATABASE_URL);
-// postgres-js laisse un paramètre `?database=` remplacer la base du chemin : refusé, sinon
-// la base réellement vidée pourrait différer de celle validée ci-dessous.
-for (const param of ['database', 'dbname']) {
-  if (url.searchParams.has(param)) {
-    throw new Error(`E2E_DATABASE_URL ne doit pas contenir de paramètre « ${param} ».`);
-  }
-}
-
-/** Nom de la base E2E. Il doit finir par `_e2e` : les tests vident ses tables. */
-export const E2E_DATABASE_NAME = url.pathname.slice(1);
-if (!/^\w+_e2e$/.test(E2E_DATABASE_NAME)) {
-  throw new Error(
-    `E2E_DATABASE_URL doit viser une base dédiée dont le nom finit par « _e2e » ` +
-      `(reçu : « ${E2E_DATABASE_NAME} ») : les tests E2E vident toutes ses tables.`,
-  );
-}
+export const E2E_DATABASE_NAME = parseE2eDatabaseUrl(E2E_DATABASE_URL);
