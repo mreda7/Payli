@@ -37,8 +37,15 @@ export default async function globalSetup() {
     await admin.end();
   }
 
-  // Connexion gardée ouverte pendant toute l'exécution : elle porte le verrou.
-  const lock = postgres(E2E_DATABASE_URL, { max: 1, onnotice: () => undefined });
+  // Connexion gardée ouverte pendant toute l'exécution : elle porte le verrou. Ni
+  // l'inactivité ni la durée de vie (30 à 60 min par défaut) ne doivent la recycler, sinon
+  // le verrou serait relâché en cours de route : ces options priment sur l'URL et l'env.
+  const lock = postgres(E2E_DATABASE_URL, {
+    max: 1,
+    idle_timeout: null,
+    max_lifetime: null,
+    onnotice: () => undefined,
+  });
   const [row] = await lock<{ acquired: boolean }[]>`
     select pg_try_advisory_lock(hashtext(${LOCK_KEY})) as acquired`;
   if (!row?.acquired) {
