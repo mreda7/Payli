@@ -1,0 +1,101 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit review for Payli (payroll for French micro-businesses).
+# Project rules: docs/prd-validated.md.
+language: en-US
+tone_instructions: >-
+  Be direct and factual. Flag first anything that could produce a wrong payslip,
+  leak personal data or break isolation between companies.
+
+reviews:
+  profile: assertive
+  # A blocking issue produces "Request changes". The check is not required on main
+  # (private repo on GitHub Free): do not merge until the request is resolved.
+  request_changes_workflow: true
+  high_level_summary: true
+  # "CodeRabbit" status on every commit. It fails only if the review itself errors out,
+  # not when it finds an issue (that goes through "Request changes").
+  commit_status: true
+  fail_commit_status: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - '!pnpm-lock.yaml'
+    - '!**/migrations/meta/**'
+    - '!apps/web/components/ui/**'
+    - '!apps/web/hooks/**'
+    - '!**/next-env.d.ts'
+  pre_merge_checks:
+    title:
+      mode: warning
+      requirements: >-
+        Conventional Commits with the PRD id as scope and the Linear id at the end,
+        e.g. "feat(M0-US1-T4): add Cents type (BON-19)".
+    description:
+      mode: warning
+
+  path_instructions:
+    - path: '**/*'
+      instructions: |
+        Global rules (blocking):
+        - The NIR (French social security number), salaries and any payroll amount are never
+          written to a log (console.*, logger), to an error message returned to the client,
+          nor sent to Sentry (captureException, breadcrumbs, context, tags).
+        - No hardcoded secrets (API keys, passwords, database URLs with real credentials).
+        - PRs stay under 300 changed lines, excluding the lockfile and generated files:
+          above that, ask for a split unless the description justifies it.
+        - User-facing UI text is in French; code, comments and identifiers may be in English
+          or French.
+
+    - path: 'packages/payroll-engine/**'
+      instructions: |
+        Payroll engine: pure, deterministic functions. Blocking if:
+        - any I/O appears (fs, network, database, environment variables, console);
+        - Date.now(), argument-less new Date() or Math.random() is used (dates and inputs
+          are always passed as parameters);
+        - an amount is a floating-point number or computed in floating point: money is
+          Cents (integer) and rates are Rate, via applyRate / roundHalfUp from @payli/contracts;
+        - a rate, a ceiling (PMSS, SMIC) or a legal constant is hardcoded instead of coming
+          from the rate set (rate_set) passed as input.
+        Check that every new calculation rule has cent-exact tests.
+
+    - path: 'packages/db/migrations/**'
+      instructions: |
+        Every migration NNNN_x.sql must ship a hand-written NNNN_x.down.sql in the same PR
+        (blocking). The down exactly undoes the up, in reverse order (dependent tables, then
+        referenced tables, then enum types and sequences), and never touches
+        drizzle.__drizzle_migrations. A migration already merged on main is never modified.
+        Business tables have an indexed company_id column.
+
+    - path: 'packages/contracts/**'
+      instructions: |
+        Contracts shared by the API and the web app. Amounts are Cents (integers) and rates
+        are Rate, never plain numbers. Any change to an existing Zod schema is an API change:
+        check that the API and the web app are updated in the same PR.
+
+    - path: 'apps/api/**'
+      instructions: |
+        Hono API. Blocking if:
+        - a query on a customer resource is not filtered by the session's companyId
+          (multi-tenant isolation), including reads by id;
+        - an input (json, query, param) is not validated by a Zod schema via validate();
+        - a protected route does not check the user session;
+        - an error is not returned in the { error: { code, message, details? } } format.
+        Check that an isolation test exists: one company can neither read nor modify
+        another company's data.
+
+    - path: 'apps/web/**'
+      instructions: |
+        Next.js App Router. API calls only through the typed client (lib/api.ts), with
+        loading and error states handled. No amount is computed in the web app: it only
+        formats Cents received from the API. UI text is in French. A changed user journey
+        must have its Playwright E2E test.
+
+    - path: '**/*.test.ts'
+      instructions: |
+        Vitest tests: nominal case, edge cases (zero, negative, half-cent rounding, large
+        amounts) and, on the API side, isolation between companies. No real personal data
+        in fixtures.
+
+chat:
+  auto_reply: true
