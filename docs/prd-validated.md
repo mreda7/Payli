@@ -9,7 +9,7 @@
 
 - **ID des tâches** : `M{milestone}-US{story}-T{n}`.
 - **Types de tâches** : Schéma Drizzle + migration réversible (`db`), Contrat Zod (`backend`), API Hono (`backend`), UI v0/shadcn (`frontend`), Tests Vitest et E2E Playwright (`tests`), Evals Promptfoo (`evals`), CI/CD, CodeRabbit, Sentry (`devops`).
-- **Argent** : `bigint` en centimes côté base, `number` entier côté TypeScript (`Cents`). Les taux sont stockés en `numeric(7,4)` et manipulés en basis points ×100 (entier) ou avec `decimal.js`. Le choix sera arrêté dans M0-US1-T4.
+- **Argent** : `bigint` en centimes côté base, `number` entier côté TypeScript (`Cents`). Les taux sont stockés en `numeric(7,4)` (pourcentage) et manipulés en TypeScript comme un entier `Rate` en millionièmes, soit des basis points ×100 (6,90 % = 69 000). Le calcul `base × taux` se fait en `bigint`, sans `decimal.js`. L'arrondi au centime se fait au demi supérieur, symétrique pour les montants négatifs. Décision prise dans M0-US1-T4, voir `packages/contracts/src/money.ts`.
 - **Definition of Done** (pour toute PR) : lint et typecheck verts, tests Vitest verts, PR ≤ 300 lignes, contrat Zod à jour si l'API change, **review CodeRabbit sans commentaire bloquant**, **migration réversible** (up et down testés en CI) si le schéma change, **E2E Playwright vert** si un parcours utilisateur est touché.
 
 ### Barrière déterministe et IA
