@@ -7,9 +7,12 @@ tone_instructions: >-
 
 reviews:
   profile: assertive
-  # Un problème bloquant produit « Request changes » : la PR n'est pas mergée en l'état.
+  # Un problème bloquant produit « Request changes ». Le check n'est pas requis sur main
+  # (dépôt privé sur GitHub Free) : ne pas merger tant que la demande n'est pas résolue.
   request_changes_workflow: true
   high_level_summary: true
+  # Statut « CodeRabbit » sur chaque commit. Il échoue seulement si la revue plante,
+  # pas quand elle trouve un problème (celui-ci passe par « Request changes »).
   commit_status: true
   fail_commit_status: true
   auto_review:
