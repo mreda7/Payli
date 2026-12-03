@@ -7,18 +7,39 @@ import type { Event, StreamedSpanJSON } from '@sentry/core';
 
 export const FILTERED = '[Filtered]';
 
-// Keys matched exactly, once lowercased with separators removed (too short to match inside other keys).
-const EXACT_KEYS = new Set(['nir', 'ssn', 'brut', 'net', 'gross', 'body', 'cookies']);
-// Keys matched anywhere in the normalized key (salaryCents, montant_brut, user_email, x-auth-token…).
+// Words that make a key sensitive on their own. Keys are split into words first
+// (netPay -> net, pay; payroll.grossPay -> payroll, gross, pay; filter[net] -> filter, net),
+// so short words match exactly and never inside longer ones (network, payload, prime time).
+const SENSITIVE_WORDS = new Set([
+  'nir',
+  'ssn',
+  'secu',
+  'brut',
+  'net',
+  'gross',
+  'pay',
+  'prime',
+  'rib',
+  'body',
+  'cookies',
+]);
+// Fragments that make a key sensitive anywhere in it (salaryCents, montant_brut, user_email…).
 const KEY_FRAGMENTS = [
   'salaire',
   'salary',
+  'salaries',
+  'wage',
   'montant',
   'amount',
   'cents',
   'paie',
   'payslip',
   'remuneration',
+  'cotisation',
+  'imposable',
+  'bonus',
+  'securitesociale',
+  'socialsecurity',
   'mail',
   'password',
   'motdepasse',
@@ -30,56 +51,89 @@ const KEY_FRAGMENTS = [
   'apikey',
 ];
 
-// key=value pairs in URLs, query strings, path segments or messages: filtered by name,
-// like object keys, since their values carry no marker a pattern could catch. Only the
-// name is matched, so a harmless value can never hide a later pair (page=2?net=1950).
-const PARAM_NAME = /(^|[?&;/\s])([^=&;#?/\s]+)=/g;
-// A sensitive value is dropped up to the next pair separator, across "/" and "?" (fail closed).
-const VALUE_END = /[&;#\s]/;
+// "key=value" and "key: value" pairs inside strings: URLs, query strings, path segments,
+// log messages, JSON or Python-style dicts. Only the key is matched, wherever it starts
+// (after any character that cannot be part of a key), so a harmless pair can never hide
+// a later sensitive one. Keys may be quoted, dotted, bracketed or percent-encoded.
+const PAIR_KEY = /(?<![\w%.[\]-])(["']?)([\w%.[\]-]+)\1\s*[=:]\s*/g;
+// A quoted sensitive value is dropped up to its closing quote.
+const QUOTED_VALUE = /^(["'])[\s\S]*?(?:\1|$)/;
+// An unquoted sensitive value is dropped up to the next pair separator, across "/" and "?"
+// (fail closed), keeping decimals and digit groups together: "1950,50", "2 345,67".
+const UNQUOTED_VALUE = /^(?:[^&;,#\s})\]|"']|,(?=\d))*(?:[^\S\n]+\d(?:[\d.]|,(?=\d))*)*/;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 // French social security number (NIR): sex, year, month, department (incl. 2A/2B), commune, order, optional key.
 const NIR = /\b[1-478]\s?\d{2}\s?\d{2}\s?(?:\d{2}|2[AB])\s?\d{3}\s?\d{3}(?:\s?\d{2})?\b/gi;
 // Euro amounts written in free text: "1 234,56 €", "2500.00 EUR".
 const EURO_AMOUNT = /\d[\d\s.,]*\s?(?:€|EUR\b)/gi;
 
-function isSensitiveKey(key: string): boolean {
-  const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return EXACT_KEYS.has(normalized) || KEY_FRAGMENTS.some((part) => normalized.includes(part));
+/** Splits a key into lowercase words: "payroll.grossPay" -> ["payroll", "gross", "pay"]. */
+function keyWords(key: string): string[] {
+  return key
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
 }
 
-/** Decodes a percent-encoded parameter name (%73alary → salary); undefined if malformed. */
-function decodeName(name: string): string | undefined {
+function isSensitiveKey(key: string): boolean {
+  const words = keyWords(key);
+  const joined = words.join('');
+  return (
+    words.some((word) => SENSITIVE_WORDS.has(word)) ||
+    KEY_FRAGMENTS.some((part) => joined.includes(part))
+  );
+}
+
+/** Decodes percent-encoding (%73alary -> salary); undefined if malformed. */
+function decode(text: string): string | undefined {
   try {
-    return decodeURIComponent(name.replace(/\+/g, ' '));
+    return decodeURIComponent(text.replace(/\+/g, ' '));
   } catch {
     return undefined;
   }
 }
 
-/** Replaces the values of sensitive key=value pairs with FILTERED. */
-function filterParams(value: string): string {
+/** Replaces the values of sensitive key=value and key: value pairs with FILTERED. */
+function filterPairs(value: string): string {
   let result = '';
   let copiedUpTo = 0;
-  for (const match of value.matchAll(PARAM_NAME)) {
-    const valueStart = match.index + match[0].length;
-    // Names found inside a value already dropped are skipped.
+  for (const match of value.matchAll(PAIR_KEY)) {
+    // Keys found inside a value already dropped are skipped.
     if (match.index < copiedUpTo) continue;
-    const decoded = decodeName(match[2] ?? '');
-    // Fail closed: a name that cannot be decoded cannot be checked either.
-    if (decoded !== undefined && !isSensitiveKey(decoded)) continue;
-    const length = value.slice(valueStart).search(VALUE_END);
+    const key = decode(match[2] ?? '');
+    // Fail closed: a key that cannot be decoded cannot be checked either.
+    if (key !== undefined && !isSensitiveKey(key)) continue;
+    const valueStart = match.index + match[0].length;
+    const rest = value.slice(valueStart);
+    const length = (QUOTED_VALUE.exec(rest) ?? UNQUOTED_VALUE.exec(rest))?.[0].length ?? 0;
     result += value.slice(copiedUpTo, valueStart) + FILTERED;
-    copiedUpTo = length === -1 ? value.length : valueStart + length;
+    copiedUpTo = valueStart + length;
   }
   return result + value.slice(copiedUpTo);
 }
 
-/** Filters sensitive key=value pairs, then masks emails, NIRs and euro amounts in a string. */
-export function scrubString(value: string): string {
-  return filterParams(value)
+function maskText(value: string): string {
+  return filterPairs(value)
     .replace(EMAIL, '[email]')
     .replace(NIR, '[nir]')
     .replace(EURO_AMOUNT, '[montant]');
+}
+
+/**
+ * Filters sensitive pairs, then masks emails, NIRs and euro amounts in a string. A
+ * percent-encoded string (net%3D1950, jean%40exemple.fr) is also checked once decoded,
+ * and sent decoded and masked when that reveals something to mask.
+ */
+export function scrubString(value: string): string {
+  if (value.includes('%')) {
+    const decoded = decode(value);
+    if (decoded !== undefined && decoded !== value) {
+      const masked = maskText(decoded);
+      if (masked !== decoded) return masked;
+    }
+  }
+  return maskText(value);
 }
 
 /** Deep copy of `value` with sensitive keys replaced and strings masked. */
@@ -104,15 +158,19 @@ export function scrubValue(value: unknown, depth = 0): unknown {
 export function scrubEvent<T extends Event>(event: T): T {
   const scrubbed = scrubValue(event) as T;
   if (scrubbed.request && 'data' in scrubbed.request) scrubbed.request.data = FILTERED;
-  if (event.user) scrubbed.user = event.user.id === undefined ? {} : { id: event.user.id };
+  // Only the id is kept, and it is masked too in case a producer put an email or a NIR there.
+  const id = event.user?.id;
+  if (event.user)
+    scrubbed.user = id === undefined ? {} : { id: typeof id === 'string' ? scrubString(id) : id };
   return scrubbed;
 }
 
-/** Scrubs a streamed span: its name and its attributes (request headers, URLs, custom data). */
+/** Scrubs a streamed span: its name, its attributes and its links' attributes. */
 export function scrubSpan(span: StreamedSpanJSON): StreamedSpanJSON {
   return {
     ...span,
     name: scrubString(span.name),
     attributes: scrubValue(span.attributes) as StreamedSpanJSON['attributes'],
+    ...(span.links && { links: scrubValue(span.links) as StreamedSpanJSON['links'] }),
   };
 }

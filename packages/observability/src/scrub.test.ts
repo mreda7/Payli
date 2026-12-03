@@ -7,7 +7,7 @@ describe('scrubString', () => {
   it.each([
     ['contact jean.dupont+paie@exemple.fr', 'contact [email]'],
     ['NIR 1 85 05 78 006 084 36 invalide', 'NIR [nir] invalide'],
-    ['nir:185057800608436', 'nir:[nir]'],
+    ['NIR 185057800608436', 'NIR [nir]'],
     ['né en Corse : 2 90 12 2A 004 123', 'né en Corse : [nir]'],
     ['salaire de 2 345,67 € brut', 'salaire de [montant] brut'],
     ['total 1500.00 EUR', 'total [montant]'],
@@ -28,7 +28,7 @@ describe('scrubString', () => {
     ['/payroll?net=1950&page=2', '/payroll?net=[Filtered]&page=2'],
     ['GET /employees/42?nir=185057800608436', 'GET /employees/42?nir=[Filtered]'],
     // Percent-encoded names are decoded before the check; malformed ones are filtered.
-    ['/payroll?%73alary=2500&page=2', '/payroll?%73alary=[Filtered]&page=2'],
+    ['/payroll?%73alary=2500&page=2', '/payroll?salary=[Filtered]&page=2'],
     ['/payroll?%E0%A4%A=1&page=2', '/payroll?%E0%A4%A=[Filtered]&page=2'],
     // Path segments and messages.
     // The value runs to the next separator: the rest of the path is dropped too (fail closed).
@@ -47,6 +47,46 @@ describe('scrubString', () => {
     ['/payroll?grossCents=9007199254740991&page=2', '/payroll?grossCents=[Filtered]&page=2'],
   ])('filters sensitive query parameters in %s', (input, expected) => {
     expect(scrubString(input)).toBe(expected);
+  });
+
+  it.each([
+    // Any character that cannot be part of a key separates pairs.
+    ['page=2,net=1950', 'page=2,net=[Filtered]'],
+    ['page=2|net=1950', 'page=2|net=[Filtered]'],
+    ['(net=1950)', '(net=[Filtered])'],
+    // Bracketed, dotted, compound and upper-case keys.
+    ['filter[net]=1950&page=2', 'filter[net]=[Filtered]&page=2'],
+    ['user.net=1950', 'user.net=[Filtered]'],
+    ['payroll.grossPay=2500&page=2', 'payroll.grossPay=[Filtered]&page=2'],
+    ['netPay=1950 brutMensuel=2500', 'netPay=[Filtered] brutMensuel=[Filtered]'],
+    ['NET=1950', 'NET=[Filtered]'],
+    ['prime=300 cotisations=450', 'prime=[Filtered] cotisations=[Filtered]'],
+    // "key: value" in messages, JSON and dict-like text.
+    ['salaire invalide (net: 1950, mois: 11)', 'salaire invalide (net: [Filtered], mois: 11)'],
+    ['{"netCents":180000,"page":2}', '{"netCents":[Filtered],"page":2}'],
+    ["{'salary': 2500, 'page': 2}", "{'salary': [Filtered], 'page': 2}"],
+    ['{"nir":"1 85 05 78 006 084 36","id":"e_1"}', '{"nir":[Filtered],"id":"e_1"}'],
+    ['{"salaries":[1950,2000],"page":2}', '{"salaries":[Filtered]],"page":2}'],
+    // "salarie" (employee) is not a payroll amount: employee ids stay readable.
+    ['salarieId=e_42', 'salarieId=e_42'],
+    // Decimals and digit groups stay together.
+    ['net=1950,50&page=2', 'net=[Filtered]&page=2'],
+    ['salary: 2 345,67 brut', 'salary: [Filtered] brut'],
+    // Percent-encoded text is checked once decoded.
+    ['/login?next=%2Fpayroll%3Fnet%3D1950', '/login?next=/payroll?net=[Filtered]'],
+    ['contact jean%40exemple.fr', 'contact [email]'],
+  ])('filters %s', (input, expected) => {
+    expect(scrubString(input)).toBe(expected);
+  });
+
+  it.each([
+    'GET https://api.payli.fr/health 503',
+    'Error: boom at handler (app.ts:12:5)',
+    'clôture à 12:30, page=2',
+    'network.peer.address=10.0.0.1 server.address=api.payli.fr',
+    'payload=ok primetime=1 internet=on',
+  ])('keeps %s', (input) => {
+    expect(scrubString(input)).toBe(input);
   });
 
   it('keeps technical values', () => {
@@ -83,6 +123,26 @@ describe('scrubValue', () => {
     const scrubbed = JSON.stringify(scrubValue(deep));
     expect(scrubbed).not.toContain('185057800608436');
     expect(scrubbed).toContain(FILTERED);
+  });
+
+  it('filters compound payroll keys', () => {
+    expect(
+      scrubValue({
+        netPay: 1,
+        grossPay: 2,
+        brutMensuel: 3,
+        prime: 4,
+        cotisations: 5,
+        numeroSecu: 6,
+      }),
+    ).toEqual({
+      netPay: FILTERED,
+      grossPay: FILTERED,
+      brutMensuel: FILTERED,
+      prime: FILTERED,
+      cotisations: FILTERED,
+      numeroSecu: FILTERED,
+    });
   });
 
   it('leaves non-sensitive keys and primitives alone', () => {
@@ -132,6 +192,11 @@ describe('scrubEvent', () => {
     });
   });
 
+  it('masks an email or a NIR put in the user id', () => {
+    const event: ErrorEvent = { type: undefined, user: { id: 'jean@exemple.fr' } };
+    expect(scrubEvent(event).user).toEqual({ id: '[email]' });
+  });
+
   it('does not mutate the original event', () => {
     const event: ErrorEvent = { type: undefined, user: { id: 'u_1', email: 'a@b.fr' } };
     scrubEvent(event);
@@ -161,6 +226,10 @@ describe('scrubSpan', () => {
       },
     };
 
+    expect(
+      scrubSpan({ ...span, links: [{ trace_id: 'a', span_id: 'b', attributes: { netCents: 1 } }] })
+        .links,
+    ).toEqual([{ trace_id: 'a', span_id: 'b', attributes: { netCents: FILTERED } }]);
     expect(scrubSpan(span)).toEqual({
       ...span,
       name: 'GET /employees?email=[Filtered]',

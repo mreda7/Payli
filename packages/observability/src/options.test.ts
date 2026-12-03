@@ -31,6 +31,7 @@ describe('sentryOptions', () => {
       release: 'abc123',
       tracesSampleRate: 0.2,
       sendDefaultPii: false,
+      traceLifecycle: 'stream',
     });
     const event: ErrorEvent = { type: undefined, extra: { nir: '185057800608436' } };
     expect(options?.beforeSend(event).extra).toEqual({ nir: FILTERED });
