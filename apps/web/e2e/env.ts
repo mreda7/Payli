@@ -1,8 +1,8 @@
 /**
  * Environnement E2E : ports et base dédiés, pour ne jamais toucher à la base de dev.
  * E2E_DATABASE_URL peut être surchargée (CI) ; la base est créée si elle n'existe pas.
- * La base doit être jetable et réservée à une seule exécution à la fois : les tests
- * vident toutes ses tables (pas de verrou entre deux exécutions concurrentes).
+ * Garde-fous (globalSetup) : seule une base créée par les tests E2E est acceptée, et un
+ * verrou empêche deux exécutions simultanées sur la même base.
  */
 export const WEB_PORT = 3100;
 export const API_PORT = 3101;
@@ -23,10 +23,13 @@ export function parseE2eDatabaseUrl(raw: string): string {
     }
   }
   const name = url.pathname.slice(1);
-  if (!/^[a-z0-9_]+_e2e$/.test(name)) {
+  // Identifiant Postgres valide sans guillemets (lettre ou _ en tête, 63 octets au plus,
+  // sinon tronqué), en minuscules, terminé par _e2e.
+  if (!/^[a-z_][a-z0-9_]{0,58}_e2e$/.test(name)) {
     throw new Error(
-      `E2E_DATABASE_URL doit viser une base dédiée dont le nom, en minuscules, finit par ` +
-        `« _e2e » (reçu : « ${name} ») : les tests E2E vident toutes ses tables.`,
+      `E2E_DATABASE_URL doit viser une base dédiée dont le nom, en minuscules, commence par ` +
+        `une lettre, fait au plus 63 caractères et finit par « _e2e » (reçu : « ${name} ») : ` +
+        `les tests E2E vident toutes ses tables.`,
     );
   }
   return name;

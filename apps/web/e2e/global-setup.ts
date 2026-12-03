@@ -3,7 +3,16 @@ import postgres from 'postgres';
 
 import { E2E_DATABASE_NAME, E2E_DATABASE_URL } from './env';
 
-/** Crée la base E2E si besoin et applique toutes les migrations. */
+/** Marqueur posé sur la base à sa création : seule une base créée ici peut être vidée. */
+const MARKER = 'payli-e2e: base jetable créée par les tests E2E';
+/** Clé du verrou consultatif qui réserve la base à une seule exécution. */
+const LOCK_KEY = 'payli-e2e-run';
+
+/**
+ * Crée la base E2E si besoin (avec son marqueur), refuse une base existante non marquée,
+ * réserve la base pour cette exécution, puis applique les migrations.
+ * Renvoie le teardown qui libère la réservation.
+ */
 export default async function globalSetup() {
   // URL complète (TLS, options…) : seule la base change, pour se connecter à `postgres`.
   // env.ts garantit l'absence de paramètre `database` qui primerait sur le chemin.
@@ -11,19 +20,40 @@ export default async function globalSetup() {
   adminUrl.pathname = '/postgres';
   const admin = postgres(adminUrl.toString(), { onnotice: () => undefined });
   try {
-    const [exists] = await admin`select 1 from pg_database where datname = ${E2E_DATABASE_NAME}`;
-    if (!exists) {
-      // Nom validé par env.ts (/^\w+_e2e$/) : sûr à interpoler.
+    const [existing] = await admin<{ marker: string | null }[]>`
+      select shobj_description(oid, 'pg_database') as marker
+      from pg_database where datname = ${E2E_DATABASE_NAME}`;
+    if (!existing) {
+      // Nom validé par env.ts (identifiant Postgres sans guillemets) : sûr à interpoler.
       await admin.unsafe(`create database ${E2E_DATABASE_NAME}`);
+      await admin.unsafe(`comment on database ${E2E_DATABASE_NAME} is '${MARKER}'`);
+    } else if (existing.marker !== MARKER) {
+      throw new Error(
+        `La base « ${E2E_DATABASE_NAME} » existe mais n'a pas été créée par les tests E2E : ` +
+          `refus de la vider. Supprime-la (elle sera recréée) ou choisis un autre nom.`,
+      );
     }
   } finally {
     await admin.end();
   }
 
-  const sql = postgres(E2E_DATABASE_URL, { max: 1, onnotice: () => undefined });
-  try {
-    await migrateUp(sql, migrationsFolder);
-  } finally {
-    await sql.end();
+  // Connexion gardée ouverte pendant toute l'exécution : elle porte le verrou.
+  const lock = postgres(E2E_DATABASE_URL, { max: 1, onnotice: () => undefined });
+  const [row] = await lock<{ acquired: boolean }[]>`
+    select pg_try_advisory_lock(hashtext(${LOCK_KEY})) as acquired`;
+  if (!row?.acquired) {
+    await lock.end();
+    throw new Error(`Une autre exécution E2E utilise déjà la base « ${E2E_DATABASE_NAME} ».`);
   }
+
+  try {
+    await migrateUp(lock, migrationsFolder);
+  } catch (error) {
+    await lock.end();
+    throw error;
+  }
+
+  return async () => {
+    await lock.end(); // ferme la session, ce qui libère le verrou
+  };
 }
