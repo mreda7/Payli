@@ -7,8 +7,8 @@
     ".": "./src/app.ts"
   },
   "scripts": {
-    "dev": "node --env-file-if-exists=../../.env --watch src/server.ts",
-    "start": "node src/server.ts",
+    "dev": "node --env-file-if-exists=../../.env --import ./src/instrument.ts --watch src/server.ts",
+    "start": "node --import ./src/instrument.ts src/server.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -17,6 +17,9 @@
     "@hono/zod-validator": "0.9.1",
     "@payli/contracts": "workspace:*",
     "@payli/db": "workspace:*",
+    "@payli/observability": "workspace:*",
+    "@sentry/hono": "11.21.0",
+    "@sentry/node": "11.21.0",
     "hono": "4.13.23",
     "zod": "4.6.7"
   },

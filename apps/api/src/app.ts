@@ -1,4 +1,5 @@
 import type { HealthResponse } from '@payli/contracts';
+import { getClient, sentry } from '@sentry/hono/node';
 import { Hono } from 'hono';
 
 import { ApiError, errorHandler, notFoundHandler } from './errors.ts';
@@ -25,7 +26,12 @@ async function withTimeout(promise: Promise<void>, ms: number): Promise<void> {
 }
 
 export function createApp({ pingDb, healthTimeoutMs = 2_000 }: AppDeps) {
-  const app = new Hono().get('/health', async (c) => {
+  const app = new Hono();
+  // Before the routes: traces each request (continuing the caller's trace from the
+  // sentry-trace and baggage headers) and reports 5xx errors. Only once Sentry is on.
+  if (getClient()) app.use(sentry(app));
+
+  const routes = app.get('/health', async (c) => {
     try {
       await withTimeout(pingDb(), healthTimeoutMs);
     } catch (cause) {
@@ -35,9 +41,9 @@ export function createApp({ pingDb, healthTimeoutMs = 2_000 }: AppDeps) {
     return c.json({ status: 'ok', db: 'ok' } satisfies HealthResponse, 200);
   });
 
-  app.onError(errorHandler);
-  app.notFound(notFoundHandler);
-  return app;
+  routes.onError(errorHandler);
+  routes.notFound(notFoundHandler);
+  return routes;
 }
 
 export type AppType = ReturnType<typeof createApp>;

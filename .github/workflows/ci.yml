@@ -117,3 +117,42 @@ jobs:
             apps/web/test-results/
             apps/web/playwright-report/
           retention-days: 14
+
+  # Sentry release for each commit on main: production build of the web app, whose Sentry
+  # plugin creates the release (named after the commit SHA) and uploads the source maps.
+  # Skipped until the SENTRY_AUTH_TOKEN secret exists. The API needs no source maps: Node
+  # strips TypeScript types in place, so stack traces already point to the right lines.
+  sentry-release:
+    name: Sentry release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [ci, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+      SENTRY_PROJECT_WEB: ${{ vars.SENTRY_PROJECT_WEB }}
+      SENTRY_RELEASE: ${{ github.sha }}
+      TURBO_TELEMETRY_DISABLED: 1
+      NEXT_TELEMETRY_DISABLED: 1
+
+    steps:
+      - name: Sentry not configured
+        if: env.SENTRY_AUTH_TOKEN == ''
+        run: echo "::notice::SENTRY_AUTH_TOKEN is not set, Sentry release skipped."
+
+      - if: env.SENTRY_AUTH_TOKEN != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: env.SENTRY_AUTH_TOKEN != ''
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: env.SENTRY_AUTH_TOKEN != ''
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - if: env.SENTRY_AUTH_TOKEN != ''
+        run: pnpm install --frozen-lockfile
+      - name: Build, release and source maps upload
+        if: env.SENTRY_AUTH_TOKEN != ''
+        run: pnpm --filter @payli/web build
