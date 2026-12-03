@@ -49,5 +49,10 @@
     "sheet": {
       "close": "Fermer"
     }
+  },
+  "globalError": {
+    "title": "Une erreur est survenue",
+    "description": "La page n'a pas pu s'afficher. Réessaie dans un instant.",
+    "retry": "Réessayer"
   }
 }
