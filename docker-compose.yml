@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: payli
+      POSTGRES_PASSWORD: payli
+      POSTGRES_DB: payli
+    ports:
+      - '5432:5432'
+    volumes:
+      # Postgres 18+ : le volume se monte sur /var/lib/postgresql (et non plus .../data).
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U payli -d payli']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
