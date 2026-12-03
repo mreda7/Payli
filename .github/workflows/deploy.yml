@@ -2,7 +2,7 @@ name: Deploy
 
 # Called by CI once lint, tests and E2E pass (see ci.yml):
 # - preview: one environment per pull request, with its own empty database;
-# - production: each push to main, after approval in the production GitHub environment.
+# - production: each push to main. The squash-merge into main is the human approval.
 # Images are built once, then migrations run, then the containers are updated.
 # Each environment has its own Scaleway project and key, stored in its GitHub environment:
 # a pull request never holds a credential that can reach production.

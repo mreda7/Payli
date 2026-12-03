@@ -1,7 +1,8 @@
 name: Rollback production
 
 # Puts back the production images of an earlier commit of main and, if asked, reverts the
-# migrations applied since then. Needs the approval of the production environment.
+# migrations applied since then. Started by hand from main, the only branch allowed to use
+# the production environment.
 # Runbook: docs/deploy.md.
 on:
   workflow_dispatch:

@@ -7,7 +7,7 @@ customer data.
 | Environment | When                                                     | Containers                           | Database                       |
 | ----------- | -------------------------------------------------------- | ------------------------------------ | ------------------------------ |
 | Preview     | Each pull request, once CI passes                        | `payli-api-pr-N`, `payli-web-pr-N`   | Neon branch `preview/pr-N`     |
-| Production  | Each push to `main`, once CI passes and after approval   | `payli-api`, `payli-web`             | `DATABASE_URL` secret          |
+| Production  | Each push to `main`, once CI passes                      | `payli-api`, `payli-web`             | `DATABASE_URL` secret          |
 
 > [!IMPORTANT]
 > Neon is a US company. Until production moves to Scaleway, the database holds **fake data
@@ -66,8 +66,13 @@ available (the version of CI and `docker-compose.yml`):
 Settings → Environments:
 
 - `preview`: no rule.
-- `production`: required reviewer (you), deployment branch `main` only. Only workflows on
-  `main` can then read its secrets.
+- `production`: deployment branch `main` only (Deployment branches and tags → Selected
+  branches and tags). Only workflows running on `main` can then read its secrets: a pull
+  request cannot, even if its code names this environment.
+
+On a private repository, environments need GitHub Pro at least. Required reviewers need
+GitHub Enterprise, so production has no approval step: squash-merging into `main` is the
+human approval.
 
 Scaleway credentials and resources are set **in each environment**, with the values of its own
 project:
@@ -101,9 +106,9 @@ environment), which reads the value without echoing it, and the variables with
 
 ## Rollback
 
-Actions → **Rollback production** → Run workflow, after approval. The rollback ignores
-`DEPLOY_ENABLED` on purpose: it is the emergency exit. What stops it is the approval of the
-`production` environment.
+Actions → **Rollback production** → Run workflow, from `main`. Only people with write access
+to the repository can start it, and the `production` environment only accepts `main`. The
+rollback ignores `DEPLOY_ENABLED` on purpose: it is the emergency exit.
 
 - `sha`: full SHA of the `main` commit to restore. The workflow checks that the commit is on
   `main`, then deploys its `deployed-<sha>` images. A production deployment adds these tags
