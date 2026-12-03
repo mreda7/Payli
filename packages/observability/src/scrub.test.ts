@@ -7,12 +7,24 @@ describe('scrubString', () => {
   it.each([
     ['contact jean.dupont+paie@exemple.fr', 'contact [email]'],
     ['NIR 1 85 05 78 006 084 36 invalide', 'NIR [nir] invalide'],
-    ['nir=185057800608436', 'nir=[nir]'],
+    ['nir:185057800608436', 'nir:[nir]'],
     ['né en Corse : 2 90 12 2A 004 123', 'né en Corse : [nir]'],
     ['salaire de 2 345,67 € brut', 'salaire de [montant] brut'],
     ['total 1500.00 EUR', 'total [montant]'],
     ['formaté 2\u202f345,67\u00a0€', 'formaté [montant]'],
   ])('masks %s', (input, expected) => {
+    expect(scrubString(input)).toBe(expected);
+  });
+
+  it.each([
+    ['/payroll?salary=2500&page=2', '/payroll?salary=[Filtered]&page=2'],
+    [
+      'https://api.payli.fr/x?grossCents=250000#top',
+      'https://api.payli.fr/x?grossCents=[Filtered]#top',
+    ],
+    ['net=1950;mode=draft', 'net=[Filtered];mode=draft'],
+    ['token=abc&month=2026-11', 'token=[Filtered]&month=2026-11'],
+  ])('filters sensitive query parameters in %s', (input, expected) => {
     expect(scrubString(input)).toBe(expected);
   });
 
@@ -86,7 +98,7 @@ describe('scrubEvent', () => {
       message: 'Échec pour [email]',
       exception: { values: [{ type: 'Error', value: 'NIR [nir] refusé' }] },
       request: {
-        url: 'https://api.payli.fr/employees?email=[email]',
+        url: 'https://api.payli.fr/employees?email=[Filtered]',
         data: FILTERED,
         headers: { cookie: FILTERED, 'user-agent': 'Firefox' },
       },
@@ -129,11 +141,11 @@ describe('scrubSpan', () => {
 
     expect(scrubSpan(span)).toEqual({
       ...span,
-      name: 'GET /employees?email=[email]',
+      name: 'GET /employees?email=[Filtered]',
       attributes: {
         'http.route': '/employees',
         'http.response.status_code': 200,
-        'url.full': 'http://localhost:3001/employees?email=[email]',
+        'url.full': 'http://localhost:3001/employees?email=[Filtered]',
         'http.request.header.cookie': FILTERED,
         'http.request.header.authorization': FILTERED,
         'http.request.header.sentry-trace': ['0123456789abcdef0123456789abcdef-89abcdef01234567-1'],
