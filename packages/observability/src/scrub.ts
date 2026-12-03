@@ -30,9 +30,9 @@ const KEY_FRAGMENTS = [
   'apikey',
 ];
 
-// Query parameters, in URLs or raw query strings (?salary=2500&page=2): filtered by name,
+// key=value pairs in URLs, query strings, path segments or messages: filtered by name,
 // like object keys, since their values carry no marker a pattern could catch.
-const QUERY_PARAM = /(^|[?&;])([^=&;#\s]+)=([^&;#\s]*)/g;
+const QUERY_PARAM = /(^|[?&;/\s])([^=&;#?/\s]+)=([^&;#\s]*)/g;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 // French social security number (NIR): sex, year, month, department (incl. 2A/2B), commune, order, optional key.
 const NIR = /\b[1-478]\s?\d{2}\s?\d{2}\s?(?:\d{2}|2[AB])\s?\d{3}\s?\d{3}(?:\s?\d{2})?\b/gi;
@@ -44,12 +44,24 @@ function isSensitiveKey(key: string): boolean {
   return EXACT_KEYS.has(normalized) || KEY_FRAGMENTS.some((part) => normalized.includes(part));
 }
 
+/** Decodes a percent-encoded parameter name (%73alary → salary); undefined if malformed. */
+function decodeName(name: string): string | undefined {
+  try {
+    return decodeURIComponent(name.replace(/\+/g, ' '));
+  } catch {
+    return undefined;
+  }
+}
+
 /** Filters sensitive query parameters, then masks emails, NIRs and euro amounts in a string. */
 export function scrubString(value: string): string {
   return value
-    .replace(QUERY_PARAM, (param: string, separator: string, name: string) =>
-      isSensitiveKey(name) ? `${separator}${name}=${FILTERED}` : param,
-    )
+    .replace(QUERY_PARAM, (param: string, separator: string, name: string) => {
+      const decoded = decodeName(name);
+      // Fail closed: a name that cannot be decoded cannot be checked either.
+      const sensitive = decoded === undefined || isSensitiveKey(decoded);
+      return sensitive ? `${separator}${name}=${FILTERED}` : param;
+    })
     .replace(EMAIL, '[email]')
     .replace(NIR, '[nir]')
     .replace(EURO_AMOUNT, '[montant]');

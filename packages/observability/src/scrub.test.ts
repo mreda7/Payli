@@ -24,6 +24,21 @@ describe('scrubString', () => {
     ],
     ['net=1950;mode=draft', 'net=[Filtered];mode=draft'],
     ['token=abc&month=2026-11', 'token=[Filtered]&month=2026-11'],
+    // Short exact names after a path, which a greedy name capture would miss.
+    ['/payroll?net=1950&page=2', '/payroll?net=[Filtered]&page=2'],
+    ['GET /employees/42?nir=185057800608436', 'GET /employees/42?nir=[Filtered]'],
+    // Percent-encoded names are decoded before the check; malformed ones are filtered.
+    ['/payroll?%73alary=2500&page=2', '/payroll?%73alary=[Filtered]&page=2'],
+    ['/payroll?%E0%A4%A=1&page=2', '/payroll?%E0%A4%A=[Filtered]&page=2'],
+    // Path segments and messages.
+    // The value runs to the next separator: the rest of the path is dropped too (fail closed).
+    ['/payroll/salary=2500/edit', '/payroll/salary=[Filtered]'],
+    ['calcul refusé net=1950 mois=11', 'calcul refusé net=[Filtered] mois=11'],
+    // Amount boundaries: zero, negative, half cent, large.
+    ['/payroll?netCents=0&month=2026-11', '/payroll?netCents=[Filtered]&month=2026-11'],
+    ['/payroll?amount=-15000&month=2026-11', '/payroll?amount=[Filtered]&month=2026-11'],
+    ['/payroll?salary=2345.675&month=2026-11', '/payroll?salary=[Filtered]&month=2026-11'],
+    ['/payroll?grossCents=9007199254740991&page=2', '/payroll?grossCents=[Filtered]&page=2'],
   ])('filters sensitive query parameters in %s', (input, expected) => {
     expect(scrubString(input)).toBe(expected);
   });
