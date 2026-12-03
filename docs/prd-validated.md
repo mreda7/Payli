@@ -1,6 +1,6 @@
 # Payli — PRD (validé)
 
-> Statut : **VALIDÉ** le 2026-12-03. Tickets dans Linear (projet Payli, BON-5 → BON-94). Mis à jour le 2026-12-03 : socle SDLC (CodeRabbit, Playwright, Sentry, CD, migrations réversibles)
+> Statut : **VALIDÉ** le 2026-12-03. Tickets dans Linear (projet Payli, BON-5 → BON-95). Mis à jour le 2026-12-03 : socle SDLC (CodeRabbit, Playwright, Sentry, CD, migrations réversibles)
 > Référence : [00-product-vision.md](./00-product-vision.md)
 > Règle de découpage : **1 tâche = 1 PR ≤ 300 lignes** (hors fichiers générés et lockfiles)
 > Labels : `db` · `backend` · `frontend` · `tests` · `evals` · `devops`
@@ -10,6 +10,7 @@
 - **ID des tâches** : `M{milestone}-US{story}-T{n}`.
 - **Types de tâches** : Schéma Drizzle + migration réversible (`db`), Contrat Zod (`backend`), API Hono (`backend`), UI v0/shadcn (`frontend`), Tests Vitest et E2E Playwright (`tests`), Evals Promptfoo (`evals`), CI/CD, CodeRabbit, Sentry (`devops`).
 - **Argent** : `bigint` en centimes côté base, `number` entier côté TypeScript (`Cents`). Les taux sont stockés en `numeric(7,4)` (pourcentage) et manipulés en TypeScript comme un entier `Rate` en millionièmes, soit des basis points ×100 (6,90 % = 69 000). Le calcul `base × taux` se fait en `bigint`, sans `decimal.js`. L'arrondi au centime se fait au demi supérieur, symétrique pour les montants négatifs. Décision prise dans M0-US1-T4, voir `packages/contracts/src/money.ts`.
+- **Langues** : l'interface est en **français** pour le MVP, l'anglais est prévu après le MVP. Le socle i18n (`next-intl`) est posé dès M0 : aucun texte d'interface en dur, les textes viennent de `messages/<locale>.json`. L'API est neutre en langue : elle renvoie des `code` d'erreur et le web les traduit. Les montants et les dates sont formatés selon la locale active. **Le bulletin PDF et les libellés légaux (mentions obligatoires, rubriques) restent toujours en français.** Décision du 2026-12-03.
 - **Definition of Done** (pour toute PR) : lint et typecheck verts, tests Vitest verts, PR ≤ 300 lignes, contrat Zod à jour si l'API change, **review CodeRabbit sans commentaire bloquant**, **migration réversible** (up et down testés en CI) si le schéma change, **E2E Playwright vert** si un parcours utilisateur est touché.
 
 ### Barrière déterministe et IA
@@ -38,6 +39,7 @@
 | M0-US1-T4 | `packages/contracts` : type `Cents`, type `Rate`, helpers d'arrondi + tests | tests |
 | M0-US1-T5 | `apps/web` : Next.js + shadcn/ui, layout de base, client API typé | frontend |
 | M0-US1-T6 | CI GitHub Actions (lint, typecheck, test avec service Postgres) | devops |
+| M0-US1-T7 | i18n : socle `next-intl` (FR seul), textes extraits, API neutre en langue, formats via `Intl` | frontend |
 
 ### M0-US2 — En tant que dirigeant, je crée un compte et je me connecte
 **Critères d'acceptation**
@@ -77,7 +79,7 @@
 **Critères d'acceptation**
 - Champs : raison sociale, SIRET (14 chiffres, clé de Luhn valide), code APE/NAF, adresse, IDCC (4 chiffres, optionnel), taux AT/MP (%), effectif (calculé, mais modifiable), date de début de la première paie.
 - Les données sont modifiables tant qu'aucune campagne n'est clôturée. Ensuite, la modification est historisée.
-- Un formulaire invalide affiche les erreurs champ par champ (messages Zod en français).
+- Un formulaire invalide affiche les erreurs champ par champ (messages traduits côté web à partir des codes d'erreur de l'API).
 
 | ID | Tâche | Label |
 |---|---|---|
