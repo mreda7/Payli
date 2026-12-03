@@ -32,14 +32,20 @@ pause takes a few seconds.
 
 ## One-time setup
 
-Until the `SCW_CONTAINER_NAMESPACE_ID` variable exists, the deployment jobs are skipped.
+Until the `DEPLOY_ENABLED` variable is `true`, the deployment jobs are skipped.
 
 ### Scaleway
 
-1. In a project, create a **Container Registry** namespace (`fr-par`, private) and a
-   **Serverless Containers** namespace (`fr-par`).
+Preview and production live in **two Scaleway projects**, each with its own key. Previews run
+the code of a pull request, so their key must never reach production containers, images or
+secrets.
+
+For each project (`payli-preview`, `payli-production`):
+
+1. Create a **Container Registry** namespace (`fr-par`, private) and a **Serverless
+   Containers** namespace (`fr-par`).
 2. Create an IAM application with full access to Serverless Containers and Container
-   Registry in this project, then an API key for it.
+   Registry **in this project only**, then an API key for it.
 
 ### Neon
 
@@ -48,7 +54,8 @@ Until the `SCW_CONTAINER_NAMESPACE_ID` variable exists, the deployment jobs are 
 2. Right away, while the database is empty, create a branch named **`preview`**. Previews are
    created from it, so they start empty and never copy production data.
 3. Copy the **direct** connection string of the `main` branch (host without `-pooler`) and
-   keep `?sslmode=require`. It becomes the production `DATABASE_URL`.
+   replace its `sslmode` with `?sslmode=verify-full`, which checks the server certificate
+   (`require` only encrypts). It becomes the production `DATABASE_URL`.
 4. Create an API key.
 
 ### GitHub
@@ -56,21 +63,31 @@ Until the `SCW_CONTAINER_NAMESPACE_ID` variable exists, the deployment jobs are 
 Settings → Environments:
 
 - `preview`: no rule.
-- `production`: required reviewer (you), deployment branch `main` only.
+- `production`: required reviewer (you), deployment branch `main` only. Only workflows on
+  `main` can then read its secrets.
 
-| Name                          | Kind                   | Where      | Value                                              |
-| ----------------------------- | ---------------------- | ---------- | -------------------------------------------------- |
-| `SCW_ACCESS_KEY`              | secret                 | repository | Scaleway API key                                   |
-| `SCW_SECRET_KEY`              | secret                 | repository | Scaleway API key                                   |
-| `SCW_DEFAULT_PROJECT_ID`      | variable               | repository | Scaleway project ID                                |
-| `SCW_DEFAULT_ORGANIZATION_ID` | variable               | repository | Scaleway organization ID                           |
-| `SCW_REGISTRY`                | variable               | repository | `rg.fr-par.scw.cloud/<registry namespace>`         |
-| `SCW_CONTAINER_NAMESPACE_ID`  | variable               | repository | Serverless Containers namespace ID                 |
-| `NEON_API_KEY`                | secret                 | `preview`  | Neon API key                                       |
-| `NEON_PROJECT_ID`             | variable               | `preview`  | Neon project ID                                    |
-| `DATABASE_URL`                | secret                 | `production` | Direct connection string, `?sslmode=require`     |
-| `SENTRY_DSN`                  | variable (optional)    | repository | EU DSN, as in `.env.example`                       |
-| `SENTRY_TRACES_SAMPLE_RATE`   | variable (optional)    | repository | From 0 to 1                                        |
+Scaleway credentials and resources are set **in each environment**, with the values of its own
+project:
+
+| Name                         | Kind     | Value                                      |
+| ---------------------------- | -------- | ------------------------------------------ |
+| `SCW_ACCESS_KEY`             | secret   | API key of the project                     |
+| `SCW_SECRET_KEY`             | secret   | API key of the project                     |
+| `SCW_DEFAULT_PROJECT_ID`     | variable | Project ID                                 |
+| `SCW_REGISTRY`               | variable | `rg.fr-par.scw.cloud/<registry namespace>` |
+| `SCW_CONTAINER_NAMESPACE_ID` | variable | Serverless Containers namespace ID         |
+
+Plus, per environment or for the repository:
+
+| Name                          | Kind                | Where        | Value                                         |
+| ----------------------------- | ------------------- | ------------ | --------------------------------------------- |
+| `NEON_API_KEY`                | secret              | `preview`    | Neon API key                                  |
+| `NEON_PROJECT_ID`             | variable            | `preview`    | Neon project ID                               |
+| `DATABASE_URL`                | secret              | `production` | Direct connection string, `sslmode=verify-full` |
+| `SCW_DEFAULT_ORGANIZATION_ID` | variable            | repository   | Scaleway organization ID                      |
+| `SENTRY_DSN`                  | variable (optional) | repository   | EU DSN, as in `.env.example`                  |
+| `SENTRY_TRACES_SAMPLE_RATE`   | variable (optional) | repository   | From 0 to 1                                   |
+| `DEPLOY_ENABLED`              | variable            | repository   | `true` once everything above is set           |
 
 `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT_WEB` are already set for the Sentry
 release.
@@ -83,8 +100,9 @@ environment), which reads the value without echoing it, and the variables with
 
 Actions → **Rollback production** → Run workflow, after approval:
 
-- `sha`: full SHA of the `main` commit to restore. Its images are in the registry, since every
-  production deployment pushes them.
+- `sha`: full SHA of the `main` commit to restore. The workflow checks that the commit is on
+  `main` and that its production images exist. Only production deployments can push to the
+  production registry, so these images went through CI and approval.
 - `keep_migrations` (optional): number of migrations to keep. The workflow runs
   `pnpm db:rollback --to N` after putting back the earlier images. Leave it empty when the
   bad release added no migration, or when its migrations are additive.
@@ -103,7 +121,9 @@ change are marked `DATABASE PROVIDER` in the repository.
 2. Copy the data: `pg_dump` from Neon, `pg_restore` into Scaleway. With fake data only,
    starting empty is simpler: the next deployment applies the migrations.
 3. Replace the `DATABASE_URL` secret of the `production` environment: direct connection,
-   `?sslmode=require`. Nothing else changes for production.
+   `sslmode=verify-full`. Nothing else changes for production. If the certificate of the
+   database is not signed by a public authority, add its authority to the API image and
+   point `sslrootcert` to it, rather than going back to `require`.
 
 **Previews**:
 

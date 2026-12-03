@@ -34,6 +34,7 @@ jobs:
     env:
       SHA: ${{ inputs.sha }}
       KEEP_MIGRATIONS: ${{ inputs.keep_migrations }}
+      SCW_REGISTRY: ${{ vars.SCW_REGISTRY }}
       SCW_CONTAINER_NAMESPACE_ID: ${{ vars.SCW_CONTAINER_NAMESPACE_ID }}
       TURBO_TELEMETRY_DISABLED: 1
 
@@ -48,6 +49,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Check that the commit is on main
+        run: |
+          git merge-base --is-ancestor "$SHA" origin/main ||
+            { echo "::error::$SHA is not a commit of main"; exit 1; }
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -64,6 +70,18 @@ jobs:
           secret-key: ${{ secrets.SCW_SECRET_KEY }}
           default-project-id: ${{ vars.SCW_DEFAULT_PROJECT_ID }}
           default-organization-id: ${{ vars.SCW_DEFAULT_ORGANIZATION_ID }}
+
+      # Only production deployments push to the production registry, so these tags exist only
+      # for commits that went through CI, approval and deployment.
+      - name: Check that the images exist
+        env:
+          SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
+        run: |
+          docker login "$SCW_REGISTRY" -u nologin --password-stdin <<<"$SCW_SECRET_KEY"
+          for image in api web-production; do
+            docker manifest inspect "$SCW_REGISTRY/$image:$SHA" >/dev/null ||
+              { echo "::error::No $image image for $SHA in the registry"; exit 1; }
+          done
 
       # The earlier code first, then the schema. Additive migrations keep the earlier code
       # working on the newer schema meanwhile; the reverse is rarely true.

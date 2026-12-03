@@ -4,7 +4,9 @@ name: Deploy
 # - preview: one environment per pull request, with its own empty database;
 # - production: each push to main, after approval in the production GitHub environment.
 # Images are built once, then migrations run, then the containers are updated.
-# Skipped until the SCW_CONTAINER_NAMESPACE_ID variable exists. Setup: docs/deploy.md.
+# Each environment has its own Scaleway project and key, stored in its GitHub environment:
+# a pull request never holds a credential that can reach production.
+# Skipped until the DEPLOY_ENABLED variable is true. Setup: docs/deploy.md.
 on:
   workflow_call:
     inputs:
@@ -19,7 +21,7 @@ permissions:
 jobs:
   deploy:
     name: Deploy
-    if: vars.SCW_CONTAINER_NAMESPACE_ID != ''
+    if: vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
@@ -73,6 +75,7 @@ jobs:
           branch_name: preview/pr-${{ github.event.number }}
           # Empty branch created once: previews never copy production data.
           parent_branch: preview
+          ssl: verify-full
 
       # DATABASE PROVIDER: production reads the DATABASE_URL secret of the production
       # environment. Moving production to another Postgres only changes that secret.

@@ -5,18 +5,17 @@ on:
   push:
     branches: [main]
 
-# Une seule exécution par branche : un nouveau push annule la précédente.
-# Except on main: a production deployment is never cancelled midway.
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 permissions:
   contents: read
 
 jobs:
   ci:
     name: Lint, typecheck, test
+    # A new push to a pull request cancels the checks still running for the previous one.
+    # Only the checks: a deployment cancelled midway could keep a schema without its code.
+    concurrency:
+      group: ci-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -64,6 +63,9 @@ jobs:
 
   e2e:
     name: E2E Playwright (Chromium)
+    concurrency:
+      group: e2e-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -119,7 +121,7 @@ jobs:
             apps/web/playwright-report/
           retention-days: 14
 
-  # Deployments (deploy.yml): skipped until Scaleway is configured (docs/deploy.md).
+  # Deployments (deploy.yml): skipped until the DEPLOY_ENABLED variable is true (docs/deploy.md).
   # The production web build also creates the Sentry release and uploads the source maps.
   preview:
     name: Preview

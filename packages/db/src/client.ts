@@ -9,7 +9,8 @@ export type Db = ReturnType<typeof createDb>['db'];
  * from Neon to Scaleway (or any Postgres) changes DATABASE_URL, never this file:
  * - use a direct connection, not a pooler in transaction mode (Neon's "-pooler" host), which
  *   breaks the prepared statements this driver uses;
- * - keep TLS on with `?sslmode=require`.
+ * - verify the server certificate with `?sslmode=verify-full`: `require` encrypts without
+ *   checking who answers.
  * Where the URL is set for each environment: docs/deploy.md.
  */
 
