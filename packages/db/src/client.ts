@@ -6,7 +6,8 @@ export type Db = ReturnType<typeof createDb>['db'];
 
 /**
  * Crée un client Drizzle sur Postgres. L'URL vient de `DATABASE_URL` par défaut.
- * Renvoie aussi `close()` pour libérer le pool (tests, scripts, arrêt du serveur).
+ * Renvoie aussi `ping()` (vérifie la connexion, pour le healthcheck) et `close()`
+ * pour libérer le pool (tests, scripts, arrêt du serveur).
  */
 export function createDb(url: string | undefined = process.env['DATABASE_URL']) {
   if (!url) {
@@ -16,5 +17,8 @@ export function createDb(url: string | undefined = process.env['DATABASE_URL']) 
   }
   const sql = postgres(url, { max: 10 });
   const db = drizzle(sql, { schema, casing: 'snake_case' });
-  return { db, close: () => sql.end() };
+  const ping = async (): Promise<void> => {
+    await sql`select 1`;
+  };
+  return { db, ping, close: () => sql.end() };
 }
