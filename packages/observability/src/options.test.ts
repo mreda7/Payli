@@ -34,7 +34,10 @@ describe('sentryOptions', () => {
       traceLifecycle: 'stream',
     });
     const event: ErrorEvent = { type: undefined, extra: { nir: '185057800608436' } };
-    expect(options?.beforeSend(event).extra).toEqual({ nir: FILTERED });
+    expect(options?.beforeSend(event).extra).toBeUndefined();
+    expect(options?.beforeSend({ type: undefined, message: 'nir=185057800608436' }).message).toBe(
+      `nir=${FILTERED}`,
+    );
     expect(options?.beforeSendSpan).toBe(scrubSpan);
   });
 

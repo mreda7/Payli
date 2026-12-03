@@ -17,35 +17,34 @@ describe('scrubString', () => {
   });
 
   it.each([
-    ['/payroll?salary=2500&page=2', '/payroll?salary=[Filtered]&page=2'],
-    [
-      'https://api.payli.fr/x?grossCents=250000#top',
-      'https://api.payli.fr/x?grossCents=[Filtered]#top',
-    ],
+    // Query strings are dropped whole, whatever their parameter names.
+    ['/payroll?salary=2500&page=2', '/payroll?[Filtered]'],
+    ['https://api.payli.fr/x?grossCents=250000#top', 'https://api.payli.fr/x?[Filtered]#top'],
+    ['GET /employees/42?nir=185057800608436', 'GET /employees/42?[Filtered]'],
+    ['/payroll?%73alary=2500&page=2', '/payroll?[Filtered]'],
+    ['/payroll?page=2,net=1950&filter[grossPay]=2500', '/payroll?[Filtered]'],
+    ['/payroll/page=2?net=1950', '/payroll/page=2?[Filtered]'],
+    ['/x?page=2&month=2026-11?salary=2500', '/x?[Filtered]'],
+    ['/payroll?netCents=0', '/payroll?[Filtered]'],
+    ['/payroll?amount=-15000', '/payroll?[Filtered]'],
+    ['/payroll?salary=2345.675', '/payroll?[Filtered]'],
+    ['/payroll?grossCents=9007199254740991', '/payroll?[Filtered]'],
+    // A question mark in a sentence is not a query string.
+    ['Pourquoi ? Le calcul est refusé.', 'Pourquoi ? Le calcul est refusé.'],
+  ])('drops the query string in %s', (input, expected) => {
+    expect(scrubString(input)).toBe(expected);
+  });
+
+  it.each([
+    // Outside query strings, key=value pairs are still filtered by key (safety net).
     ['net=1950;mode=draft', 'net=[Filtered];mode=draft'],
     ['token=abc&month=2026-11', 'token=[Filtered]&month=2026-11'],
-    // Short exact names after a path, which a greedy name capture would miss.
-    ['/payroll?net=1950&page=2', '/payroll?net=[Filtered]&page=2'],
-    ['GET /employees/42?nir=185057800608436', 'GET /employees/42?nir=[Filtered]'],
-    // Percent-encoded names are decoded before the check; malformed ones are filtered.
-    ['/payroll?%73alary=2500&page=2', '/payroll?salary=[Filtered]&page=2'],
-    ['/payroll?%E0%A4%A=1&page=2', '/payroll?%E0%A4%A=[Filtered]&page=2'],
-    // Path segments and messages.
     // The value runs to the next separator: the rest of the path is dropped too (fail closed).
     ['/payroll/salary=2500/edit', '/payroll/salary=[Filtered]'],
     ['calcul refusé net=1950 mois=11', 'calcul refusé net=[Filtered] mois=11'],
-    // A harmless pair must not hide a later sensitive one.
-    ['/payroll/page=2?net=1950', '/payroll/page=2?net=[Filtered]'],
     ['/payroll/page=2/net=1950', '/payroll/page=2/net=[Filtered]'],
-    ['/x?page=2&month=2026-11?salary=2500', '/x?page=2&month=2026-11?salary=[Filtered]'],
-    // A sensitive value is dropped whole, even when it contains "/" or "?".
-    ['token=ab/cd?ef&page=2', 'token=[Filtered]&page=2'],
-    // Amount boundaries: zero, negative, half cent, large.
-    ['/payroll?netCents=0&month=2026-11', '/payroll?netCents=[Filtered]&month=2026-11'],
-    ['/payroll?amount=-15000&month=2026-11', '/payroll?amount=[Filtered]&month=2026-11'],
-    ['/payroll?salary=2345.675&month=2026-11', '/payroll?salary=[Filtered]&month=2026-11'],
-    ['/payroll?grossCents=9007199254740991&page=2', '/payroll?grossCents=[Filtered]&page=2'],
-  ])('filters sensitive query parameters in %s', (input, expected) => {
+    ['token=ab/cd&page=2', 'token=[Filtered]&page=2'],
+  ])('filters sensitive key=value pairs in %s', (input, expected) => {
     expect(scrubString(input)).toBe(expected);
   });
 
@@ -84,11 +83,12 @@ describe('scrubString', () => {
     ['net=1950,50&page=2', 'net=[Filtered]&page=2'],
     ['salary: 2 345,67 brut', 'salary: [Filtered] brut'],
     // Percent-encoded text is checked once decoded.
-    ['/login?next=%2Fpayroll%3Fnet%3D1950', '/login?next=/payroll?net=[Filtered]'],
+    ['/login?next=%2Fpayroll%3Fnet%3D1950', '/login?[Filtered]'],
+    ['next=%2Fpayroll%2Fnet%3D1950', 'next=/payroll/net=[Filtered]'],
     ['contact jean%40exemple.fr', 'contact [email]'],
     // A malformed sequence elsewhere does not stop the decoding of valid ones.
-    ['taux 5% /payroll?net%3D1950', 'taux 5% /payroll?net=[Filtered]'],
-    ['100%zz&next=%2Fx%3Fsalary%3D2500', '100%zz&next=/x?salary=[Filtered]'],
+    ['taux 5% /payroll/net%3D1950', 'taux 5% /payroll/net=[Filtered]'],
+    ['100%zz&next=%2Fx%3Fsalary%3D2500', '100%zz&next=/x?[Filtered]'],
   ])('filters %s', (input, expected) => {
     expect(scrubString(input)).toBe(expected);
   });
@@ -170,21 +170,46 @@ describe('scrubValue', () => {
 });
 
 describe('scrubEvent', () => {
-  it('scrubs an error event: body, user, message, exception, breadcrumbs, extra', () => {
+  it('keeps only allowlisted request, context, breadcrumb and user data', () => {
     const event: ErrorEvent = {
       type: undefined,
       message: 'Échec pour jean@exemple.fr',
       exception: { values: [{ type: 'Error', value: 'NIR 185057800608436 refusé' }] },
       request: {
-        url: 'https://api.payli.fr/employees/page=2?net=1950&email=jean@exemple.fr',
+        method: 'POST',
+        url: 'https://api.payli.fr/employees/42?net=1950&page=2',
+        query_string: 'net=1950&page=2',
         data: { nir: '185057800608436', salary: 3000 },
-        headers: { cookie: 'session=abc', 'user-agent': 'Firefox' },
+        cookies: { session: 'abc' },
+        env: { REMOTE_ADDR: '1.2.3.4' },
+        headers: {
+          'User-Agent': 'Firefox',
+          'content-type': 'application/json',
+          cookie: 'session=abc',
+          'x-forwarded-for': '1.2.3.4',
+          'x-payroll-context': 'net 1950',
+        },
       },
       user: { id: 'u_1', email: 'jean@exemple.fr', ip_address: '1.2.3.4' },
       breadcrumbs: [
-        { message: 'paie de 2 000 € calculée', data: { url: '/payroll', amount: 2000 } },
+        { category: 'console', message: 'salaire 1950 calculé', level: 'log' },
+        {
+          type: 'http',
+          category: 'fetch',
+          data: { method: 'GET', url: '/payroll?net=1950', status_code: 200, body: 'x' },
+        },
       ],
-      extra: { salaireBrutCents: 300_000 },
+      contexts: {
+        os: { name: 'macOS' },
+        payroll: { netCents: 180_000 },
+        response: { status_code: 503, headers: { 'set-cookie': 'a=b' } },
+        trace: {
+          trace_id: 't',
+          span_id: 's',
+          data: { 'http.route': '/employees/:id', 'payroll.net': 1950 },
+        },
+      },
+      extra: { anything: 'free-form 1950' },
       tags: { companyId: 'c_1' },
     };
 
@@ -193,15 +218,23 @@ describe('scrubEvent', () => {
       message: 'Échec pour [email]',
       exception: { values: [{ type: 'Error', value: 'NIR [nir] refusé' }] },
       request: {
-        url: 'https://api.payli.fr/employees/page=2?net=[Filtered]&email=[Filtered]',
-        data: FILTERED,
-        headers: { cookie: FILTERED, 'user-agent': 'Firefox' },
+        method: 'POST',
+        url: 'https://api.payli.fr/employees/42?[Filtered]',
+        headers: { 'User-Agent': 'Firefox', 'content-type': 'application/json' },
       },
       user: { id: 'u_1' },
       breadcrumbs: [
-        { message: 'paie de [montant] calculée', data: { url: '/payroll', amount: FILTERED } },
+        {
+          type: 'http',
+          category: 'fetch',
+          data: { method: 'GET', url: '/payroll?[Filtered]', status_code: 200 },
+        },
       ],
-      extra: { salaireBrutCents: FILTERED },
+      contexts: {
+        os: { name: 'macOS' },
+        response: { status_code: 503 },
+        trace: { trace_id: 't', span_id: 's', data: { 'http.route': '/employees/:id' } },
+      },
       tags: { companyId: 'c_1' },
     });
   });
@@ -219,45 +252,56 @@ describe('scrubEvent', () => {
 });
 
 describe('scrubSpan', () => {
-  it('keeps tracing attributes and filters headers, PII and amounts', () => {
-    const span: StreamedSpanJSON = {
-      trace_id: '0123456789abcdef0123456789abcdef',
-      span_id: '89abcdef01234567',
-      name: 'GET /employees?email=jean@exemple.fr',
-      start_timestamp: 1,
-      status: 'ok',
-      is_segment: true,
-      attributes: {
-        'http.route': '/employees',
-        'http.response.status_code': 200,
-        'url.full': 'http://localhost:3001/employees?email=jean@exemple.fr',
-        'url.path': '/employees/page=2/net=1950',
-        'http.request.header.cookie': ['session=abc'],
-        'http.request.header.authorization': ['Bearer x'],
-        'http.request.header.sentry-trace': ['0123456789abcdef0123456789abcdef-89abcdef01234567-1'],
-        'payroll.netCents': 180_000,
-        companyId: 'c_1',
-      },
-    };
+  const span: StreamedSpanJSON = {
+    trace_id: '0123456789abcdef0123456789abcdef',
+    span_id: '89abcdef01234567',
+    name: 'GET /employees?email=jean@exemple.fr',
+    start_timestamp: 1,
+    status: 'ok',
+    is_segment: true,
+    attributes: {
+      'sentry.op': 'http.server',
+      'http.route': '/employees',
+      'http.request.method': 'GET',
+      'http.response.status_code': 200,
+      'url.full': 'http://localhost:3001/employees?email=jean@exemple.fr',
+      'url.path': '/employees',
+      'url.query': 'email=jean@exemple.fr',
+      'http.request.header.user-agent': ['Firefox'],
+      'http.request.header.cookie': ['session=abc'],
+      'http.request.header.x-payroll': ['net 1950'],
+      'client.address': '1.2.3.4',
+      'db.system': 'postgresql',
+      'db.query.text': 'select * from payslips where net = 1950',
+      'payroll.netCents': 180_000,
+      companyId: 'c_1',
+    },
+  };
 
-    expect(
-      scrubSpan({ ...span, links: [{ trace_id: 'a', span_id: 'b', attributes: { netCents: 1 } }] })
-        .links,
-    ).toEqual([{ trace_id: 'a', span_id: 'b', attributes: { netCents: FILTERED } }]);
+  it('keeps allowlisted attributes only, with query strings dropped', () => {
     expect(scrubSpan(span)).toEqual({
       ...span,
-      name: 'GET /employees?email=[Filtered]',
+      name: 'GET /employees?[Filtered]',
       attributes: {
+        'sentry.op': 'http.server',
         'http.route': '/employees',
+        'http.request.method': 'GET',
         'http.response.status_code': 200,
-        'url.full': 'http://localhost:3001/employees?email=[Filtered]',
-        'url.path': '/employees/page=2/net=[Filtered]',
-        'http.request.header.cookie': FILTERED,
-        'http.request.header.authorization': FILTERED,
-        'http.request.header.sentry-trace': ['0123456789abcdef0123456789abcdef-89abcdef01234567-1'],
-        'payroll.netCents': FILTERED,
+        'url.full': 'http://localhost:3001/employees?[Filtered]',
+        'url.path': '/employees',
+        'http.request.header.user-agent': ['Firefox'],
+        'db.system': 'postgresql',
         companyId: 'c_1',
       },
     });
+  });
+
+  it('applies the allowlist to link attributes', () => {
+    const links = [
+      { trace_id: 'a', span_id: 'b', attributes: { 'sentry.link.type': 'previous', netCents: 1 } },
+    ];
+    expect(scrubSpan({ ...span, links }).links).toEqual([
+      { trace_id: 'a', span_id: 'b', attributes: { 'sentry.link.type': 'previous' } },
+    ]);
   });
 });

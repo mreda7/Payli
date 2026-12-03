@@ -2,8 +2,16 @@
  * Removes personal and payroll data from Sentry data before it leaves the process:
  * `beforeSend` for errors, `beforeSendSpan` for traces (spans are streamed in SDK v11,
  * so `beforeSendTransaction` is never called). Used by the API and the web app.
+ *
+ * Two layers:
+ * 1. Allowlist at the boundary: request data, headers, contexts, breadcrumbs and span
+ *    attributes keep only known-safe fields, and query strings are dropped whole.
+ *    Anything not listed is not sent, whatever its format.
+ * 2. Best-effort masking of the free text that remains (error messages, span names):
+ *    sensitive keys, key=value pairs, emails, NIRs and euro amounts. It is a safety net:
+ *    the primary control is that payroll data is never put in messages or logs.
  */
-import type { Event, StreamedSpanJSON } from '@sentry/core';
+import type { Breadcrumb, Event, StreamedSpanJSON } from '@sentry/core';
 
 export const FILTERED = '[Filtered]';
 
@@ -64,6 +72,9 @@ const ESCAPED_QUOTED_VALUE = /^(\\+)(["'])[\s\S]*?(?:\1\2|$)/;
 // An unquoted sensitive value is dropped up to the next pair separator, across "/" and "?"
 // (fail closed), keeping decimals and digit groups together: "1950,50", "2 345,67".
 const UNQUOTED_VALUE = /^(?:[^&;,#\s})\]|"']|,(?=\d))*(?:[^\S\n]+\d(?:[\d.]|,(?=\d))*)*/;
+// A URL query string, dropped whole whatever its parameter names: "?" followed by at
+// least one key=value pair, up to the next whitespace, fragment or quote.
+const QUERY_STRING = /\?[^\s#"'<>]*=[^\s#"'<>]*/g;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 // French social security number (NIR): sex, year, month, department (incl. 2A/2B), commune, order, optional key.
 const NIR = /\b[1-478]\s?\d{2}\s?\d{2}\s?(?:\d{2}|2[AB])\s?\d{3}\s?\d{3}(?:\s?\d{2})?\b/gi;
@@ -145,7 +156,7 @@ function filterPairs(value: string): string {
 }
 
 function maskText(value: string): string {
-  return filterPairs(value)
+  return filterPairs(value.replace(QUERY_STRING, `?${FILTERED}`))
     .replace(EMAIL, '[email]')
     .replace(NIR, '[nir]')
     .replace(EURO_AMOUNT, '[montant]');
@@ -187,26 +198,152 @@ export function scrubValue(value: unknown, depth = 0): unknown {
   );
 }
 
+// Request headers that carry no personal data. Everything else (cookies, authorization,
+// forwarded IPs, custom headers…) is dropped.
+const SAFE_HEADERS = new Set(['accept', 'content-length', 'content-type', 'user-agent']);
+// Contexts the SDKs set that describe the runtime, not the user. Others are dropped.
+const SAFE_CONTEXTS = new Set([
+  'app',
+  'browser',
+  'cloud_resource',
+  'culture',
+  'device',
+  'os',
+  'runtime',
+]);
+// Breadcrumb data fields kept: method, status and URLs (masked, query strings dropped).
+const SAFE_BREADCRUMB_DATA = new Set(['from', 'method', 'status_code', 'to', 'url']);
+// Span attributes kept, by exact key or prefix. Everything else, including custom
+// attributes and request or response headers not listed, is dropped.
+const SAFE_SPAN_ATTRIBUTES = new Set([
+  'companyId',
+  'http.method',
+  'http.request.header.content-type',
+  'http.request.header.user-agent',
+  'http.request.method',
+  'http.request.method_original',
+  'http.response.header.content-type',
+  'http.response.status_code',
+  'http.route',
+  'http.status_code',
+  'user_agent.original',
+]);
+const SAFE_SPAN_ATTRIBUTE_PREFIXES = [
+  'browser.',
+  'db.collection.',
+  'db.operation.',
+  'db.system',
+  'hono.',
+  'network.',
+  'next.',
+  'otel.',
+  'resource.',
+  'sentry.',
+  'server.',
+  'ui.',
+  'url.domain',
+  'url.full',
+  'url.path',
+  'url.port',
+  'url.scheme',
+];
+
+function pick(
+  record: Record<string, unknown> | undefined,
+  isSafe: (key: string) => boolean,
+): Record<string, unknown> | undefined {
+  if (!record) return undefined;
+  return Object.fromEntries(
+    Object.entries(record)
+      .filter(([key]) => isSafe(key))
+      .map(([key, value]) => [key, scrubValue(value)]),
+  );
+}
+
+function isSafeSpanAttribute(key: string): boolean {
+  return (
+    SAFE_SPAN_ATTRIBUTES.has(key) ||
+    SAFE_SPAN_ATTRIBUTE_PREFIXES.some((prefix) => key.startsWith(prefix))
+  );
+}
+
+function safeBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
+  const { type, category, level, timestamp, message, data } = breadcrumb;
+  return {
+    ...(type !== undefined && { type }),
+    ...(category !== undefined && { category }),
+    ...(level !== undefined && { level }),
+    ...(timestamp !== undefined && { timestamp }),
+    ...(message !== undefined && { message: scrubString(message) }),
+    ...(data && { data: pick(data, (key) => SAFE_BREADCRUMB_DATA.has(key)) }),
+  };
+}
+
 /**
- * Scrubs a whole Sentry event: request bodies, cookies and auth headers, user details
- * other than the id, then every remaining key and string.
+ * Scrubs a whole Sentry event. Request, contexts, breadcrumbs and user go through the
+ * allowlist; `extra` is dropped (free-form by design); every other field is masked.
  */
 export function scrubEvent<T extends Event>(event: T): T {
-  const scrubbed = scrubValue(event) as T;
-  if (scrubbed.request && 'data' in scrubbed.request) scrubbed.request.data = FILTERED;
-  // Only the id is kept, and it is masked too in case a producer put an email or a NIR there.
-  const id = event.user?.id;
-  if (event.user)
+  const { request, contexts, breadcrumbs, user, ...rest } = event;
+  delete rest.extra; // free-form by design: never sent
+  const scrubbed = scrubValue(rest) as T;
+
+  if (request) {
+    // URL without its query string; no body, cookies, query string or environment.
+    scrubbed.request = {
+      ...(request.method !== undefined && { method: request.method }),
+      ...(request.url !== undefined && { url: scrubString(request.url) }),
+      ...(request.headers && {
+        headers: pick(request.headers, (key) => SAFE_HEADERS.has(key.toLowerCase())) as Record<
+          string,
+          string
+        >,
+      }),
+    };
+  }
+  if (contexts) {
+    const { trace, response, ...others } = contexts;
+    scrubbed.contexts = {
+      ...pick(others, (key) => SAFE_CONTEXTS.has(key)),
+      // Trace ids and op are kept; span data goes through the span attribute allowlist.
+      ...(trace && {
+        trace: {
+          ...trace,
+          data: pick(trace.data, isSafeSpanAttribute),
+        },
+      }),
+      ...(response?.status_code !== undefined && {
+        response: { status_code: response.status_code },
+      }),
+    };
+  }
+  // Console breadcrumbs repeat log lines, whose arguments are free-form: dropped.
+  if (breadcrumbs) {
+    scrubbed.breadcrumbs = breadcrumbs
+      .filter((breadcrumb) => breadcrumb.category !== 'console')
+      .map(safeBreadcrumb);
+  }
+  // Only the id is kept, masked in case a producer put an email or a NIR there.
+  if (user) {
+    const id = user.id;
     scrubbed.user = id === undefined ? {} : { id: typeof id === 'string' ? scrubString(id) : id };
+  }
   return scrubbed;
 }
 
-/** Scrubs a streamed span: its name, its attributes and its links' attributes. */
+/** Scrubs a streamed span: allowlisted attributes only, name and values masked. */
 export function scrubSpan(span: StreamedSpanJSON): StreamedSpanJSON {
   return {
     ...span,
     name: scrubString(span.name),
-    attributes: scrubValue(span.attributes) as StreamedSpanJSON['attributes'],
-    ...(span.links && { links: scrubValue(span.links) as StreamedSpanJSON['links'] }),
+    attributes: pick(span.attributes, isSafeSpanAttribute) as StreamedSpanJSON['attributes'],
+    ...(span.links && {
+      links: span.links.map((link) => ({
+        ...link,
+        ...(link.attributes && {
+          attributes: pick(link.attributes, isSafeSpanAttribute),
+        }),
+      })),
+    }),
   };
 }
