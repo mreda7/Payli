@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/app.ts"
+  },
   "scripts": {
     "dev": "node --env-file-if-exists=../../.env --watch src/server.ts",
     "start": "node src/server.ts",

@@ -6,3 +6,6 @@ docs/
 **/.turbo/
 **/coverage/
 **/migrations/meta/
+apps/web/components/ui/
+apps/web/hooks/
+apps/web/next-env.d.ts
