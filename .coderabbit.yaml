@@ -76,6 +76,19 @@ reviews:
         are Rate, never plain numbers. Any change to an existing Zod schema is an API change:
         check that the API and the web app are updated in the same PR.
 
+    - path: 'packages/observability/**'
+      instructions: |
+        Sentry PII filter. Its design (data minimization by allowlist):
+        - Primary control: payroll data (NIR, salaries, amounts) is never put in error
+          messages or logs (global rule above).
+        - Blocking: anything that lets data bypass the allowlist. Request data, headers,
+          contexts, breadcrumbs and span attributes keep only listed fields, query strings
+          are dropped whole, request bodies and `extra` are never sent.
+        - Best effort only: the masking of free text that remains (error messages, span
+          names), by key=value pairs and patterns. Do not report new free-text formats it
+          misses as blocking; mention them as trivial at most.
+        - Any change must keep the canary test (apps/api/src/sentry.canary.test.ts) passing.
+
     - path: 'apps/api/**'
       instructions: |
         Hono API. Blocking if:
