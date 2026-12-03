@@ -1,3 +1,8 @@
 packages:
   - apps/*
   - packages/*
+
+# Scripts d'installation : refusés par défaut. esbuild fournit son binaire via
+# ses dépendances optionnelles par plateforme, son postinstall est inutile.
+allowBuilds:
+  esbuild: false
