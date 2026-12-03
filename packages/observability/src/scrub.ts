@@ -11,7 +11,15 @@
  *    sensitive keys, key=value pairs, emails, NIRs and euro amounts. It is a safety net:
  *    the primary control is that payroll data is never put in messages or logs.
  */
-import type { Breadcrumb, Event, StreamedSpanJSON } from '@sentry/core';
+import type {
+  Breadcrumb,
+  Contexts,
+  Event,
+  Exception,
+  StackFrame,
+  StreamedSpanJSON,
+  TraceContext,
+} from '@sentry/core';
 
 export const FILTERED = '[Filtered]';
 
@@ -72,9 +80,10 @@ const ESCAPED_QUOTED_VALUE = /^(\\+)(["'])[\s\S]*?(?:\1\2|$)/;
 // An unquoted sensitive value is dropped up to the next pair separator, across "/" and "?"
 // (fail closed), keeping decimals and digit groups together: "1950,50", "2 345,67".
 const UNQUOTED_VALUE = /^(?:[^&;,#\s})\]|"']|,(?=\d))*(?:[^\S\n]+\d(?:[\d.]|,(?=\d))*)*/;
-// A URL query string, dropped whole whatever its parameter names: "?" followed by at
-// least one key=value pair, up to the next whitespace, fragment or quote.
-const QUERY_STRING = /\?[^\s#"'<>]*=[^\s#"'<>]*/g;
+// A URL query string, dropped whole whatever it holds (key=value pairs or a bare value):
+// a "?" right after a non-space character (or at the start), up to the next whitespace,
+// fragment or quote. A question mark in prose ("Pourquoi ?", "why? because") is kept.
+const QUERY_STRING = /(^|\S)\?[^\s#"'<>]+/g;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 // French social security number (NIR): sex, year, month, department (incl. 2A/2B), commune, order, optional key.
 const NIR = /\b[1-478]\s?\d{2}\s?\d{2}\s?(?:\d{2}|2[AB])\s?\d{3}\s?\d{3}(?:\s?\d{2})?\b/gi;
@@ -156,7 +165,7 @@ function filterPairs(value: string): string {
 }
 
 function maskText(value: string): string {
-  return filterPairs(value.replace(QUERY_STRING, `?${FILTERED}`))
+  return filterPairs(value.replace(QUERY_STRING, `$1?${FILTERED}`))
     .replace(EMAIL, '[email]')
     .replace(NIR, '[nir]')
     .replace(EURO_AMOUNT, '[montant]');
@@ -201,18 +210,70 @@ export function scrubValue(value: unknown, depth = 0): unknown {
 // Request headers that carry no personal data. Everything else (cookies, authorization,
 // forwarded IPs, custom headers…) is dropped.
 const SAFE_HEADERS = new Set(['accept', 'content-length', 'content-type', 'user-agent']);
-// Contexts the SDKs set that describe the runtime, not the user. Others are dropped.
-const SAFE_CONTEXTS = new Set([
-  'app',
-  'browser',
-  'cloud_resource',
-  'culture',
-  'device',
-  'os',
+// Contexts the SDKs set that describe the runtime, not the user, with the fields kept.
+// Other contexts and fields are dropped.
+const SAFE_CONTEXT_FIELDS: Record<string, readonly string[]> = {
+  app: ['app_memory', 'app_start_time'],
+  browser: ['name', 'version'],
+  cloud_resource: ['cloud.platform', 'cloud.provider', 'cloud.region'],
+  culture: ['locale', 'timezone'],
+  device: ['arch', 'family', 'free_memory', 'memory_size', 'model', 'processor_count'],
+  os: ['build', 'kernel_version', 'name', 'version'],
+  response: ['status_code'],
+  runtime: ['name', 'version'],
+};
+// Trace context fields kept; its span data goes through the span attribute allowlist.
+const SAFE_TRACE_FIELDS = ['op', 'origin', 'parent_span_id', 'span_id', 'status', 'trace_id'];
+// Tags kept: ours (companyId) and the ones the SDKs set. Custom tags are dropped.
+const SAFE_TAGS = new Set([
+  'companyId',
+  'handled',
+  'level',
+  'mechanism',
   'runtime',
+  'runtime.name',
+  'transaction',
+  'url',
 ]);
 // Breadcrumb data fields kept: method, status and URLs (masked, query strings dropped).
 const SAFE_BREADCRUMB_DATA = new Set(['from', 'method', 'status_code', 'to', 'url']);
+// Stack frame fields kept: location and source code. Local variables are dropped.
+const SAFE_FRAME_FIELDS = [
+  'abs_path',
+  'addr_mode',
+  'colno',
+  'context_line',
+  'debug_id',
+  'filename',
+  'function',
+  'in_app',
+  'instruction_addr',
+  'lineno',
+  'module',
+  'platform',
+  'post_context',
+  'pre_context',
+];
+// Event fields copied as they are: ids, timing, severity and SDK metadata, no user data.
+// `sdkProcessingMetadata` is internal: the SDK reads it to build the envelope header.
+const SAFE_EVENT_FIELDS = [
+  'debug_meta',
+  'dist',
+  'environment',
+  'event_id',
+  'level',
+  'logger',
+  'modules',
+  'platform',
+  'release',
+  'sdk',
+  'sdkProcessingMetadata',
+  'server_name',
+  'start_timestamp',
+  'timestamp',
+  'transaction_info',
+  'type',
+];
 // Span attributes kept, by exact key or prefix. Everything else, including custom
 // attributes and request or response headers not listed, is dropped.
 const SAFE_SPAN_ATTRIBUTES = new Set([
@@ -248,6 +309,7 @@ const SAFE_SPAN_ATTRIBUTE_PREFIXES = [
   'url.scheme',
 ];
 
+/** Keeps the allowed keys of `record`, with their values masked. */
 function pick(
   record: Record<string, unknown> | undefined,
   isSafe: (key: string) => boolean,
@@ -257,6 +319,18 @@ function pick(
     Object.entries(record)
       .filter(([key]) => isSafe(key))
       .map(([key, value]) => [key, scrubValue(value)]),
+  );
+}
+
+/** Like `pick`, for metadata: only primitive values are kept, never nested objects. */
+function pickPrimitives(
+  record: Record<string, unknown> | undefined,
+  isSafe: (key: string) => boolean,
+): Record<string, unknown> | undefined {
+  const picked = pick(record, isSafe);
+  if (!picked) return undefined;
+  return Object.fromEntries(
+    Object.entries(picked).filter(([, value]) => value === null || typeof value !== 'object'),
   );
 }
 
@@ -275,48 +349,82 @@ function safeBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb {
     ...(level !== undefined && { level }),
     ...(timestamp !== undefined && { timestamp }),
     ...(message !== undefined && { message: scrubString(message) }),
-    ...(data && { data: pick(data, (key) => SAFE_BREADCRUMB_DATA.has(key)) }),
+    ...(data && { data: pickPrimitives(data, (key) => SAFE_BREADCRUMB_DATA.has(key)) }),
+  };
+}
+
+function safeContexts(contexts: Contexts): Contexts {
+  const safe: Contexts = {};
+  for (const [name, fields] of Object.entries(SAFE_CONTEXT_FIELDS)) {
+    const context = contexts[name];
+    if (context) safe[name] = pickPrimitives(context, (key) => fields.includes(key)) ?? {};
+  }
+  const trace = contexts.trace;
+  if (trace) {
+    safe.trace = {
+      ...(pickPrimitives(trace, (key) => SAFE_TRACE_FIELDS.includes(key)) as TraceContext),
+      ...(trace.data && { data: pick(trace.data, isSafeSpanAttribute) }),
+    };
+  }
+  return safe;
+}
+
+function safeException(exception: Exception): Exception {
+  const { type, value, module, mechanism, stacktrace } = exception;
+  return {
+    ...(type !== undefined && { type }),
+    ...(value !== undefined && { value: scrubString(value) }),
+    ...(module !== undefined && { module }),
+    // Mechanism: how the error was caught; its free-form `data` is dropped.
+    ...(mechanism && { mechanism: { type: mechanism.type, handled: mechanism.handled } }),
+    ...(stacktrace?.frames && {
+      stacktrace: {
+        frames: stacktrace.frames.map(
+          (frame) =>
+            pick(frame as Record<string, unknown>, (key) =>
+              SAFE_FRAME_FIELDS.includes(key),
+            ) as StackFrame,
+        ),
+      },
+    }),
   };
 }
 
 /**
- * Scrubs a whole Sentry event. Request, contexts, breadcrumbs and user go through the
- * allowlist; `extra` is dropped (free-form by design); every other field is masked.
+ * Scrubs a whole Sentry event by allowlist: only listed fields are sent, and only their
+ * listed members. `extra`, `spans`, `threads`, `measurements` and any unlisted field are
+ * dropped. Free text that remains (messages, exception values, URLs) is masked.
  */
 export function scrubEvent<T extends Event>(event: T): T {
-  const { request, contexts, breadcrumbs, user, ...rest } = event;
-  delete rest.extra; // free-form by design: never sent
-  const scrubbed = scrubValue(rest) as T;
+  const scrubbed = {} as T;
+  const copied = scrubbed as Record<string, unknown>;
+  for (const field of SAFE_EVENT_FIELDS) {
+    if (field in event) copied[field] = (event as Record<string, unknown>)[field];
+  }
+  const { message, logentry, transaction, fingerprint, exception, tags } = event;
+  const { request, contexts, breadcrumbs, user } = event;
 
+  if (message !== undefined) scrubbed.message = scrubString(message);
+  // Message parameters are free-form values: only the template is kept.
+  if (logentry?.message !== undefined)
+    scrubbed.logentry = { message: scrubString(logentry.message) };
+  if (transaction !== undefined) scrubbed.transaction = scrubString(transaction);
+  if (fingerprint) scrubbed.fingerprint = fingerprint.map(scrubString);
+  if (exception?.values) scrubbed.exception = { values: exception.values.map(safeException) };
+  if (tags) scrubbed.tags = pickPrimitives(tags, (key) => SAFE_TAGS.has(key)) as T['tags'];
   if (request) {
     // URL without its query string; no body, cookies, query string or environment.
     scrubbed.request = {
       ...(request.method !== undefined && { method: request.method }),
       ...(request.url !== undefined && { url: scrubString(request.url) }),
       ...(request.headers && {
-        headers: pick(request.headers, (key) => SAFE_HEADERS.has(key.toLowerCase())) as Record<
-          string,
-          string
-        >,
+        headers: pickPrimitives(request.headers, (key) =>
+          SAFE_HEADERS.has(key.toLowerCase()),
+        ) as Record<string, string>,
       }),
     };
   }
-  if (contexts) {
-    const { trace, response, ...others } = contexts;
-    scrubbed.contexts = {
-      ...pick(others, (key) => SAFE_CONTEXTS.has(key)),
-      // Trace ids and op are kept; span data goes through the span attribute allowlist.
-      ...(trace && {
-        trace: {
-          ...trace,
-          data: pick(trace.data, isSafeSpanAttribute),
-        },
-      }),
-      ...(response?.status_code !== undefined && {
-        response: { status_code: response.status_code },
-      }),
-    };
-  }
+  if (contexts) scrubbed.contexts = safeContexts(contexts);
   // Console breadcrumbs repeat log lines, whose arguments are free-form: dropped.
   if (breadcrumbs) {
     scrubbed.breadcrumbs = breadcrumbs

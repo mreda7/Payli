@@ -2,7 +2,7 @@
  * Canary test: fake payroll data goes through the real Sentry SDK and a real HTTP server,
  * and must not appear in anything sent to Sentry. It covers what the filter guarantees:
  * every structured surface (query string, headers, body, extra, console breadcrumbs,
- * custom span attributes) and, in free text, NIRs and emails. Amounts written in a
+ * custom span attributes, custom tags and contexts) and, in free text, NIRs and emails. Amounts written in a
  * message are only masked on a best-effort basis: payroll data never goes into messages.
  */
 import { serve } from '@hono/node-server';
@@ -58,6 +58,18 @@ it('sends no fake payroll data to Sentry', async () => {
     server.close();
   }
 
+  // A second request with a bare query value.
+  const bare = serve({ fetch: app.fetch, port: 0 });
+  try {
+    await fetch(
+      `http://localhost:${String((bare.address() as AddressInfo).port)}/health?${AMOUNT}`,
+    );
+  } finally {
+    bare.close();
+  }
+
+  Sentry.setTag('payrollRun', AMOUNT);
+  Sentry.setContext('payroll', { net: AMOUNT });
   Sentry.addBreadcrumb({ category: 'console', message: `salaire ${AMOUNT} pour ${EMAIL}` });
   Sentry.startSpan(
     { name: 'payroll.recompute', attributes: { 'payroll.netCents': Number(AMOUNT) } },

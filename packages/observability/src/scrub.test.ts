@@ -29,8 +29,14 @@ describe('scrubString', () => {
     ['/payroll?amount=-15000', '/payroll?[Filtered]'],
     ['/payroll?salary=2345.675', '/payroll?[Filtered]'],
     ['/payroll?grossCents=9007199254740991', '/payroll?[Filtered]'],
-    // A question mark in a sentence is not a query string.
+    // Bare query values, without any key=value pair.
+    ['/health?7319468', '/health?[Filtered]'],
+    ['https://api.payli.fr/x?185057800608436#top', 'https://api.payli.fr/x?[Filtered]#top'],
+    ['?net=1950', '?[Filtered]'],
+    // A question mark in prose is not a query string.
     ['Pourquoi ? Le calcul est refusé.', 'Pourquoi ? Le calcul est refusé.'],
+    ['Why? Because it failed.', 'Why? Because it failed.'],
+    ['Encore raté?', 'Encore raté?'],
   ])('drops the query string in %s', (input, expected) => {
     expect(scrubString(input)).toBe(expected);
   });
@@ -236,6 +242,60 @@ describe('scrubEvent', () => {
         trace: { trace_id: 't', span_id: 's', data: { 'http.route': '/employees/:id' } },
       },
       tags: { companyId: 'c_1' },
+    });
+  });
+
+  it('drops custom tags, context fields, trace tags, frame variables and message params', () => {
+    const event = {
+      type: undefined,
+      event_id: 'e1',
+      unknownField: { salary: 7319468 },
+      spans: [{ data: { salary: 7319468 } }],
+      measurements: { salary: { value: 7319468 } },
+      logentry: { message: 'calcul pour %s', params: [7319468] },
+      tags: { companyId: 'c_1', level: 'error', payrollRun: 7319468 },
+      contexts: {
+        os: { name: 'Linux', details: { value: 7319468 } },
+        runtime: { name: 'node', version: 'v26.0.0', argv: ['--salary=7319468'] },
+        payroll: { net: 7319468 },
+        trace: { trace_id: 't', span_id: 's', op: 'http.server', tags: { salary: 7319468 } },
+      },
+      exception: {
+        values: [
+          {
+            type: 'Error',
+            value: 'boom',
+            mechanism: { type: 'onerror', handled: false, data: { amount: 7319468 } },
+            stacktrace: {
+              frames: [{ filename: 'app.ts', lineno: 3, vars: { netCents: 7319468 } }],
+            },
+          },
+        ],
+      },
+    } as unknown as ErrorEvent; // unknownField and partial spans: deliberately off-type
+
+    const scrubbed = scrubEvent(event);
+    expect(JSON.stringify(scrubbed)).not.toContain('7319468');
+    expect(scrubbed).toEqual({
+      type: undefined,
+      event_id: 'e1',
+      logentry: { message: 'calcul pour %s' },
+      tags: { companyId: 'c_1', level: 'error' },
+      contexts: {
+        os: { name: 'Linux' },
+        runtime: { name: 'node', version: 'v26.0.0' },
+        trace: { trace_id: 't', span_id: 's', op: 'http.server' },
+      },
+      exception: {
+        values: [
+          {
+            type: 'Error',
+            value: 'boom',
+            mechanism: { type: 'onerror', handled: false },
+            stacktrace: { frames: [{ filename: 'app.ts', lineno: 3 }] },
+          },
+        ],
+      },
     });
   });
 
