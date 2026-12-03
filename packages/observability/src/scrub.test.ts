@@ -66,7 +66,18 @@ describe('scrubString', () => {
     ['{"netCents":180000,"page":2}', '{"netCents":[Filtered],"page":2}'],
     ["{'salary': 2500, 'page': 2}", "{'salary': [Filtered], 'page': 2}"],
     ['{"nir":"1 85 05 78 006 084 36","id":"e_1"}', '{"nir":[Filtered],"id":"e_1"}'],
-    ['{"salaries":[1950,2000],"page":2}', '{"salaries":[Filtered]],"page":2}'],
+    // Bracketed values are dropped whole, nesting included.
+    ['{"salaries":[1950,2000],"page":2}', '{"salaries":[Filtered],"page":2}'],
+    ['{"salaries":[1950, 2000],"page":2}', '{"salaries":[Filtered],"page":2}'],
+    ['{"net":{"amount":1950, "label":"a]b"},"page":2}', '{"net":[Filtered],"page":2}'],
+    ['{"nir":"1 85 \\"x\\" 05","page":2}', '{"nir":[Filtered],"page":2}'],
+    // JSON escaped inside a string.
+    ['body={\\"a\\":1}', 'body=[Filtered]'],
+    [
+      'payload={\\"netCents\\":180000,\\"page\\":2}',
+      'payload={\\"netCents\\":[Filtered],\\"page\\":2}',
+    ],
+    ['{\\"salary\\":\\"2 500\\",\\"page\\":2}', '{\\"salary\\":[Filtered],\\"page\\":2}'],
     // "salarie" (employee) is not a payroll amount: employee ids stay readable.
     ['salarieId=e_42', 'salarieId=e_42'],
     // Decimals and digit groups stay together.
@@ -75,6 +86,9 @@ describe('scrubString', () => {
     // Percent-encoded text is checked once decoded.
     ['/login?next=%2Fpayroll%3Fnet%3D1950', '/login?next=/payroll?net=[Filtered]'],
     ['contact jean%40exemple.fr', 'contact [email]'],
+    // A malformed sequence elsewhere does not stop the decoding of valid ones.
+    ['taux 5% /payroll?net%3D1950', 'taux 5% /payroll?net=[Filtered]'],
+    ['100%zz&next=%2Fx%3Fsalary%3D2500', '100%zz&next=/x?salary=[Filtered]'],
   ])('filters %s', (input, expected) => {
     expect(scrubString(input)).toBe(expected);
   });

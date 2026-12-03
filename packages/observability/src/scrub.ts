@@ -54,10 +54,13 @@ const KEY_FRAGMENTS = [
 // "key=value" and "key: value" pairs inside strings: URLs, query strings, path segments,
 // log messages, JSON or Python-style dicts. Only the key is matched, wherever it starts
 // (after any character that cannot be part of a key), so a harmless pair can never hide
-// a later sensitive one. Keys may be quoted, dotted, bracketed or percent-encoded.
-const PAIR_KEY = /(?<![\w%.[\]-])(["']?)([\w%.[\]-]+)\1\s*[=:]\s*/g;
-// A quoted sensitive value is dropped up to its closing quote.
-const QUOTED_VALUE = /^(["'])[\s\S]*?(?:\1|$)/;
+// a later sensitive one. Keys may be quoted (also with escaped quotes, as in JSON nested
+// in a string), dotted, bracketed or percent-encoded.
+const PAIR_KEY = /(?<![\w%.[\]-])(\\*)(["']?)([\w%.[\]-]+)\1\2\s*[=:]\s*/g;
+// A quoted sensitive value is dropped up to its closing quote, skipping escaped quotes.
+const QUOTED_VALUE = /^(["'])(?:(?!\1)[^\\]|\\[\s\S])*(?:\1|$)/;
+// A value quoted with escaped quotes (\"…\") is dropped up to the matching escaped quote.
+const ESCAPED_QUOTED_VALUE = /^(\\+)(["'])[\s\S]*?(?:\1\2|$)/;
 // An unquoted sensitive value is dropped up to the next pair separator, across "/" and "?"
 // (fail closed), keeping decimals and digit groups together: "1950,50", "2 345,67".
 const UNQUOTED_VALUE = /^(?:[^&;,#\s})\]|"']|,(?=\d))*(?:[^\S\n]+\d(?:[\d.]|,(?=\d))*)*/;
@@ -85,6 +88,36 @@ function isSensitiveKey(key: string): boolean {
   );
 }
 
+/** Length of a [...] or {...} value, nesting included; the rest of the text if unbalanced. */
+function bracketedLength(text: string): number {
+  let depth = 0;
+  let quote: string | undefined;
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index];
+    if (char === '\\') {
+      index++; // an escaped character never opens, closes or quotes anything
+    } else if (quote !== undefined) {
+      if (char === quote) quote = undefined;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === '[' || char === '{') {
+      depth++;
+    } else if (char === ']' || char === '}') {
+      depth--;
+      if (depth === 0) return index + 1;
+    }
+  }
+  return text.length; // unbalanced: drop everything that follows (fail closed)
+}
+
+/** Length of the sensitive value at the start of `rest`, to be replaced by FILTERED. */
+function sensitiveValueLength(rest: string): number {
+  const quoted = ESCAPED_QUOTED_VALUE.exec(rest) ?? QUOTED_VALUE.exec(rest);
+  if (quoted) return quoted[0].length;
+  if (rest.startsWith('[') || rest.startsWith('{')) return bracketedLength(rest);
+  return UNQUOTED_VALUE.exec(rest)?.[0].length ?? 0;
+}
+
 /** Decodes percent-encoding (%73alary -> salary); undefined if malformed. */
 function decode(text: string): string | undefined {
   try {
@@ -101,14 +134,12 @@ function filterPairs(value: string): string {
   for (const match of value.matchAll(PAIR_KEY)) {
     // Keys found inside a value already dropped are skipped.
     if (match.index < copiedUpTo) continue;
-    const key = decode(match[2] ?? '');
+    const key = decode(match[3] ?? '');
     // Fail closed: a key that cannot be decoded cannot be checked either.
     if (key !== undefined && !isSensitiveKey(key)) continue;
     const valueStart = match.index + match[0].length;
-    const rest = value.slice(valueStart);
-    const length = (QUOTED_VALUE.exec(rest) ?? UNQUOTED_VALUE.exec(rest))?.[0].length ?? 0;
     result += value.slice(copiedUpTo, valueStart) + FILTERED;
-    copiedUpTo = valueStart + length;
+    copiedUpTo = valueStart + sensitiveValueLength(value.slice(valueStart));
   }
   return result + value.slice(copiedUpTo);
 }
@@ -120,6 +151,11 @@ function maskText(value: string): string {
     .replace(EURO_AMOUNT, '[montant]');
 }
 
+/** Decodes each valid run of %XX sequences, leaving malformed ones (a lone "5%") as they are. */
+function decodeRuns(text: string): string {
+  return text.replace(/(?:%[0-9a-f]{2})+/gi, (run) => decode(run) ?? run);
+}
+
 /**
  * Filters sensitive pairs, then masks emails, NIRs and euro amounts in a string. A
  * percent-encoded string (net%3D1950, jean%40exemple.fr) is also checked once decoded,
@@ -127,8 +163,8 @@ function maskText(value: string): string {
  */
 export function scrubString(value: string): string {
   if (value.includes('%')) {
-    const decoded = decode(value);
-    if (decoded !== undefined && decoded !== value) {
+    const decoded = decodeRuns(value);
+    if (decoded !== value) {
       const masked = maskText(decoded);
       if (masked !== decoded) return masked;
     }
