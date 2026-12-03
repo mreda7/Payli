@@ -1,4 +1,4 @@
-import { ApiErrorBodySchema, HealthResponseSchema } from '@payli/contracts';
+import { ApiErrorBodySchema, HealthResponseSchema, ValidationIssueSchema } from '@payli/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -88,15 +88,15 @@ describe('validation Zod', () => {
     expect(await res.json()).toEqual({ name: 'Boulangerie', headcount: 3 });
   });
 
-  it('renvoie 400 avec le détail de chaque champ, en français', async () => {
+  it('renvoie 400 avec le chemin et le code Zod de chaque champ', async () => {
     const res = await post(JSON.stringify({ name: '', headcount: 'trois' }));
     expect(res.status).toBe(400);
     const { error } = ApiErrorBodySchema.parse(await res.json());
     expect(error.code).toBe('VALIDATION_ERROR');
-    const details = z.array(z.object({ path: z.array(z.string()), message: z.string() }));
+    const details = z.array(ValidationIssueSchema);
     const issues = details.parse(error.details);
     expect(issues.map((issue) => issue.path)).toEqual([['name'], ['headcount']]);
-    expect(issues[1]?.message).toMatch(/attendu/);
+    expect(issues.map((issue) => issue.code)).toEqual(['too_small', 'invalid_type']);
   });
 
   it('renvoie 400 VALIDATION_ERROR pour un JSON mal formé', async () => {

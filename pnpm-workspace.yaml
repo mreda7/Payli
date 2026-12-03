@@ -2,7 +2,10 @@ packages:
   - apps/*
   - packages/*
 
-# Scripts d'installation : refusés par défaut. esbuild fournit son binaire via
-# ses dépendances optionnelles par plateforme, son postinstall est inutile.
+# Scripts d'installation : refusés par défaut. Ces paquets fournissent leurs binaires
+# via des dépendances optionnelles par plateforme : leur postinstall est inutile.
+# (@parcel/watcher et @swc/core viennent de l'extracteur de messages de next-intl.)
 allowBuilds:
   esbuild: false
+  '@parcel/watcher': false
+  '@swc/core': false
