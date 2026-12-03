@@ -67,6 +67,7 @@ Toutes les constantes vivent dans un **référentiel de taux versionné par pér
 - **Contrats d'abord** : les schémas Zod sont partagés entre l'API et l'UI, et les types en sont inférés.
 - **Multi-tenant** : `company_id` sur chaque table métier, appliqué au niveau du middleware.
 - **Immutabilité** : un bulletin clôturé n'est jamais modifié. Une correction passe par une régularisation sur le mois suivant (post-MVP).
+- **Langues** : interface en français pour le MVP, anglais après le MVP. Le socle i18n est en place dès le départ. Le bulletin et les libellés légaux restent en français.
 - **Calcul reproductible** : chaque bulletin conserve un snapshot des entrées et la version du référentiel utilisée.
 
 ## 8. Logique déterministe et briques IA

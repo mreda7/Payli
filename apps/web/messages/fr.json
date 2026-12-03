@@ -1,0 +1,53 @@
+{
+  "metadata": {
+    "title": "Payli",
+    "description": "La paie des TPE, juste du premier coup."
+  },
+  "nav": {
+    "dashboard": "Tableau de bord",
+    "payroll": "Paie du mois",
+    "employees": "Salariés",
+    "company": "Entreprise",
+    "soon": "Bientôt"
+  },
+  "apiStatus": {
+    "connected": "API connectée",
+    "unreachable": "API injoignable"
+  },
+  "home": {
+    "title": "Tableau de bord",
+    "tagline": "Ta paie du mois en 10 minutes, juste du premier coup."
+  },
+  "errors": {
+    "unknown": "Une erreur inattendue est survenue. Réessaie dans un instant.",
+    "codes": {
+      "VALIDATION_ERROR": "Certains champs sont invalides.",
+      "UNAUTHORIZED": "Ta session a expiré. Reconnecte-toi.",
+      "FORBIDDEN": "Tu n'as pas accès à cette ressource.",
+      "NOT_FOUND": "Élément introuvable.",
+      "CONFLICT": "Cet élément existe déjà ou a été modifié entre-temps.",
+      "SERVICE_UNAVAILABLE": "Le service est momentanément indisponible. Réessaie dans un instant.",
+      "INTERNAL_ERROR": "Une erreur inattendue est survenue. Réessaie dans un instant."
+    },
+    "validation": {
+      "invalid_type": "Valeur invalide.",
+      "too_small": "Valeur trop petite ou trop courte.",
+      "too_big": "Valeur trop grande ou trop longue.",
+      "invalid_format": "Format invalide.",
+      "invalid_value": "Valeur non autorisée.",
+      "not_multiple_of": "Valeur non autorisée.",
+      "unrecognized_keys": "Champ inattendu.",
+      "fallback": "Valeur invalide."
+    }
+  },
+  "ui": {
+    "sidebar": {
+      "toggle": "Afficher ou masquer le menu",
+      "title": "Menu",
+      "description": "Menu de navigation."
+    },
+    "sheet": {
+      "close": "Fermer"
+    }
+  }
+}

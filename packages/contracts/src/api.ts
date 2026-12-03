@@ -12,9 +12,14 @@ export const ApiErrorCodeSchema = z.enum([
 ]);
 export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>;
 
-/** Détail d'une erreur de validation : chemin du champ et message. */
+/**
+ * Détail d'une erreur de validation. L'API est neutre en langue : le web traduit `code`
+ * (code d'erreur Zod : `invalid_type`, `too_small`…). `message` est un repli technique
+ * en anglais, jamais affiché tel quel.
+ */
 export const ValidationIssueSchema = z.object({
   path: z.array(z.union([z.string(), z.number()])),
+  code: z.string(),
   message: z.string(),
 });
 export type ValidationIssue = z.infer<typeof ValidationIssueSchema>;

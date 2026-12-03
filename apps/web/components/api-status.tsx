@@ -1,10 +1,12 @@
 import { connection } from 'next/server';
+import { getTranslations } from 'next-intl/server';
 
 import { createApiClient, unwrap } from '@/lib/api';
 
 /** Pastille d'état de l'API, rendue côté serveur à chaque requête. */
 export async function ApiStatus() {
   await connection(); // jamais pré-rendu au build : l'état est lu en direct
+  const t = await getTranslations('apiStatus');
   let healthy = true;
   try {
     await unwrap(await createApiClient().health.$get());
@@ -18,7 +20,7 @@ export async function ApiStatus() {
         aria-hidden
         className={`size-2 rounded-full ${healthy ? 'bg-emerald-500' : 'bg-red-500'}`}
       />
-      {healthy ? 'API connectée' : 'API injoignable'}
+      {healthy ? t('connected') : t('unreachable')}
     </span>
   );
 }
