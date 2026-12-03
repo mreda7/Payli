@@ -66,7 +66,7 @@
 | ID | Tâche | Label |
 |---|---|---|
 | M0-US3-T1 | Migrations réversibles : convention up/down, script `db:rollback`, job CI up → down → up | db |
-| M0-US3-T2 | CodeRabbit : `.coderabbit.yaml` avec des règles par chemin (moteur pur, `Cents`, down obligatoire, NIR jamais loggé), check requis | devops |
+| M0-US3-T2 | CodeRabbit : `.coderabbit.yaml` avec des règles par chemin (moteur pur, `Cents`, down obligatoire, NIR jamais loggé). Check non requis : dépôt privé sur GitHub Free, décision du 2026-12-03 | devops |
 | M0-US3-T3 | Socle Playwright : config, fixtures (auth, seed), job CI E2E avec artefacts (traces, vidéos) | tests |
 | M0-US3-T4 | Sentry : SDK Hono + Next.js, tracing distribué, filtrage des données personnelles, source maps et releases en CI | devops |
 | M0-US3-T5 | CD GitHub Actions : preview par PR, déploiement prod sur `main` (UE), migrations automatiques, rollback | devops |
