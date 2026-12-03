@@ -31,8 +31,11 @@ const KEY_FRAGMENTS = [
 ];
 
 // key=value pairs in URLs, query strings, path segments or messages: filtered by name,
-// like object keys, since their values carry no marker a pattern could catch.
-const QUERY_PARAM = /(^|[?&;/\s])([^=&;#?/\s]+)=([^&;#\s]*)/g;
+// like object keys, since their values carry no marker a pattern could catch. Only the
+// name is matched, so a harmless value can never hide a later pair (page=2?net=1950).
+const PARAM_NAME = /(^|[?&;/\s])([^=&;#?/\s]+)=/g;
+// A sensitive value is dropped up to the next pair separator, across "/" and "?" (fail closed).
+const VALUE_END = /[&;#\s]/;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 // French social security number (NIR): sex, year, month, department (incl. 2A/2B), commune, order, optional key.
 const NIR = /\b[1-478]\s?\d{2}\s?\d{2}\s?(?:\d{2}|2[AB])\s?\d{3}\s?\d{3}(?:\s?\d{2})?\b/gi;
@@ -53,15 +56,27 @@ function decodeName(name: string): string | undefined {
   }
 }
 
-/** Filters sensitive query parameters, then masks emails, NIRs and euro amounts in a string. */
+/** Replaces the values of sensitive key=value pairs with FILTERED. */
+function filterParams(value: string): string {
+  let result = '';
+  let copiedUpTo = 0;
+  for (const match of value.matchAll(PARAM_NAME)) {
+    const valueStart = match.index + match[0].length;
+    // Names found inside a value already dropped are skipped.
+    if (match.index < copiedUpTo) continue;
+    const decoded = decodeName(match[2] ?? '');
+    // Fail closed: a name that cannot be decoded cannot be checked either.
+    if (decoded !== undefined && !isSensitiveKey(decoded)) continue;
+    const length = value.slice(valueStart).search(VALUE_END);
+    result += value.slice(copiedUpTo, valueStart) + FILTERED;
+    copiedUpTo = length === -1 ? value.length : valueStart + length;
+  }
+  return result + value.slice(copiedUpTo);
+}
+
+/** Filters sensitive key=value pairs, then masks emails, NIRs and euro amounts in a string. */
 export function scrubString(value: string): string {
-  return value
-    .replace(QUERY_PARAM, (param: string, separator: string, name: string) => {
-      const decoded = decodeName(name);
-      // Fail closed: a name that cannot be decoded cannot be checked either.
-      const sensitive = decoded === undefined || isSensitiveKey(decoded);
-      return sensitive ? `${separator}${name}=${FILTERED}` : param;
-    })
+  return filterParams(value)
     .replace(EMAIL, '[email]')
     .replace(NIR, '[nir]')
     .replace(EURO_AMOUNT, '[montant]');

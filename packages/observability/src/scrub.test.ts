@@ -34,6 +34,12 @@ describe('scrubString', () => {
     // The value runs to the next separator: the rest of the path is dropped too (fail closed).
     ['/payroll/salary=2500/edit', '/payroll/salary=[Filtered]'],
     ['calcul refusé net=1950 mois=11', 'calcul refusé net=[Filtered] mois=11'],
+    // A harmless pair must not hide a later sensitive one.
+    ['/payroll/page=2?net=1950', '/payroll/page=2?net=[Filtered]'],
+    ['/payroll/page=2/net=1950', '/payroll/page=2/net=[Filtered]'],
+    ['/x?page=2&month=2026-11?salary=2500', '/x?page=2&month=2026-11?salary=[Filtered]'],
+    // A sensitive value is dropped whole, even when it contains "/" or "?".
+    ['token=ab/cd?ef&page=2', 'token=[Filtered]&page=2'],
     // Amount boundaries: zero, negative, half cent, large.
     ['/payroll?netCents=0&month=2026-11', '/payroll?netCents=[Filtered]&month=2026-11'],
     ['/payroll?amount=-15000&month=2026-11', '/payroll?amount=[Filtered]&month=2026-11'],
@@ -96,7 +102,7 @@ describe('scrubEvent', () => {
       message: 'Échec pour jean@exemple.fr',
       exception: { values: [{ type: 'Error', value: 'NIR 185057800608436 refusé' }] },
       request: {
-        url: 'https://api.payli.fr/employees?email=jean@exemple.fr',
+        url: 'https://api.payli.fr/employees/page=2?net=1950&email=jean@exemple.fr',
         data: { nir: '185057800608436', salary: 3000 },
         headers: { cookie: 'session=abc', 'user-agent': 'Firefox' },
       },
@@ -113,7 +119,7 @@ describe('scrubEvent', () => {
       message: 'Échec pour [email]',
       exception: { values: [{ type: 'Error', value: 'NIR [nir] refusé' }] },
       request: {
-        url: 'https://api.payli.fr/employees?email=[Filtered]',
+        url: 'https://api.payli.fr/employees/page=2?net=[Filtered]&email=[Filtered]',
         data: FILTERED,
         headers: { cookie: FILTERED, 'user-agent': 'Firefox' },
       },
@@ -146,6 +152,7 @@ describe('scrubSpan', () => {
         'http.route': '/employees',
         'http.response.status_code': 200,
         'url.full': 'http://localhost:3001/employees?email=jean@exemple.fr',
+        'url.path': '/employees/page=2/net=1950',
         'http.request.header.cookie': ['session=abc'],
         'http.request.header.authorization': ['Bearer x'],
         'http.request.header.sentry-trace': ['0123456789abcdef0123456789abcdef-89abcdef01234567-1'],
@@ -161,6 +168,7 @@ describe('scrubSpan', () => {
         'http.route': '/employees',
         'http.response.status_code': 200,
         'url.full': 'http://localhost:3001/employees?email=[Filtered]',
+        'url.path': '/employees/page=2/net=[Filtered]',
         'http.request.header.cookie': FILTERED,
         'http.request.header.authorization': FILTERED,
         'http.request.header.sentry-trace': ['0123456789abcdef0123456789abcdef-89abcdef01234567-1'],
