@@ -23,7 +23,8 @@ customer data.
 2. Applies the migrations (`pnpm db:migrate`). For a preview, first creates the Neon branch.
 3. Updates the API container, checks `/health`, then updates the web container with the API
    URL and checks its home page (`scripts/deploy/deploy.sh`).
-4. For a preview, writes the URL in a comment on the pull request.
+4. In production, tags the images `deployed-<sha>`, the only ones a rollback accepts. For a
+   preview, writes the URL in a comment on the pull request.
 
 When the pull request closes, `preview-cleanup.yml` deletes its containers and its branch.
 
@@ -49,14 +50,16 @@ For each project (`payli-preview`, `payli-production`):
 
 ### Neon
 
-1. Create a project in the **AWS Europe Central (Frankfurt)** region, with Postgres 18 if
-   available (the version of CI and `docker-compose.yml`).
-2. Right away, while the database is empty, create a branch named **`preview`**. Previews are
-   created from it, so they start empty and never copy production data.
-3. Copy the **direct** connection string of the `main` branch (host without `-pooler`) and
-   replace its `sslmode` with `?sslmode=verify-full`, which checks the server certificate
-   (`require` only encrypts). It becomes the production `DATABASE_URL`.
-4. Create an API key.
+Two Neon projects, in the **AWS Europe Central (Frankfurt)** region, with Postgres 18 if
+available (the version of CI and `docker-compose.yml`):
+
+1. **`payli-production`**: its default branch is the production database. Copy its **direct**
+   connection string (host without `-pooler`) and set `?sslmode=verify-full`, which checks the
+   server certificate (`require` only encrypts). It becomes the production `DATABASE_URL`. No
+   API key of this project goes to GitHub.
+2. **`payli-preview`**: previews are branches of its default branch, which stays empty, so they
+   start empty. Create an API key **scoped to this project only**: pull request code receives
+   it, and it cannot reach the production project.
 
 ### GitHub
 
@@ -81,8 +84,8 @@ Plus, per environment or for the repository:
 
 | Name                          | Kind                | Where        | Value                                         |
 | ----------------------------- | ------------------- | ------------ | --------------------------------------------- |
-| `NEON_API_KEY`                | secret              | `preview`    | Neon API key                                  |
-| `NEON_PROJECT_ID`             | variable            | `preview`    | Neon project ID                               |
+| `NEON_API_KEY`                | secret              | `preview`    | API key scoped to `payli-preview`             |
+| `NEON_PROJECT_ID`             | variable            | `preview`    | ID of `payli-preview`                         |
 | `DATABASE_URL`                | secret              | `production` | Direct connection string, `sslmode=verify-full` |
 | `SCW_DEFAULT_ORGANIZATION_ID` | variable            | repository   | Scaleway organization ID                      |
 | `SENTRY_DSN`                  | variable (optional) | repository   | EU DSN, as in `.env.example`                  |
@@ -101,8 +104,8 @@ environment), which reads the value without echoing it, and the variables with
 Actions → **Rollback production** → Run workflow, after approval:
 
 - `sha`: full SHA of the `main` commit to restore. The workflow checks that the commit is on
-  `main` and that its production images exist. Only production deployments can push to the
-  production registry, so these images went through CI and approval.
+  `main`, then deploys its `deployed-<sha>` images. A production deployment adds these tags
+  only once its containers pass their checks, so a release that failed cannot be restored.
 - `keep_migrations` (optional): number of migrations to keep. The workflow runs
   `pnpm db:rollback --to N` after putting back the earlier images. Leave it empty when the
   bad release added no migration, or when its migrations are additive.
@@ -121,9 +124,14 @@ change are marked `DATABASE PROVIDER` in the repository.
 2. Copy the data: `pg_dump` from Neon, `pg_restore` into Scaleway. With fake data only,
    starting empty is simpler: the next deployment applies the migrations.
 3. Replace the `DATABASE_URL` secret of the `production` environment: direct connection,
-   `sslmode=verify-full`. Nothing else changes for production. If the certificate of the
-   database is not signed by a public authority, add its authority to the API image and
-   point `sslrootcert` to it, rather than going back to `require`.
+   `sslmode=verify-full`. Nothing else changes for production, as long as the certificate of
+   the database is signed by a public authority.
+
+If it is signed by the provider's own authority, keep `verify-full` and give the client that
+authority instead of going back to `require`: `sslrootcert=<path>` in the URL, with the
+certificate at that path **wherever the URL is used**. That means the API image, and the
+runners of `deploy.yml` (migrations) and `rollback.yml` (migration revert), for instance
+written from a secret before those steps.
 
 **Previews**:
 
@@ -132,4 +140,4 @@ change are marked `DATABASE PROVIDER` in the repository.
    `scw` CLI, already installed in the job.
 2. In `preview-cleanup.yml`, replace the "Delete the database (Neon branch)" step with the
    matching deletion.
-3. Remove `NEON_API_KEY` and `NEON_PROJECT_ID`, then delete the Neon project.
+3. Remove `NEON_API_KEY` and `NEON_PROJECT_ID`, then delete both Neon projects.

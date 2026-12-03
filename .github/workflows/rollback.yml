@@ -71,16 +71,16 @@ jobs:
           default-project-id: ${{ vars.SCW_DEFAULT_PROJECT_ID }}
           default-organization-id: ${{ vars.SCW_DEFAULT_ORGANIZATION_ID }}
 
-      # Only production deployments push to the production registry, so these tags exist only
-      # for commits that went through CI, approval and deployment.
+      # deployed-<sha> tags are added by production deployments that passed their checks, in a
+      # registry that only production can write to.
       - name: Check that the images exist
         env:
           SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
         run: |
           docker login "$SCW_REGISTRY" -u nologin --password-stdin <<<"$SCW_SECRET_KEY"
           for image in api web-production; do
-            docker manifest inspect "$SCW_REGISTRY/$image:$SHA" >/dev/null ||
-              { echo "::error::No $image image for $SHA in the registry"; exit 1; }
+            docker manifest inspect "$SCW_REGISTRY/$image:deployed-$SHA" >/dev/null ||
+              { echo "::error::$SHA was never deployed to production ($image)"; exit 1; }
           done
 
       # The earlier code first, then the schema. Additive migrations keep the earlier code
@@ -89,8 +89,8 @@ jobs:
         id: deploy
         env:
           ENVIRONMENT: production
-          API_IMAGE: ${{ vars.SCW_REGISTRY }}/api:${{ inputs.sha }}
-          WEB_IMAGE: ${{ vars.SCW_REGISTRY }}/web-production:${{ inputs.sha }}
+          API_IMAGE: ${{ vars.SCW_REGISTRY }}/api:deployed-${{ inputs.sha }}
+          WEB_IMAGE: ${{ vars.SCW_REGISTRY }}/web-production:deployed-${{ inputs.sha }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SENTRY_DSN: ${{ vars.SENTRY_DSN }}
           SENTRY_RELEASE: ${{ inputs.sha }}

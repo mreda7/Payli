@@ -16,6 +16,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: preview
+    # Waits for a preview deployment still running for this pull request (deploy.yml).
+    concurrency:
+      group: deploy-preview-${{ github.event.number }}
+      cancel-in-progress: false
     env:
       PR: ${{ github.event.number }}
 

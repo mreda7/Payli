@@ -43,6 +43,17 @@ jobs:
       TURBO_TELEMETRY_DISABLED: 1
 
     steps:
+      # The pull request may have closed while CI ran: its cleanup has then already run, and a
+      # new preview would stay up. The cleanup also waits for this job (same concurrency group).
+      - name: Pull request still open
+        if: inputs.environment == 'preview'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+        run: |
+          state=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json state --jq .state)
+          [[ $state == OPEN ]] || { echo "::error::Pull request #$PR is $state: no preview."; exit 1; }
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -72,9 +83,9 @@ jobs:
         with:
           project_id: ${{ vars.NEON_PROJECT_ID }}
           api_key: ${{ secrets.NEON_API_KEY }}
+          # A Neon project for previews only, with an empty default branch: previews start
+          # empty, and its key cannot reach the production database (another project).
           branch_name: preview/pr-${{ github.event.number }}
-          # Empty branch created once: previews never copy production data.
-          parent_branch: preview
           ssl: verify-full
 
       # DATABASE PROVIDER: production reads the DATABASE_URL secret of the production
@@ -127,6 +138,16 @@ jobs:
           SENTRY_RELEASE: ${{ github.sha }}
           SENTRY_TRACES_SAMPLE_RATE: ${{ vars.SENTRY_TRACES_SAMPLE_RATE }}
         run: scripts/deploy/deploy.sh
+
+      # Rollback only accepts images marked here, after a deployment that passed its checks.
+      - name: Mark the images as deployed
+        if: inputs.environment == 'production'
+        env:
+          API_IMAGE: ${{ steps.images.outputs.api }}
+          WEB_IMAGE: ${{ steps.images.outputs.web }}
+        run: |
+          docker buildx imagetools create --tag "$SCW_REGISTRY/api:deployed-$GITHUB_SHA" "$API_IMAGE"
+          docker buildx imagetools create --tag "$SCW_REGISTRY/web-production:deployed-$GITHUB_SHA" "$WEB_IMAGE"
 
       - name: Preview URL on the pull request
         if: inputs.environment == 'preview'
