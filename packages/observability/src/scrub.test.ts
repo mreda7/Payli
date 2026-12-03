@@ -33,6 +33,10 @@ describe('scrubString', () => {
     ['/health?7319468', '/health?[Filtered]'],
     ['https://api.payli.fr/x?185057800608436#top', 'https://api.payli.fr/x?[Filtered]#top'],
     ['?net=1950', '?[Filtered]'],
+    // Encoded characters that would end the query once decoded.
+    ['/health?x=ok%207319468', '/health?[Filtered]'],
+    ['/health?x=%23%207319468', '/health?[Filtered]'],
+    ['/health?x=%22%3E7319468', '/health?[Filtered]'],
     // A question mark in prose is not a query string.
     ['Pourquoi ? Le calcul est refusé.', 'Pourquoi ? Le calcul est refusé.'],
     ['Why? Because it failed.', 'Why? Because it failed.'],
@@ -245,6 +249,29 @@ describe('scrubEvent', () => {
     });
   });
 
+  it('keeps only the listed sampling fields of the SDK metadata', () => {
+    const event = {
+      type: undefined,
+      sdkProcessingMetadata: {
+        dynamicSamplingContext: {
+          trace_id: 't1',
+          public_key: 'k1',
+          transaction: 'GET /payroll?net=7319468',
+          salary: 7319468,
+          nested: { net: 7319468 },
+        },
+        normalizedRequest: { data: 'net 7319468' },
+      },
+    } as unknown as ErrorEvent;
+    expect(scrubEvent(event).sdkProcessingMetadata).toEqual({
+      dynamicSamplingContext: {
+        trace_id: 't1',
+        public_key: 'k1',
+        transaction: 'GET /payroll?[Filtered]',
+      },
+    });
+  });
+
   it('drops custom tags, context fields, trace tags, frame variables and message params', () => {
     const event = {
       type: undefined,
@@ -354,6 +381,11 @@ describe('scrubSpan', () => {
         companyId: 'c_1',
       },
     });
+  });
+
+  it('drops attributes with a sensitive key, even under an allowed prefix', () => {
+    const attributes = { 'next.salary': 1950, 'hono.netCents': 1950, 'url.path': '/x' };
+    expect(scrubSpan({ ...span, attributes }).attributes).toEqual({ 'url.path': '/x' });
   });
 
   it('applies the allowlist to link attributes', () => {

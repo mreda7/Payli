@@ -182,14 +182,16 @@ function decodeRuns(text: string): string {
  * and sent decoded and masked when that reveals something to mask.
  */
 export function scrubString(value: string): string {
-  if (value.includes('%')) {
-    const decoded = decodeRuns(value);
-    if (decoded !== value) {
+  // Drop raw query strings before decoding: a decoded space, `#` or quote would end them early.
+  const raw = value.replace(QUERY_STRING, `$1?${FILTERED}`);
+  if (raw.includes('%')) {
+    const decoded = decodeRuns(raw);
+    if (decoded !== raw) {
       const masked = maskText(decoded);
       if (masked !== decoded) return masked;
     }
   }
-  return maskText(value);
+  return maskText(raw);
 }
 
 /** Deep copy of `value` with sensitive keys replaced and strings masked. */
@@ -254,8 +256,21 @@ const SAFE_FRAME_FIELDS = [
   'post_context',
   'pre_context',
 ];
+// After `beforeSend`, the SDK reads only `sdkProcessingMetadata.dynamicSamplingContext`, sent as
+// the envelope's `trace` header.
+const SAFE_SAMPLING_FIELDS = new Set([
+  'environment',
+  'org_id',
+  'public_key',
+  'release',
+  'sample_rand',
+  'sample_rate',
+  'sampled',
+  'trace_id',
+  'transaction',
+]);
+
 // Event fields copied as they are: ids, timing, severity and SDK metadata, no user data.
-// `sdkProcessingMetadata` is internal: the SDK reads it to build the envelope header.
 const SAFE_EVENT_FIELDS = [
   'debug_meta',
   'dist',
@@ -267,7 +282,6 @@ const SAFE_EVENT_FIELDS = [
   'platform',
   'release',
   'sdk',
-  'sdkProcessingMetadata',
   'server_name',
   'start_timestamp',
   'timestamp',
@@ -337,7 +351,7 @@ function pickPrimitives(
 function isSafeSpanAttribute(key: string): boolean {
   return (
     SAFE_SPAN_ATTRIBUTES.has(key) ||
-    SAFE_SPAN_ATTRIBUTE_PREFIXES.some((prefix) => key.startsWith(prefix))
+    (SAFE_SPAN_ATTRIBUTE_PREFIXES.some((prefix) => key.startsWith(prefix)) && !isSensitiveKey(key))
   );
 }
 
@@ -410,6 +424,12 @@ export function scrubEvent<T extends Event>(event: T): T {
     scrubbed.logentry = { message: scrubString(logentry.message) };
   if (transaction !== undefined) scrubbed.transaction = scrubString(transaction);
   if (fingerprint) scrubbed.fingerprint = fingerprint.map(scrubString);
+  const sampling = event.sdkProcessingMetadata?.['dynamicSamplingContext'];
+  if (sampling) {
+    scrubbed.sdkProcessingMetadata = {
+      dynamicSamplingContext: pickPrimitives(sampling, (key) => SAFE_SAMPLING_FIELDS.has(key)),
+    };
+  }
   if (exception?.values) scrubbed.exception = { values: exception.values.map(safeException) };
   if (tags) scrubbed.tags = pickPrimitives(tags, (key) => SAFE_TAGS.has(key)) as T['tags'];
   if (request) {
