@@ -46,12 +46,13 @@ afterAll(async () => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-it('gives each existing user a company of its own, named after the user or its email', async () => {
+it('gives each existing user a company of its own, named after the user, its email or a default', async () => {
   keepMigrations(1);
   await migrateUp(sql, folder);
   await sql`
     insert into users (name, email) values
-      ('Alice Martin', 'alice@acme.fr'), ('Bob', 'bob@acme.fr'), (E'\t ', 'blank@acme.fr')`;
+      ('Alice Martin', 'alice@acme.fr'), ('Bob', 'bob@acme.fr'), (E'\t ', 'blank@acme.fr'),
+      (' ', '')`;
 
   keepMigrations(2);
   await migrateUp(sql, folder);
@@ -60,6 +61,7 @@ it('gives each existing user a company of its own, named after the user or its e
     select u.email, c.legal_name from users u join companies c on c.id = u.company_id
     order by u.email`;
   expect(rows).toEqual([
+    { email: '', legal_name: 'Entreprise' },
     { email: 'alice@acme.fr', legal_name: 'Alice Martin' },
     { email: 'blank@acme.fr', legal_name: 'blank@acme.fr' },
     { email: 'bob@acme.fr', legal_name: 'Bob' },

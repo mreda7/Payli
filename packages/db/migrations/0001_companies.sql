@@ -32,11 +32,16 @@ CREATE TABLE "company_history" (
 );
 --> statement-breakpoint
 -- Hand-edited after generation: users that already exist get a company of their own (one
--- user, one company in the MVP), named after the user, before company_id becomes required.
+-- user, one company in the MVP), named after the user, its email, or "Entreprise" when both
+-- are blank, before company_id becomes required.
 ALTER TABLE "users" ADD COLUMN "company_id" uuid;--> statement-breakpoint
 UPDATE "users" SET "company_id" = gen_random_uuid();--> statement-breakpoint
 INSERT INTO "companies" ("id", "legal_name")
-SELECT "company_id", CASE WHEN "name" ~ '[^[:space:]]' THEN "name" ELSE "email" END FROM "users";--> statement-breakpoint
+SELECT "company_id", CASE
+  WHEN "name" ~ '[^[:space:]]' THEN "name"
+  WHEN "email" ~ '[^[:space:]]' THEN "email"
+  ELSE 'Entreprise'
+END FROM "users";--> statement-breakpoint
 ALTER TABLE "users" ALTER COLUMN "company_id" SET NOT NULL;--> statement-breakpoint
 ALTER TABLE "company_history" ADD CONSTRAINT "company_history_company_id_companies_id_fk" FOREIGN KEY ("company_id") REFERENCES "public"."companies"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "company_history" ADD CONSTRAINT "company_history_changed_by_users_id_fk" FOREIGN KEY ("changed_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
