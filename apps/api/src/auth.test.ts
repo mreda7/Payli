@@ -133,7 +133,7 @@ describe('sign-up', () => {
     expect(body.companyId).not.toBe(victim?.id);
   });
 
-  // KNOWN LIMIT, not a contract: this answer tells whether an email has an account. Hiding it
+  // KNOWN LIMIT (BON-98), not a contract: this answer tells whether an email has an account. Hiding it
   // needs email verification at sign-up (no email sending in M0); until then, Better Auth's
   // rate limit (3 sign-ups per 10 s and per IP, in production) slows enumeration down. When
   // verification lands, this test must expect the same answer as for a new email.
