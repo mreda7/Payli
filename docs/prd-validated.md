@@ -272,7 +272,7 @@
 2. **Méthode de retenue pour absence** : ~~à confirmer~~ **décidé** : heures réelles, comme PayFit.
 3. **Stack d'authentification** : ~~à confirmer~~ **décidé** : Better Auth (Lucia est déprécié).
 4. **Responsabilité juridique** : prévoir un avertissement (« vérifiez avec votre expert-comptable ») tant que les cas de référence n'ont pas été validés par un professionnel de la paie.
-5. **Hébergement des données** (NIR = donnée sensible) : hébergement en UE, chiffrement au repos, journal d'accès. **L'hébergeur reste à choisir**, et ce choix bloque M0-US3-T5 (CD).
+5. **Hébergement des données** (NIR = donnée sensible) : hébergement en UE, chiffrement au repos, journal d'accès. Décision (BON-83) : web et API sur Scaleway Serverless Containers (Paris). La base est sur Neon (Francfort) avec des données fictives uniquement, puis passe chez Scaleway avant les premières données réelles (`docs/deploy.md`).
 
 ## Annexe — Paramètres 2026 vérifiés (2026-12-03)
 

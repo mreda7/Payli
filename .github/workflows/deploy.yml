@@ -1,0 +1,166 @@
+name: Deploy
+
+# Called by CI once lint, tests and E2E pass (see ci.yml):
+# - preview: one environment per pull request, with its own empty database;
+# - production: each push to main. The squash-merge into main is the human approval.
+# Images are built once, then migrations run, then the containers are updated.
+# Each environment has its own Scaleway project and key, stored in its GitHub environment:
+# a pull request never holds a credential that can reach production.
+# Skipped until the DEPLOY_ENABLED variable is true. Setup: docs/deploy.md.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: preview or production
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ steps.deploy.outputs.web_url }}
+    permissions:
+      contents: read
+      pull-requests: write
+    # Never cancelled midway, which could leave migrations applied without the matching code.
+    concurrency:
+      group: deploy-${{ inputs.environment }}-${{ github.event.number || 'main' }}
+      cancel-in-progress: false
+      # Every pending job waits its turn: a cleanup or a rollback is never replaced by a
+      # later job of the same group.
+      queue: max
+
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      NAME_SUFFIX: ${{ inputs.environment == 'preview' && format('-pr-{0}', github.event.number) || '' }}
+      SCW_REGISTRY: ${{ vars.SCW_REGISTRY }}
+      SCW_CONTAINER_NAMESPACE_ID: ${{ vars.SCW_CONTAINER_NAMESPACE_ID }}
+      TURBO_TELEMETRY_DISABLED: 1
+
+    steps:
+      # The pull request may have closed while CI ran: its cleanup has then already run, and a
+      # new preview would stay up. The cleanup also waits for this job (same concurrency group).
+      - name: Pull request still open
+        if: inputs.environment == 'preview'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+        run: |
+          state=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json state --jq .state)
+          [[ $state == OPEN ]] || { echo "::error::Pull request #$PR is $state: no preview."; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install the migration tooling
+        run: pnpm install --frozen-lockfile --filter "@payli/db..."
+
+      - uses: scaleway/action-scw@2e34a1eb35cf3cac627f24643a101fea269cbd83 # v0.0.3
+        with:
+          version: v2.68.0
+          save-config: true
+          access-key: ${{ secrets.SCW_ACCESS_KEY }}
+          secret-key: ${{ secrets.SCW_SECRET_KEY }}
+          default-project-id: ${{ vars.SCW_DEFAULT_PROJECT_ID }}
+          default-organization-id: ${{ vars.SCW_DEFAULT_ORGANIZATION_ID }}
+
+      # DATABASE PROVIDER: a preview database is an empty Neon branch. To create previews
+      # elsewhere, replace this step and the deletion in preview-cleanup.yml (docs/deploy.md).
+      - name: Preview database (Neon branch)
+        id: neon
+        if: inputs.environment == 'preview'
+        uses: neondatabase/create-branch-action@fb620d43d4c565abaf088b848a4e28e5c4ea4d9c # 6.3.1
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+          # A Neon project for previews only, with an empty default branch: previews start
+          # empty, and its key cannot reach the production database (another project).
+          branch_name: preview/pr-${{ github.event.number }}
+          ssl: verify-full
+
+      # DATABASE PROVIDER: production reads the DATABASE_URL secret of the production
+      # environment. Moving production to another Postgres only changes that secret.
+      - name: Database URL
+        env:
+          URL: ${{ inputs.environment == 'preview' && steps.neon.outputs.db_url || secrets.DATABASE_URL }}
+        run: |
+          echo "::add-mask::$URL"
+          echo "DATABASE_URL=$URL" >>"$GITHUB_ENV"
+
+      - name: Build and push the images
+        id: images
+        env:
+          # Production only: the web build creates the Sentry release and uploads source maps.
+          SENTRY_AUTH_TOKEN: ${{ inputs.environment == 'production' && secrets.SENTRY_AUTH_TOKEN || '' }}
+          SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
+          SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+          SENTRY_TRACES_SAMPLE_RATE: ${{ vars.SENTRY_TRACES_SAMPLE_RATE }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT_WEB: ${{ vars.SENTRY_PROJECT_WEB }}
+        run: |
+          docker login "$SCW_REGISTRY" -u nologin --password-stdin <<<"$SCW_SECRET_KEY"
+          api="$SCW_REGISTRY/api:$GITHUB_SHA"
+          web="$SCW_REGISTRY/web-$ENVIRONMENT:$GITHUB_SHA"
+          secret=()
+          [[ -z $SENTRY_AUTH_TOKEN ]] || secret=(--secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN)
+          docker build --target api --tag "$api" .
+          docker build --target web --tag "$web" "${secret[@]}" \
+            --build-arg NEXT_PUBLIC_SENTRY_DSN="$SENTRY_DSN" \
+            --build-arg NEXT_PUBLIC_SENTRY_ENVIRONMENT="$ENVIRONMENT" \
+            --build-arg NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE="$SENTRY_TRACES_SAMPLE_RATE" \
+            --build-arg SENTRY_RELEASE="$GITHUB_SHA" \
+            --build-arg SENTRY_ORG="$SENTRY_ORG" \
+            --build-arg SENTRY_PROJECT_WEB="$SENTRY_PROJECT_WEB" .
+          docker push "$api"
+          docker push "$web"
+          echo "api=$api" >>"$GITHUB_OUTPUT"
+          echo "web=$web" >>"$GITHUB_OUTPUT"
+
+      - name: Migrations
+        run: pnpm db:migrate
+
+      - name: Deploy the containers
+        id: deploy
+        env:
+          API_IMAGE: ${{ steps.images.outputs.api }}
+          WEB_IMAGE: ${{ steps.images.outputs.web }}
+          SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+          SENTRY_RELEASE: ${{ github.sha }}
+          SENTRY_TRACES_SAMPLE_RATE: ${{ vars.SENTRY_TRACES_SAMPLE_RATE }}
+        run: scripts/deploy/deploy.sh
+
+      # Rollback only accepts images marked here, after a deployment that passed its checks.
+      - name: Mark the images as deployed
+        if: inputs.environment == 'production'
+        env:
+          API_IMAGE: ${{ steps.images.outputs.api }}
+          WEB_IMAGE: ${{ steps.images.outputs.web }}
+        run: |
+          docker buildx imagetools create --tag "$SCW_REGISTRY/api:deployed-$GITHUB_SHA" "$API_IMAGE"
+          docker buildx imagetools create --tag "$SCW_REGISTRY/web-production:deployed-$GITHUB_SHA" "$WEB_IMAGE"
+
+      - name: Preview URLs on the pull request
+        if: inputs.environment == 'preview'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+          WEB_URL: ${{ steps.deploy.outputs.web_url }}
+          API_URL: ${{ steps.deploy.outputs.api_url }}
+        run: |
+          body="Preview (commit $GITHUB_SHA), deleted when the pull request closes:
+          - Web: $WEB_URL
+          - API: $API_URL/health"
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --edit-last --create-if-none --body "$body"

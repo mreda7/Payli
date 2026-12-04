@@ -1,0 +1,71 @@
+name: Preview cleanup
+
+# Deletes the preview of a pull request once it is merged or closed: its two containers and
+# its database. Images stay in the registry (a lifecycle rule can expire them).
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    name: Delete the preview
+    if: vars.DEPLOY_ENABLED == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: preview
+    # Waits for a preview deployment still running for this pull request (deploy.yml).
+    concurrency:
+      group: deploy-preview-${{ github.event.number }}
+      cancel-in-progress: false
+      # Every pending job waits its turn: a cleanup or a rollback is never replaced by a
+      # later job of the same group.
+      queue: max
+    env:
+      PR: ${{ github.event.number }}
+
+    steps:
+      - uses: scaleway/action-scw@2e34a1eb35cf3cac627f24643a101fea269cbd83 # v0.0.3
+        with:
+          version: v2.68.0
+          save-config: true
+          access-key: ${{ secrets.SCW_ACCESS_KEY }}
+          secret-key: ${{ secrets.SCW_SECRET_KEY }}
+          default-project-id: ${{ vars.SCW_DEFAULT_PROJECT_ID }}
+          default-organization-id: ${{ vars.SCW_DEFAULT_ORGANIZATION_ID }}
+
+      - name: Delete the containers
+        env:
+          SCW_CONTAINER_NAMESPACE_ID: ${{ vars.SCW_CONTAINER_NAMESPACE_ID }}
+        run: |
+          for name in "payli-api-pr-$PR" "payli-web-pr-$PR"; do
+            ids=$(scw container container list namespace-id="$SCW_CONTAINER_NAMESPACE_ID" name="$name" -o json |
+              jq -r --arg name "$name" '.[] | select(.name == $name) | .id')
+            for id in $ids; do scw container container delete "$id"; done
+          done
+
+      # DATABASE PROVIDER: deletes the Neon branch created by deploy.yml. Replace it together
+      # with the "Preview database" step of deploy.yml (docs/deploy.md).
+      - name: Delete the database (Neon branch)
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+        run: |
+          api="https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID/branches"
+          auth=(--header "Authorization: Bearer $NEON_API_KEY" --header "Accept: application/json")
+          name="preview/pr-$PR"
+          # Every page, then an exact match: never another branch.
+          ids=""
+          query=(--data-urlencode "search=$name")
+          while :; do
+            page=$(curl --fail --silent --show-error --get "${auth[@]}" "$api" "${query[@]}")
+            ids+=" "$(jq -r --arg name "$name" '.branches[] | select(.name == $name) | .id' <<<"$page")
+            cursor=$(jq -r '.pagination.next // empty' <<<"$page")
+            [[ -n $cursor ]] || break
+            query=(--data-urlencode "search=$name" --data-urlencode "cursor=$cursor")
+          done
+          for id in $ids; do
+            curl --fail --silent --show-error --output /dev/null "${auth[@]}" --request DELETE "$api/$id"
+          done

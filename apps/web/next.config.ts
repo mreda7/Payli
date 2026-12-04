@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 import { withSentryConfig } from '@sentry/nextjs/config';
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
@@ -5,6 +7,12 @@ import createNextIntlPlugin from 'next-intl/plugin';
 const nextConfig: NextConfig = {
   // Les packages du workspace (@payli/contracts…) sont transpilés par Turbopack.
   typedRoutes: true,
+  // The Docker image (NEXT_OUTPUT=standalone) ships only the server and the files it needs.
+  // The trace root is the monorepo root, so workspace packages are included.
+  ...(process.env['NEXT_OUTPUT'] === 'standalone' && {
+    output: 'standalone',
+    outputFileTracingRoot: path.join(import.meta.dirname, '../..'),
+  }),
 };
 
 // Loads the i18n configuration from ./i18n/request.ts.

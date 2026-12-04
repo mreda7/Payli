@@ -4,6 +4,16 @@ import * as schema from './schema/index.ts';
 
 export type Db = ReturnType<typeof createDb>['db'];
 
+/*
+ * DATABASE PROVIDER: the code depends on no hosting provider, only on a Postgres URL. Moving
+ * from Neon to Scaleway (or any Postgres) changes DATABASE_URL, never this file:
+ * - use a direct connection, not a pooler in transaction mode (Neon's "-pooler" host), which
+ *   breaks the prepared statements this driver uses;
+ * - verify the server certificate with `?sslmode=verify-full`: `require` encrypts without
+ *   checking who answers.
+ * Where the URL is set for each environment: docs/deploy.md.
+ */
+
 /**
  * Crée un client Drizzle sur Postgres. L'URL vient de `DATABASE_URL` par défaut.
  * Renvoie aussi `ping()` (vérifie la connexion, pour le healthcheck) et `close()`
