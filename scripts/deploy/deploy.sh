@@ -6,6 +6,7 @@
 #   ENVIRONMENT                 preview | production
 #   API_IMAGE, WEB_IMAGE        image references in the Scaleway registry
 #   DATABASE_URL                Postgres URL of this environment
+#   BETTER_AUTH_SECRET          signs the API's session cookies (32 characters or more)
 #   SCW_CONTAINER_NAMESPACE_ID  Serverless Containers namespace
 # Optional: NAME_SUFFIX (-pr-42 for a preview), SENTRY_DSN, SENTRY_RELEASE,
 #   SENTRY_TRACES_SAMPLE_RATE.
@@ -41,6 +42,9 @@ check() {
     --retry 12 --retry-delay 10 --retry-all-errors "$1"
 }
 
+# Fails here, before any change, rather than with an API that cannot start.
+: "${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET is not set: see docs/deploy.md}"
+
 suffix=${NAME_SUFFIX:-}
 # Scaled to zero when idle: no traffic, no cost. The first request after a pause is slower.
 common=(port=8080 min-scale=0 max-scale=1 privacy=public
@@ -55,7 +59,8 @@ common=(port=8080 min-scale=0 max-scale=1 privacy=public
 # for the API, 512 MB for the web app) once a release includes scaleway-cli#6965.
 api_url=$(upsert "payli-api$suffix" "${common[@]}" image="$API_IMAGE" \
   memory-limit-bytes=1G \
-  secret-environment-variables.DATABASE_URL="$DATABASE_URL")
+  secret-environment-variables.DATABASE_URL="$DATABASE_URL" \
+  secret-environment-variables.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET")
 check "$api_url/health"
 
 web_url=$(upsert "payli-web$suffix" "${common[@]}" image="$WEB_IMAGE" \

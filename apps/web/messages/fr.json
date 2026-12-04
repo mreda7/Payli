@@ -26,6 +26,7 @@
       "FORBIDDEN": "Tu n'as pas accès à cette ressource.",
       "NOT_FOUND": "Élément introuvable.",
       "CONFLICT": "Cet élément existe déjà ou a été modifié entre-temps.",
+      "TOO_MANY_REQUESTS": "Trop de tentatives. Réessaie dans quelques instants.",
       "SERVICE_UNAVAILABLE": "Le service est momentanément indisponible. Réessaie dans un instant.",
       "INTERNAL_ERROR": "Une erreur inattendue est survenue. Réessaie dans un instant."
     },

@@ -3,9 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { createApp } from './app.ts';
+import { offlineAuth } from './testing.ts';
 import { validate } from './validation.ts';
 
 const ok = () => Promise.resolve();
+const auth = offlineAuth();
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -18,7 +20,7 @@ function silenceConsoleError() {
 describe('GET /health', () => {
   it('renvoie 200 quand la base répond', async () => {
     const pingDb = vi.fn(ok);
-    const res = await createApp({ pingDb }).request('/health');
+    const res = await createApp({ auth, pingDb }).request('/health');
     expect(res.status).toBe(200);
     expect(HealthResponseSchema.parse(await res.json())).toEqual({ status: 'ok', db: 'ok' });
     expect(pingDb).toHaveBeenCalledOnce();
@@ -26,7 +28,7 @@ describe('GET /health', () => {
 
   it('renvoie 503 au format d’erreur quand la base échoue', async () => {
     const logged = silenceConsoleError();
-    const app = createApp({ pingDb: () => Promise.reject(new Error('ECONNREFUSED')) });
+    const app = createApp({ auth, pingDb: () => Promise.reject(new Error('ECONNREFUSED')) });
     const res = await app.request('/health');
     expect(res.status).toBe(503);
     expect(ApiErrorBodySchema.parse(await res.json()).error.code).toBe('SERVICE_UNAVAILABLE');
@@ -35,7 +37,11 @@ describe('GET /health', () => {
 
   it('renvoie 503 quand la base ne répond pas à temps', async () => {
     silenceConsoleError();
-    const app = createApp({ pingDb: () => new Promise(() => undefined), healthTimeoutMs: 10 });
+    const app = createApp({
+      auth,
+      pingDb: () => new Promise(() => undefined),
+      healthTimeoutMs: 10,
+    });
     const res = await app.request('/health');
     expect(res.status).toBe(503);
   });
@@ -43,7 +49,7 @@ describe('GET /health', () => {
 
 describe('gestion des erreurs', () => {
   it('renvoie 404 au format d’erreur pour une route inconnue', async () => {
-    const res = await createApp({ pingDb: ok }).request('/inconnue');
+    const res = await createApp({ auth, pingDb: ok }).request('/inconnue');
     expect(res.status).toBe(404);
     expect(ApiErrorBodySchema.parse(await res.json()).error).toEqual({
       code: 'NOT_FOUND',
@@ -53,7 +59,7 @@ describe('gestion des erreurs', () => {
 
   it('renvoie 500 sans exposer le message d’une erreur inattendue', async () => {
     const logged = silenceConsoleError();
-    const app = createApp({ pingDb: ok });
+    const app = createApp({ auth, pingDb: ok });
     app.get('/boom', () => {
       throw new Error('secret interne');
     });
@@ -70,7 +76,7 @@ describe('validation Zod', () => {
   const schema = z.object({ name: z.string().min(1), headcount: z.int().min(1) });
 
   function appWithRoute() {
-    const app = createApp({ pingDb: ok });
+    const app = createApp({ auth, pingDb: ok });
     return app.post('/echo', validate('json', schema), (c) => c.json(c.req.valid('json'), 200));
   }
 

@@ -29,8 +29,15 @@ const CODE_BY_STATUS: Partial<Record<number, ApiErrorCode>> = {
   403: 'FORBIDDEN',
   404: 'NOT_FOUND',
   409: 'CONFLICT',
+  422: 'VALIDATION_ERROR',
+  429: 'TOO_MANY_REQUESTS',
   503: 'SERVICE_UNAVAILABLE',
 };
+
+/** API error code for an HTTP status; INTERNAL_ERROR when none matches. */
+export function codeForStatus(status: number): ApiErrorCode {
+  return CODE_BY_STATUS[status] ?? 'INTERNAL_ERROR';
+}
 
 function errorResponse(
   c: Context,
@@ -52,8 +59,12 @@ export const errorHandler: ErrorHandler = (err, c) => {
   }
   if (err instanceof HTTPException) {
     // Erreurs levées par Hono lui-même, par exemple un corps JSON mal formé (400).
-    const code = CODE_BY_STATUS[err.status] ?? 'INTERNAL_ERROR';
-    return errorResponse(c, err.status, code, err.message || 'Requête refusée');
+    return errorResponse(
+      c,
+      err.status,
+      codeForStatus(err.status),
+      err.message || 'Requête refusée',
+    );
   }
   // Erreur inattendue : on la journalise, sans exposer son message au client.
   console.error('Erreur non gérée', err);
