@@ -78,9 +78,10 @@ jobs:
           default-organization-id: ${{ vars.SCW_DEFAULT_ORGANIZATION_ID }}
 
       # DATABASE PROVIDER: a preview database is an empty Neon branch. To create previews
-      # elsewhere, replace this step and the deletion in preview-cleanup.yml (docs/deploy.md).
+      # elsewhere, replace these two steps and the deletion in preview-cleanup.yml
+      # (docs/deploy.md).
+      # Created on the first deployment of the pull request, reused by the next ones.
       - name: Preview database (Neon branch)
-        id: neon
         if: inputs.environment == 'preview'
         uses: neondatabase/create-branch-action@fb620d43d4c565abaf088b848a4e28e5c4ea4d9c # 6.3.1
         with:
@@ -90,6 +91,20 @@ jobs:
           # empty, and its key cannot reach the production database (another project).
           branch_name: preview/pr-${{ github.event.number }}
           ssl: verify-full
+
+      # Every deployment starts from an empty database: a migration regenerated in the pull
+      # request would otherwise be replayed on the tables of its previous version. Previews
+      # hold fake data only, so losing it is fine. The URL is read after the reset.
+      - name: Empty the preview database (Neon branch reset)
+        id: neon
+        if: inputs.environment == 'preview'
+        uses: neondatabase/reset-branch-action@470ab8101095ea33737c294d17364a72fd80761b # v1.3.2
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+          branch: preview/pr-${{ github.event.number }}
+          parent: true
+          cs_ssl: verify-full
 
       # DATABASE PROVIDER: production reads the DATABASE_URL secret of the production
       # environment. Moving production to another Postgres only changes that secret.
