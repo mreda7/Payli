@@ -46,6 +46,14 @@ jobs:
       TURBO_TELEMETRY_DISABLED: 1
 
     steps:
+      # Before any change (preview database reset, migrations): the API cannot start without it.
+      - name: Check the auth secret
+        env:
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+        run: |
+          (( ${#BETTER_AUTH_SECRET} >= 32 )) ||
+            { echo "::error::Set the BETTER_AUTH_SECRET secret (32 characters or more), see docs/deploy.md"; exit 1; }
+
       # The pull request may have closed while CI ran: its cleanup has then already run, and a
       # new preview would stay up. The cleanup also waits for this job (same concurrency group).
       - name: Pull request still open

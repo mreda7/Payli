@@ -13,6 +13,8 @@
 # Writes api_url and web_url to $GITHUB_OUTPUT when it is set.
 set -euo pipefail
 
+BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:-}
+
 # Creates or updates the container, waits until it is ready, then prints its URL.
 # Called inside $(...), where set -e does not apply: every failure returns explicitly.
 upsert() {
@@ -42,8 +44,12 @@ check() {
     --retry 12 --retry-delay 10 --retry-all-errors "$1"
 }
 
-# Fails here, before any change, rather than with an API that cannot start.
-: "${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET is not set: see docs/deploy.md}"
+# Fails here, before any change, rather than with an API that cannot start (it requires 32
+# characters). deploy.yml runs the same check before touching the database.
+if (( ${#BETTER_AUTH_SECRET} < 32 )); then
+  echo "BETTER_AUTH_SECRET must be set, with at least 32 characters: see docs/deploy.md" >&2
+  exit 1
+fi
 
 suffix=${NAME_SUFFIX:-}
 # Scaled to zero when idle: no traffic, no cost. The first request after a pause is slower.

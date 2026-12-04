@@ -96,6 +96,7 @@ jobs:
           API_IMAGE: ${{ vars.SCW_REGISTRY }}/api:deployed-${{ inputs.sha }}
           WEB_IMAGE: ${{ vars.SCW_REGISTRY }}/web-production:deployed-${{ inputs.sha }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
           SENTRY_DSN: ${{ vars.SENTRY_DSN }}
           SENTRY_RELEASE: ${{ inputs.sha }}
           SENTRY_TRACES_SAMPLE_RATE: ${{ vars.SENTRY_TRACES_SAMPLE_RATE }}

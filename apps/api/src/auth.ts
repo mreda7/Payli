@@ -2,9 +2,10 @@
  * Authentication with Better Auth: email and password, sessions in Postgres, carried by an
  * httpOnly, Secure, SameSite=Lax cookie.
  *
- * Routes, under `/api/auth`: `POST /sign-up/email`, `POST /sign-in/email`, `POST /sign-out`,
- * and the other Better Auth endpoints (`GET /get-session`…). Sign-up also creates the user's
- * company, named after `companyName`. Errors leave in the API format
+ * Routes, under `/api/auth`: `POST /sign-up/email`, `POST /sign-in/email`, `POST /sign-out` and
+ * `GET /get-session`. Only these reach Better Auth, each with a validated body or none at all;
+ * its other endpoints (update-user, change-password…) answer 404 until a ticket exposes them
+ * with their own schema. Sign-up also creates the user's company, named after `companyName`. Errors leave in the API format
  * (`{ error: { code, message, details: { reason } } }`), `reason` being Better Auth's code.
  *
  * Business routes use `requireAuth`: 401 without a valid session, otherwise `userId` and
@@ -135,14 +136,20 @@ async function toApiFormat(res: Response): Promise<Response> {
   return new Response(JSON.stringify({ error }), { status, headers });
 }
 
-/** Hands a request to Better Auth, with `body` (already validated) in place of the original. */
-function forward(auth: Auth, c: Context, body: unknown): Promise<Response> {
+/**
+ * Hands a request to Better Auth with only what was validated: `body` in place of the
+ * original one (none when undefined), and no query string. Headers (cookie, origin) are kept.
+ */
+function forward(auth: Auth, c: Context, body?: unknown): Promise<Response> {
+  const url = new URL(c.req.raw.url);
+  url.search = '';
   const headers = new Headers(c.req.raw.headers);
   headers.delete('content-length');
-  const request = new Request(c.req.raw.url, {
+  if (body === undefined) headers.delete('content-type');
+  const request = new Request(url, {
     method: c.req.method,
     headers,
-    body: JSON.stringify(body),
+    ...(body !== undefined && { body: JSON.stringify(body) }),
   });
   return auth.handler(request).then(toApiFormat);
 }
@@ -156,5 +163,6 @@ export function authRoutes(auth: Auth) {
     .post('/sign-in/email', validate('json', SignInBodySchema), (c) =>
       forward(auth, c, c.req.valid('json')),
     )
-    .on(['GET', 'POST'], '/*', (c) => auth.handler(c.req.raw).then(toApiFormat));
+    .post('/sign-out', (c) => forward(auth, c))
+    .get('/get-session', (c) => forward(auth, c));
 }

@@ -224,4 +224,24 @@ describe('auth routes', () => {
     expect(res.status).toBe(404);
     expect((await errorOf(res)).code).toBe('NOT_FOUND');
   });
+
+  it('does not expose the Better Auth endpoints that have no schema here', async () => {
+    const cookie = sessionCookie(await signUp());
+
+    const res = await post('/api/auth/update-user', { name: '' }, { cookie });
+
+    expect(res.status).toBe(404);
+    const [user] = await sql<{ name: string }[]>`select name from users`;
+    expect(user?.name).toBe('Alice Martin');
+  });
+
+  it('returns the current session from get-session', async () => {
+    const cookie = sessionCookie(await signUp());
+
+    const res = await app.request(`${BASE}/api/auth/get-session`, { headers: { cookie } });
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { user: { email: string } };
+    expect(body.user.email).toBe('alice@example.fr');
+  });
 });
