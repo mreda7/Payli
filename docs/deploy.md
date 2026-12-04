@@ -20,7 +20,9 @@ customer data.
 1. Builds the `api` and `web` images from the `Dockerfile` and pushes them to the Scaleway
    registry, tagged with the commit SHA. In production, the web build also creates the Sentry
    release and uploads the source maps.
-2. Applies the migrations (`pnpm db:migrate`). For a preview, first creates the Neon branch.
+2. Applies the migrations (`pnpm db:migrate`). For a preview, first creates the Neon branch
+   on the first deployment, then resets it to its empty parent on every deployment: a
+   migration regenerated in the pull request applies cleanly, and the preview data is lost.
 3. Updates the API container, checks `/health`, then updates the web container with the API
    URL and checks its home page (`scripts/deploy/deploy.sh`).
 4. In production, tags the images `deployed-<sha>`, the only ones a rollback accepts. For a
@@ -142,9 +144,10 @@ written from a secret before those steps.
 
 **Previews**:
 
-1. In `deploy.yml`, replace the "Preview database (Neon branch)" step with one that creates an
-   empty database for the pull request and exposes its URL as `db_url`, for instance with the
-   `scw` CLI, already installed in the job.
+1. In `deploy.yml`, replace the "Preview database (Neon branch)" and "Empty the preview
+   database (Neon branch reset)" steps with one that (re)creates an empty database for the
+   pull request on every deployment and exposes its URL as `db_url` (step id `neon`), for
+   instance with the `scw` CLI, already installed in the job.
 2. In `preview-cleanup.yml`, replace the "Delete the database (Neon branch)" step with the
    matching deletion.
 3. Remove `NEON_API_KEY` and `NEON_PROJECT_ID`, then delete both Neon projects.
