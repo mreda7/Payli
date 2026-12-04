@@ -1,7 +1,7 @@
 /**
  * The real migrations and Better Auth, configured as the API will be (M0-US2-T2), on an empty
  * Postgres (PGlite): proves the adapter works with these tables, and that the database itself
- * keeps emails unique whatever their case.
+ * keeps emails unique whatever their case. As in the API, sign-up creates the company first.
  */
 import { PGlite } from '@electric-sql/pglite';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
@@ -29,8 +29,30 @@ function createAuth() {
     database: drizzleAdapter(db, { provider: 'pg', schema, usePlural: true }),
     advanced: { database: { generateId: 'uuid' } },
     emailAndPassword: { enabled: true },
+    user: { additionalFields: { companyId: { type: 'string', input: false } } },
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (user) => {
+            const [company] = await db
+              .insert(schema.companies)
+              .values({ legalName: `${user.name} SAS` })
+              .returning({ id: schema.companies.id });
+            return { data: { ...user, companyId: company?.id } };
+          },
+        },
+      },
+    },
     logger: { disabled: true },
   });
+}
+
+/** A company for the rows inserted without Better Auth. */
+async function companyId(): Promise<string> {
+  const [row] = await sql<{ id: string }[]>`
+    insert into companies (legal_name) values ('Acme') returning id`;
+  if (!row) throw new Error('No company inserted');
+  return row.id;
 }
 
 /** Postgres error code of a rejected query: 23505 unique, 23514 check, 23503 foreign key. */
@@ -74,6 +96,10 @@ describe('Better Auth on the auth schema', () => {
 
     expect(result.user.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(result.user.email).toBe('alice.martin@example.fr');
+    const [user] = await db.select().from(schema.users).where(eq(schema.users.id, result.user.id));
+    const [company] = await db.select().from(schema.companies);
+    expect(user?.companyId).toBe(company?.id);
+    expect(company?.legalName).toBe('Alice Martin SAS');
     const [account] = await db
       .select()
       .from(schema.accounts)
@@ -125,15 +151,20 @@ describe('Better Auth on the auth schema', () => {
 
 describe('database constraints, without Better Auth', () => {
   it('refuses an email that is not lowercase', async () => {
-    const code = await pgError(sql`insert into users (name, email) values ('A', 'Alice@x.fr')`);
+    const company = await companyId();
+
+    const code = await pgError(sql`
+      insert into users (name, email, company_id) values ('A', 'Alice@x.fr', ${company})`);
 
     expect(code).toBe('23514');
   });
 
   it('refuses a duplicate email', async () => {
-    await sql`insert into users (name, email) values ('A', 'alice@x.fr')`;
+    const company = await companyId();
+    await sql`insert into users (name, email, company_id) values ('A', 'alice@x.fr', ${company})`;
 
-    const code = await pgError(sql`insert into users (name, email) values ('B', 'alice@x.fr')`);
+    const code = await pgError(sql`
+      insert into users (name, email, company_id) values ('B', 'alice@x.fr', ${company})`);
 
     expect(code).toBe('23505');
   });

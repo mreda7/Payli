@@ -6,9 +6,14 @@
  * Better Auth lowercases every email before writing it and looks users up with
  * `email = lower(input)`. The CHECK constraint makes the database enforce the same rule, so
  * the unique constraint is case-insensitive: `Alice@x.fr` and `alice@x.fr` cannot coexist.
+ *
+ * `users.company_id` is a Better Auth additional field, set when the user is created (sign-up
+ * creates the company first, see company.ts). A company with users cannot be deleted.
  */
 import { sql } from 'drizzle-orm';
 import { boolean, check, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+
+import { companies } from './company.ts';
 
 const timestamps = {
   createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
@@ -26,9 +31,15 @@ export const users = pgTable(
     email: text().notNull().unique(),
     emailVerified: boolean().default(false).notNull(),
     image: text(),
+    companyId: uuid()
+      .notNull()
+      .references(() => companies.id, { onDelete: 'restrict' }),
     ...timestamps,
   },
-  (table) => [check('users_email_lowercase', sql`${table.email} = lower(${table.email})`)],
+  (table) => [
+    check('users_email_lowercase', sql`${table.email} = lower(${table.email})`),
+    index('users_company_id_idx').on(table.companyId),
+  ],
 );
 
 export const sessions = pgTable(
