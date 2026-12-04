@@ -13,17 +13,22 @@
 set -euo pipefail
 
 # Creates or updates the container, waits until it is ready, then prints its URL.
+# Called inside $(...), where set -e does not apply: every failure returns explicitly.
 upsert() {
   local name=$1 id json endpoint
   shift
   id=$(scw container container list namespace-id="$SCW_CONTAINER_NAMESPACE_ID" name="$name" -o json |
-    jq -r --arg name "$name" '.[] | select(.name == $name) | .id')
+    jq -r --arg name "$name" '.[] | select(.name == $name) | .id') || return 1
   if [[ -z $id ]]; then
-    json=$(scw container container create namespace-id="$SCW_CONTAINER_NAMESPACE_ID" name="$name" "$@" --wait -o json)
+    json=$(scw container container create namespace-id="$SCW_CONTAINER_NAMESPACE_ID" name="$name" "$@" --wait -o json) || return 1
   else
-    json=$(scw container container update "$id" "$@" --wait -o json)
+    json=$(scw container container update "$id" "$@" --wait -o json) || return 1
   fi
-  endpoint=$(jq -r '.public_endpoint' <<<"$json")
+  endpoint=$(jq -r '.public_endpoint // empty' <<<"$json")
+  if [[ -z $endpoint ]]; then
+    echo "No public endpoint for $name" >&2
+    return 1
+  fi
   [[ $endpoint == http* ]] || endpoint="https://$endpoint"
   echo "$endpoint"
 }
@@ -45,13 +50,16 @@ common=(port=8080 min-scale=0 max-scale=1 privacy=public
   common+=(environment-variables.SENTRY_TRACES_SAMPLE_RATE="$SENTRY_TRACES_SAMPLE_RATE")
 [[ -z ${SENTRY_DSN:-} ]] || common+=(secret-environment-variables.SENTRY_DSN="$SENTRY_DSN")
 
+# The scw CLI pinned in deploy.yml (v2.68.0) reads memory-limit-bytes as a size in G or GB
+# only (scaleway-cli#6933): 1G is the smallest round value it accepts. Use raw bytes (256 MB
+# for the API, 512 MB for the web app) once a release includes scaleway-cli#6965.
 api_url=$(upsert "payli-api$suffix" "${common[@]}" image="$API_IMAGE" \
-  memory-limit-bytes=268435456 \
+  memory-limit-bytes=1G \
   secret-environment-variables.DATABASE_URL="$DATABASE_URL")
 check "$api_url/health"
 
 web_url=$(upsert "payli-web$suffix" "${common[@]}" image="$WEB_IMAGE" \
-  memory-limit-bytes=536870912 \
+  memory-limit-bytes=1G \
   environment-variables.API_URL="$api_url")
 check "$web_url"
 
