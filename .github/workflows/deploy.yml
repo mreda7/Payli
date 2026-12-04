@@ -152,12 +152,15 @@ jobs:
           docker buildx imagetools create --tag "$SCW_REGISTRY/api:deployed-$GITHUB_SHA" "$API_IMAGE"
           docker buildx imagetools create --tag "$SCW_REGISTRY/web-production:deployed-$GITHUB_SHA" "$WEB_IMAGE"
 
-      - name: Preview URL on the pull request
+      - name: Preview URLs on the pull request
         if: inputs.environment == 'preview'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.number }}
           WEB_URL: ${{ steps.deploy.outputs.web_url }}
+          API_URL: ${{ steps.deploy.outputs.api_url }}
         run: |
-          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --edit-last --create-if-none \
-            --body "Preview: $WEB_URL (commit $GITHUB_SHA). Deleted when the pull request closes."
+          body="Preview (commit $GITHUB_SHA), deleted when the pull request closes:
+          - Web: $WEB_URL
+          - API: $API_URL/health"
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --edit-last --create-if-none --body "$body"
