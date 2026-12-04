@@ -1,5 +1,5 @@
 {
-  "id": "09b04869-cd80-4e72-8c4a-1ecb1ec9ce25",
+  "id": "96a0ecdc-2b40-44d0-b6fc-9819f06c680d",
   "prevId": "37fcdbae-bc39-446a-bda3-3b3dc08d4ac8",
   "version": "7",
   "dialect": "postgresql",
@@ -514,7 +514,7 @@
       "checkConstraints": {
         "companies_legal_name_not_blank": {
           "name": "companies_legal_name_not_blank",
-          "value": "btrim(\"companies\".\"legal_name\") <> ''"
+          "value": "\"companies\".\"legal_name\" ~ '[^[:space:]]'"
         },
         "companies_siret_format": {
           "name": "companies_siret_format",

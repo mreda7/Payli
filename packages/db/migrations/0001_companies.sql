@@ -14,7 +14,7 @@ CREATE TABLE "companies" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "companies_siret_unique" UNIQUE("siret"),
-	CONSTRAINT "companies_legal_name_not_blank" CHECK (btrim("companies"."legal_name") <> ''),
+	CONSTRAINT "companies_legal_name_not_blank" CHECK ("companies"."legal_name" ~ '[^[:space:]]'),
 	CONSTRAINT "companies_siret_format" CHECK ("companies"."siret" ~ '^[0-9]{14}$'),
 	CONSTRAINT "companies_ape_code_format" CHECK ("companies"."ape_code" ~ '^[0-9]{4}[A-Z]$'),
 	CONSTRAINT "companies_postal_code_format" CHECK ("companies"."postal_code" ~ '^[0-9]{5}$'),
@@ -31,7 +31,13 @@ CREATE TABLE "company_history" (
 	"previous" jsonb NOT NULL
 );
 --> statement-breakpoint
-ALTER TABLE "users" ADD COLUMN "company_id" uuid NOT NULL;--> statement-breakpoint
+-- Hand-edited after generation: users that already exist get a company of their own (one
+-- user, one company in the MVP), named after the user, before company_id becomes required.
+ALTER TABLE "users" ADD COLUMN "company_id" uuid;--> statement-breakpoint
+UPDATE "users" SET "company_id" = gen_random_uuid();--> statement-breakpoint
+INSERT INTO "companies" ("id", "legal_name")
+SELECT "company_id", CASE WHEN "name" ~ '[^[:space:]]' THEN "name" ELSE "email" END FROM "users";--> statement-breakpoint
+ALTER TABLE "users" ALTER COLUMN "company_id" SET NOT NULL;--> statement-breakpoint
 ALTER TABLE "company_history" ADD CONSTRAINT "company_history_company_id_companies_id_fk" FOREIGN KEY ("company_id") REFERENCES "public"."companies"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "company_history" ADD CONSTRAINT "company_history_changed_by_users_id_fk" FOREIGN KEY ("changed_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "company_history_company_id_idx" ON "company_history" USING btree ("company_id","changed_at" desc);--> statement-breakpoint

@@ -93,6 +93,7 @@ describe('companies', () => {
 
   it.each([
     ['a blank legal name', { legal_name: '  ' }],
+    ['a legal name of tabs and newlines', { legal_name: '\t\n\r' }],
     ['a SIRET of 13 digits', { siret: '7328293200007' }],
     ['a SIRET with a letter', { siret: '7328293200007A' }],
     ['an APE code without its letter', { ape_code: '10710' }],
