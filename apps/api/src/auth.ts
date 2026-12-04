@@ -50,6 +50,10 @@ export function createAuth({ db, secret, baseURL }: AuthConfig) {
       // Secure even on http://localhost, which browsers treat as a secure origin.
       useSecureCookies: true,
     },
+    // KNOWN LIMIT: sign-up tells whether an email already has an account (422 against 200).
+    // Neither autoSignIn: false (the sign-in that follows leaks it) nor requireEmailVerification
+    // (needs email sending, not in M0) applies yet. Better Auth's default rate limit slows
+    // enumeration down: 3 sign-ups per 10 s and per IP, in production.
     emailAndPassword: {
       enabled: true,
       minPasswordLength: PASSWORD_MIN_LENGTH,

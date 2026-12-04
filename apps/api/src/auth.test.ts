@@ -133,16 +133,22 @@ describe('sign-up', () => {
     expect(body.companyId).not.toBe(victim?.id);
   });
 
-  it('refuses an email already used, in any case, in the API error format', async () => {
+  // KNOWN LIMIT, not a contract: this answer tells whether an email has an account. Hiding it
+  // needs email verification at sign-up (no email sending in M0); until then, Better Auth's
+  // rate limit (3 sign-ups per 10 s and per IP, in production) slows enumeration down. When
+  // verification lands, this test must expect the same answer as for a new email.
+  it('refuses an email already used, in any case, and creates nothing', async () => {
     await signUp();
 
     const res = await signUp({ email: 'ALICE@example.fr' });
 
     expect(res.status).toBe(422);
-    expect(await errorOf(res)).toMatchObject({
-      code: 'VALIDATION_ERROR',
-      details: { reason: 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL' },
-    });
+    expect(res.headers.getSetCookie().join()).not.toContain(SESSION_COOKIE);
+    expect((await errorOf(res)).code).toBe('VALIDATION_ERROR');
+    const [counts] = await sql<{ users: number; companies: number }[]>`
+      select (select count(*)::int from users) as users,
+             (select count(*)::int from companies) as companies`;
+    expect(counts).toEqual({ users: 1, companies: 1 });
   });
 });
 
