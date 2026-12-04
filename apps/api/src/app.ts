@@ -1,10 +1,13 @@
-import type { HealthResponse } from '@payli/contracts';
+import type { HealthResponse, MeResponse } from '@payli/contracts';
 import { getClient, sentry } from '@sentry/hono/node';
 import { Hono } from 'hono';
 
+import { authRoutes, requireAuth, type Auth } from './auth.ts';
 import { ApiError, errorHandler, notFoundHandler } from './errors.ts';
 
 export interface AppDeps {
+  /** Better Auth instance (`createAuth`). */
+  auth: Auth;
   /** Vérifie que la base répond (`createDb().ping`). */
   pingDb: () => Promise<void>;
   /** Délai maximal du ping de la base dans `/health`. 2 s par défaut. */
@@ -25,21 +28,26 @@ async function withTimeout(promise: Promise<void>, ms: number): Promise<void> {
   }
 }
 
-export function createApp({ pingDb, healthTimeoutMs = 2_000 }: AppDeps) {
+export function createApp({ auth, pingDb, healthTimeoutMs = 2_000 }: AppDeps) {
   const app = new Hono();
   // Before the routes: traces each request (continuing the caller's trace from the
   // sentry-trace and baggage headers) and reports 5xx errors. Only once Sentry is on.
   if (getClient()) app.use(sentry(app));
 
-  const routes = app.get('/health', async (c) => {
-    try {
-      await withTimeout(pingDb(), healthTimeoutMs);
-    } catch (cause) {
-      console.error('Healthcheck : base de données injoignable', cause);
-      throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Base de données injoignable', { cause });
-    }
-    return c.json({ status: 'ok', db: 'ok' } satisfies HealthResponse, 200);
-  });
+  const routes = app
+    .get('/health', async (c) => {
+      try {
+        await withTimeout(pingDb(), healthTimeoutMs);
+      } catch (cause) {
+        console.error('Healthcheck : base de données injoignable', cause);
+        throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Base de données injoignable', { cause });
+      }
+      return c.json({ status: 'ok', db: 'ok' } satisfies HealthResponse, 200);
+    })
+    .route('/api/auth', authRoutes(auth))
+    .get('/me', requireAuth(auth), (c) =>
+      c.json({ userId: c.get('userId'), companyId: c.get('companyId') } satisfies MeResponse, 200),
+    );
 
   routes.onError(errorHandler);
   routes.notFound(notFoundHandler);

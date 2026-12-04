@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/app.ts"
+    ".": "./src/app.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "dev": "node --env-file-if-exists=../../.env --import ./src/instrument.ts --watch src/server.ts",
@@ -20,11 +21,16 @@
     "@payli/observability": "workspace:*",
     "@sentry/hono": "11.21.0",
     "@sentry/node": "11.21.0",
+    "better-auth": "1.7.29",
+    "drizzle-orm": "0.45.4",
     "hono": "4.13.23",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "@electric-sql/pglite-socket": "0.3.1",
     "@types/node": "26.6.11",
+    "postgres": "4.2.0",
     "vitest": "5.1.2"
   }
 }

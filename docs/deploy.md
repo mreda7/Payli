@@ -94,6 +94,7 @@ Plus, per environment or for the repository:
 | `NEON_API_KEY`                | secret              | `preview`    | API key scoped to `payli-preview`             |
 | `NEON_PROJECT_ID`             | variable            | `preview`    | ID of `payli-preview`                         |
 | `DATABASE_URL`                | secret              | `production` | Direct connection string, `sslmode=verify-full` |
+| `BETTER_AUTH_SECRET`          | secret              | `preview` and `production` | Signs session cookies: `openssl rand -base64 32`, a different value per environment |
 | `SCW_DEFAULT_ORGANIZATION_ID` | variable            | repository   | Scaleway organization ID                      |
 | `SENTRY_DSN`                  | variable (optional) | repository   | EU DSN, as in `.env.example`                  |
 | `SENTRY_TRACES_SAMPLE_RATE`   | variable (optional) | repository   | From 0 to 1                                   |

@@ -32,7 +32,13 @@ export default defineConfig({
       cwd: fileURLToPath(new URL('../api', import.meta.url)),
       // Prête dès l'écoute : la base E2E n'est créée qu'ensuite, par globalSetup.
       wait: { stdout: /écoute/ },
-      env: { PORT: String(API_PORT), DATABASE_URL: E2E_DATABASE_URL },
+      env: {
+        PORT: String(API_PORT),
+        DATABASE_URL: E2E_DATABASE_URL,
+        // Test-only value: signs the session cookies of the E2E API.
+        BETTER_AUTH_SECRET: 'e2e-secret-not-for-real-use-0123456789',
+        BETTER_AUTH_URL: API_URL,
+      },
       reuseExistingServer: !isCI,
       gracefulShutdown: { signal: 'SIGTERM', timeout: 2_000 },
     },
