@@ -103,6 +103,10 @@ Plus, per environment or for the repository:
 `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT_WEB` are already set for the Sentry
 release.
 
+`BETTER_AUTH_URL` is not a secret to set: `scripts/deploy/deploy.sh` gives the API its own public
+`https` URL. Without it, Better Auth infers `http://` behind Scaleway's proxy and refuses the web
+app's sign-up and log-in with a 403.
+
 Set the secrets with `gh secret set NAME` (add `--env production` or `--env preview` for an
 environment), which reads the value without echoing it, and the variables with
 `gh variable set NAME`.

@@ -8,7 +8,8 @@
     "payroll": "Paie du mois",
     "employees": "Salariés",
     "company": "Entreprise",
-    "soon": "Bientôt"
+    "soon": "Bientôt",
+    "signOut": "Se déconnecter"
   },
   "apiStatus": {
     "connected": "API connectée",
@@ -17,6 +18,69 @@
   "home": {
     "title": "Tableau de bord",
     "tagline": "Ta paie du mois en 10 minutes, juste du premier coup."
+  },
+  "auth": {
+    "shell": {
+      "brandName": "Payli",
+      "headline": "La paie de ta TPE, juste du premier coup.",
+      "subheadline": "Prépare tes bulletins en 10 minutes, sans expert-comptable.",
+      "points": {
+        "compliant": {
+          "title": "Bulletins de paie conformes",
+          "description": "Calculés avec les taux URSSAF à jour."
+        },
+        "verifiable": {
+          "title": "Montants vérifiables",
+          "description": "Chaque cotisation est détaillée et traçable."
+        },
+        "hosted": {
+          "title": "Données hébergées en France",
+          "description": "Chiffrées et protégées, conformément au RGPD."
+        }
+      },
+      "footer": "© {year} Payli"
+    },
+    "signUp": {
+      "metadataTitle": "Créer un compte · Payli",
+      "title": "Crée ton compte Payli",
+      "description": "Ta première paie en 10 minutes, juste du premier coup.",
+      "name": "Nom et prénom",
+      "namePlaceholder": "Camille Martin",
+      "companyName": "Raison sociale de l'entreprise",
+      "companyNamePlaceholder": "Boulangerie Martin SARL",
+      "companyNameHelp": "Le nom légal de ton entreprise, tel qu'il figure sur ton Kbis.",
+      "email": "E-mail professionnel",
+      "emailPlaceholder": "camille@boulangerie-martin.fr",
+      "password": "Mot de passe",
+      "passwordHelp": "8 caractères minimum.",
+      "submit": "Créer mon compte",
+      "submitting": "Création du compte…",
+      "hasAccount": "Déjà un compte ?",
+      "logIn": "Se connecter"
+    },
+    "login": {
+      "metadataTitle": "Connexion · Payli",
+      "title": "Connexion",
+      "description": "Content de te revoir. Connecte-toi pour accéder à ta paie.",
+      "email": "E-mail",
+      "emailPlaceholder": "camille@boulangerie-martin.fr",
+      "password": "Mot de passe",
+      "submit": "Se connecter",
+      "submitting": "Connexion…",
+      "noAccount": "Pas encore de compte ?",
+      "signUp": "Créer un compte"
+    },
+    "field": {
+      "showPassword": "Afficher le mot de passe"
+    },
+    "errors": {
+      "required": "Ce champ est obligatoire.",
+      "emailInvalid": "Saisis une adresse e-mail valide.",
+      "passwordTooShort": "8 caractères minimum.",
+      "passwordTooLong": "128 caractères maximum.",
+      "emailTaken": "Un compte existe déjà avec cet e-mail.",
+      "invalidCredentials": "E-mail ou mot de passe incorrect."
+    }
   },
   "errors": {
     "unknown": "Une erreur inattendue est survenue. Réessaie dans un instant.",

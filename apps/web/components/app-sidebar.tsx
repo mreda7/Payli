@@ -1,11 +1,21 @@
-import { Building2, CalendarCheck, LayoutDashboard, Users, type LucideIcon } from 'lucide-react';
+import {
+  Building2,
+  CalendarCheck,
+  LayoutDashboard,
+  LogOut,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 
+import { signOut } from '@/app/(auth)/actions';
+
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarHeader,
@@ -60,6 +70,19 @@ export async function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+      <SidebarFooter>
+        {/* A form posting to the Server Action: works before hydration, without JavaScript. */}
+        <form action={signOut}>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton type="submit">
+                <LogOut />
+                <span>{t('signOut')}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </form>
+      </SidebarFooter>
     </Sidebar>
   );
 }

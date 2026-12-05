@@ -15,6 +15,16 @@ set -euo pipefail
 
 BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:-}
 
+# Public URL of an existing container, or nothing on its first deployment.
+# Called inside $(...), where set -e does not apply: every failure returns explicitly.
+endpoint_of() {
+  local endpoint
+  endpoint=$(scw container container list namespace-id="$SCW_CONTAINER_NAMESPACE_ID" name="$1" -o json |
+    jq -r --arg name "$1" '.[] | select(.name == $name) | .public_endpoint // empty') || return 1
+  [[ -z $endpoint || $endpoint == http* ]] || endpoint="https://$endpoint"
+  echo "$endpoint"
+}
+
 # Creates or updates the container, waits until it is ready, then prints its URL.
 # Called inside $(...), where set -e does not apply: every failure returns explicitly.
 upsert() {
@@ -63,10 +73,21 @@ common=(port=8080 min-scale=0 max-scale=1 privacy=public
 # The scw CLI pinned in deploy.yml (v2.68.0) reads memory-limit-bytes as a size in G or GB
 # only (scaleway-cli#6933): 1G is the smallest round value it accepts. Use raw bytes (256 MB
 # for the API, 512 MB for the web app) once a release includes scaleway-cli#6965.
-api_url=$(upsert "payli-api$suffix" "${common[@]}" image="$API_IMAGE" \
-  memory-limit-bytes=1G \
-  secret-environment-variables.DATABASE_URL="$DATABASE_URL" \
+api=(image="$API_IMAGE" memory-limit-bytes=1G
+  secret-environment-variables.DATABASE_URL="$DATABASE_URL"
   secret-environment-variables.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET")
+# Better Auth must know its public https URL: behind Scaleway's proxy it would infer http://
+# from the request and refuse, as a cross-site request, the web app's https Origin (403).
+# The URL is only known once the container exists: a first deployment updates it once more.
+api_url=$(endpoint_of "payli-api$suffix")
+if [[ -n $api_url ]]; then
+  api_url=$(upsert "payli-api$suffix" "${common[@]}" "${api[@]}" \
+    environment-variables.BETTER_AUTH_URL="$api_url")
+else
+  api_url=$(upsert "payli-api$suffix" "${common[@]}" "${api[@]}")
+  api_url=$(upsert "payli-api$suffix" "${common[@]}" "${api[@]}" \
+    environment-variables.BETTER_AUTH_URL="$api_url")
+fi
 check "$api_url/health"
 
 web_url=$(upsert "payli-web$suffix" "${common[@]}" image="$WEB_IMAGE" \
