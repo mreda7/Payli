@@ -195,6 +195,7 @@
       "idccHelp": "Tu la trouves sur un bulletin de paie existant ou sur legifrance.gouv.fr. Laisse vide si aucune convention ne s'applique.",
       "idccChoice": "IDCC {code}",
       "idccChoicesHelp": "Cette entreprise relève de plusieurs conventions : choisis celle de tes salariés.",
+      "idccOther": "Ou saisis le code IDCC",
       "atMpRate": "Taux AT/MP",
       "atMpRateHelp": "Notifié chaque année par la CARSAT sur net-entreprises.fr.",
       "firstPayrollDate": "Date de première paie",

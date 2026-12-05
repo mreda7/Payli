@@ -246,11 +246,11 @@ function TextField({
 interface IdccChoicesProps {
   choices: string[];
   value: string;
-  isPrefilled: boolean;
   onChange: (value: string) => void;
 }
 
-function IdccChoices({ choices, value, isPrefilled, onChange }: IdccChoicesProps) {
+/** Suggested agreements; the text field under them keeps any other code editable. */
+function IdccChoices({ choices, value, onChange }: IdccChoicesProps) {
   const t = useTranslations('onboarding.form');
   const id = useId();
   return (
@@ -259,7 +259,6 @@ function IdccChoices({ choices, value, isPrefilled, onChange }: IdccChoicesProps
         <span id={`${id}-label`} className="text-sm font-medium">
           {t('idcc')}
         </span>
-        {isPrefilled ? <PrefilledMark /> : null}
       </div>
       <RadioGroup
         value={value}
@@ -440,23 +439,21 @@ function FormStep({
                   <IdccChoices
                     choices={idccChoices}
                     value={values.idcc}
-                    isPrefilled={prefilledFields.has('idcc') && values.idcc !== ''}
                     onChange={(value) => {
                       onFieldChange('idcc', value);
                     }}
                   />
-                ) : (
-                  <TextField
-                    {...fieldProps}
-                    field="idcc"
-                    label={t('form.idcc')}
-                    inputMode="numeric"
-                    autoComplete="off"
-                    enterKeyHint="next"
-                    placeholder="1517"
-                    help={values.idcc === '' ? t('form.idccHelp') : undefined}
-                  />
-                )}
+                ) : null}
+                <TextField
+                  {...fieldProps}
+                  field="idcc"
+                  label={idccChoices.length > 1 ? t('form.idccOther') : t('form.idcc')}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  enterKeyHint="next"
+                  placeholder="1517"
+                  help={values.idcc === '' ? t('form.idccHelp') : undefined}
+                />
                 <TextField
                   {...fieldProps}
                   field="atMpRate"

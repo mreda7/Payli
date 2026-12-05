@@ -77,6 +77,7 @@ test('choisir un résultat préremplit les étapes, qu’on parcourt sans rien p
   await expect(page.getByRole('radio')).toHaveCount(2);
   await page.getByText(text.form.idccChoice.replace('{code}', '1596')).click();
   await expect(page.getByRole('radio', { checked: true })).toHaveCount(1);
+  await expect(page.getByLabel(text.form.idccOther)).toHaveValue('1596');
   await expect(page.getByLabel(text.form.atMpRate)).toHaveValue('');
   await expect(page.getByLabel(text.form.firstPayrollDate)).toHaveValue('');
 
@@ -100,6 +101,24 @@ test('choisir une autre entreprise demande avant de remplacer les valeurs', asyn
 
   await expect(dialog).toBeHidden();
   await expect(page.getByLabel(text.form.legalName)).toHaveValue('MARTIN ET FILS PLOMBERIE');
+});
+
+test('garder ses informations laisse l’IDCC retenu visible et modifiable', async ({ page }) => {
+  await startOnboarding(page, 'garder@boulangerie-martin.fr');
+  await search(page).fill('martin');
+  await page.getByRole('option').first().click();
+
+  await page.getByRole('button', { name: text.form.changeCompany }).click();
+  await search(page).fill('martin');
+  await page.getByRole('option').nth(1).click();
+  await page.getByRole('button', { name: text.replace.keep }).click();
+
+  await expect(page.getByLabel(text.form.legalName)).toHaveValue('BOULANGERIE MARTIN');
+  await page.getByRole('button', { name: text.form.continue }).click();
+  await page.getByRole('button', { name: text.form.continue }).click();
+  // 0843 is not among the suggestions (1597, 1596): no radio is checked, the field shows it.
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(page.getByLabel(text.form.idccOther)).toHaveValue('0843');
 });
 
 test('annuaire indisponible : la saisie manuelle reste possible', async ({ page }) => {
