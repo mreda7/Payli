@@ -1,0 +1,110 @@
+import type { Page } from '@playwright/test';
+
+import fr from '../messages/fr.json' with { type: 'json' };
+import { expect, test } from './fixtures';
+
+const signUpText = fr.auth.signUp;
+const loginText = fr.auth.login;
+const errors = fr.auth.errors;
+
+// Each test opens its own account (unique email): no test depends on another one, even when
+// Playwright restarts the worker after a failure.
+function newAccount(email: string) {
+  return {
+    name: 'Camille Martin',
+    companyName: 'Boulangerie Martin SARL',
+    email,
+    password: 'pain-au-levain-2026',
+  };
+}
+type Account = ReturnType<typeof newAccount>;
+
+async function fillSignUp(page: Page, values: Account) {
+  await page.getByLabel(signUpText.name).fill(values.name);
+  await page.getByLabel(signUpText.companyName).fill(values.companyName);
+  await page.getByLabel(signUpText.email).fill(values.email);
+  await page.getByLabel(signUpText.password).fill(values.password);
+  await page.getByRole('button', { name: signUpText.submit }).click();
+}
+
+async function fillLogin(page: Page, email: string, password: string) {
+  await page.getByLabel(loginText.email).fill(email);
+  await page.getByLabel(loginText.password).fill(password);
+  await page.getByRole('button', { name: loginText.submit }).click();
+}
+
+const dashboardHeading = (page: Page) =>
+  page.getByRole('heading', { level: 1, name: fr.home.title });
+
+/** Signs up through the page, then drops the session cookie: the account exists, logged out. */
+async function createAccount(page: Page, account: Account) {
+  await page.goto('/signup');
+  await fillSignUp(page, account);
+  await expect(dashboardHeading(page)).toBeVisible();
+  await page.context().clearCookies();
+}
+
+test('sans session, une page protégée redirige vers la connexion', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveURL('/login');
+  await expect(page.getByRole('heading', { level: 1, name: loginText.title })).toBeVisible();
+
+  await page.goto('/salaries?statut=actif');
+  await expect(page).toHaveURL('/login?next=%2Fsalaries%3Fstatut%3Dactif');
+});
+
+test('l’inscription affiche les erreurs champ par champ', async ({ page }) => {
+  await page.goto('/signup');
+  await page.getByRole('button', { name: signUpText.submit }).click();
+
+  await expect(page.getByText(errors.required)).toHaveCount(2);
+  await expect(page.getByText(errors.emailInvalid)).toBeVisible();
+  await expect(page.getByLabel(signUpText.password)).toHaveAccessibleDescription(
+    errors.passwordTooShort,
+  );
+  await expect(page.getByLabel(signUpText.name)).toHaveAttribute('aria-invalid', 'true');
+  await expect(page).toHaveURL('/signup');
+});
+
+test('l’inscription ouvre la session et mène au tableau de bord', async ({ page }) => {
+  await page.goto('/signup');
+  await fillSignUp(page, newAccount('camille@boulangerie-martin.fr'));
+
+  await expect(dashboardHeading(page)).toBeVisible();
+  await expect(page).toHaveURL('/');
+  // The session survives a reload: the cookie is set on the web origin.
+  await page.reload();
+  await expect(dashboardHeading(page)).toBeVisible();
+});
+
+test('un e-mail déjà inscrit est signalé sous le champ e-mail', async ({ page }) => {
+  const account = newAccount('doublon@boulangerie-martin.fr');
+  await createAccount(page, account);
+  await page.goto('/signup');
+  await fillSignUp(page, { ...account, name: 'Camille Bis' });
+
+  await expect(page.getByLabel(signUpText.email)).toHaveAccessibleDescription(errors.emailTaken);
+  await expect(page).toHaveURL('/signup');
+});
+
+test('un mauvais mot de passe est refusé sans dire lequel des deux est faux', async ({ page }) => {
+  const account = newAccount('erreur@boulangerie-martin.fr');
+  await createAccount(page, account);
+  await page.goto('/login');
+  await fillLogin(page, account.email, 'mauvais-mot-de-passe');
+
+  // Scoped to the page content: Next's route announcer is an alert too.
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText(errors.invalidCredentials);
+  await expect(page).toHaveURL('/login');
+});
+
+test('la connexion ramène à la page demandée', async ({ page }) => {
+  const account = newAccount('retour@boulangerie-martin.fr');
+  await createAccount(page, account);
+  await page.goto('/?vue=paie');
+  await expect(page).toHaveURL('/login?next=%2F%3Fvue%3Dpaie');
+  await fillLogin(page, account.email, account.password);
+
+  await expect(dashboardHeading(page)).toBeVisible();
+  await expect(page).toHaveURL('/?vue=paie');
+});

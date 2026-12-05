@@ -16,6 +16,7 @@
     "@payli/contracts": "workspace:*",
     "@payli/observability": "workspace:*",
     "@sentry/nextjs": "11.21.0",
+    "@tanstack/react-query": "5.108.4",
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
     "hono": "4.13.23",

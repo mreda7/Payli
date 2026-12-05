@@ -18,7 +18,7 @@ export async function ApiStatus() {
     <span className="flex items-center gap-2 text-sm text-muted-foreground">
       <span
         aria-hidden
-        className={`size-2 rounded-full ${healthy ? 'bg-emerald-500' : 'bg-red-500'}`}
+        className={`size-2 rounded-full ${healthy ? 'bg-success' : 'bg-destructive'}`}
       />
       {healthy ? t('connected') : t('unreachable')}
     </span>
