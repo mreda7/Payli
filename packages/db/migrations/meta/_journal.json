@@ -29,6 +29,13 @@
       "when": 1796503602034,
       "tag": "0003_company_legal_name_nullable",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796510119269,
+      "tag": "0004_employees",
+      "breakpoints": true
     }
   ]
 }
