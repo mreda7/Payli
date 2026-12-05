@@ -3,7 +3,7 @@
  * directory in development and E2E tests, and the user-facing texts of the auth emails.
  */
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export interface EmailMessage {
@@ -58,7 +58,9 @@ export function outboxEmailSender(dir: string): EmailSender {
       await mkdir(dir, { recursive: true });
       const file = join(dir, `${String(Date.now())}-${randomUUID()}.json`);
       const { to, subject, text } = message;
-      await writeFile(file, JSON.stringify({ to, subject, text }, null, 2));
+      // Written aside then renamed: a reader never sees a half-written `.json` file.
+      await writeFile(`${file}.tmp`, JSON.stringify({ to, subject, text }, null, 2));
+      await rename(`${file}.tmp`, file);
       process.stdout.write(`Email written to ${file}\n`);
     },
   };

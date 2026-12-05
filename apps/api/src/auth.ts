@@ -185,19 +185,21 @@ async function toApiFormat(res: Response): Promise<Response> {
 /**
  * Hands a request to Better Auth with only what was validated: `body` in place of the
  * original one (none when undefined), and `query` as the only query string. Headers (cookie,
- * origin) are kept.
+ * origin) are kept, unless `withoutSession` drops the cookie.
  */
 function forward(
   auth: Auth,
   c: Context,
   body?: unknown,
   query: Record<string, string> = {},
+  { withoutSession = false } = {},
 ): Promise<Response> {
   const url = new URL(c.req.raw.url);
   url.search = new URLSearchParams(query).toString();
   const headers = new Headers(c.req.raw.headers);
   headers.delete('content-length');
   if (body === undefined) headers.delete('content-type');
+  if (withoutSession) headers.delete('cookie');
   const request = new Request(url, {
     method: c.req.method,
     headers,
@@ -217,9 +219,10 @@ export function authRoutes(auth: Auth) {
       return c.json({ status: 'verification_email_sent' } satisfies SignUpResponse, 200);
     })
     .post('/send-verification-email', validate('json', ResendVerificationBodySchema), async (c) => {
-      const res = await forward(auth, c, c.req.valid('json'));
+      // Without a session Better Auth answers alike for every address (500 ms floor); with one,
+      // it would refuse another or a verified address (EMAIL_MISMATCH, EMAIL_ALREADY_VERIFIED).
+      const res = await forward(auth, c, c.req.valid('json'), {}, { withoutSession: true });
       if (!res.ok) return res;
-      // Without a session Better Auth already answers alike for every address (500 ms floor).
       return c.json(
         { status: 'verification_email_sent' } satisfies ResendVerificationResponse,
         200,

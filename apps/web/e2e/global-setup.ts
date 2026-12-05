@@ -16,9 +16,6 @@ const LOCK_KEY = 'payli-e2e-run';
  * Renvoie le teardown qui libère la réservation.
  */
 export default async function globalSetup() {
-  // Emails of a previous run would answer for this one's addresses.
-  await rm(EMAIL_OUTBOX_DIR, { recursive: true, force: true });
-
   // URL complète (TLS, options…) : seule la base change, pour se connecter à `postgres`.
   // env.ts garantit l'absence de paramètre `database` qui primerait sur le chemin.
   const adminUrl = new URL(E2E_DATABASE_URL);
@@ -59,6 +56,9 @@ export default async function globalSetup() {
   }
 
   try {
+    // Once the lock is held: another run's emails are never deleted. Emails of a previous run
+    // would answer for this one's addresses.
+    await rm(EMAIL_OUTBOX_DIR, { recursive: true, force: true });
     await migrateUp(lock, migrationsFolder);
   } catch (error) {
     await lock.end();

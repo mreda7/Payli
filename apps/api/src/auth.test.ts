@@ -276,6 +276,27 @@ describe('resend verification', () => {
     expect(testDb.outbox.some((m) => m.to === 'nobody@example.fr')).toBe(false);
   });
 
+  it('answers alike with a session too: the cookie is not forwarded to Better Auth', async () => {
+    const bob = await signUpVerified({ email: 'bob@example.fr', companyName: 'Bob SARL' });
+    await signUp();
+    await emailTo('alice@example.fr');
+
+    // Bob's session, asking for another address and for his own, already verified one.
+    const responses = await Promise.all(
+      ['alice@example.fr', 'bob@example.fr'].map(
+        async (email) =>
+          await post('/api/auth/send-verification-email', { email }, { cookie: bob }),
+      ),
+    );
+
+    for (const res of responses) {
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ status: 'verification_email_sent' });
+    }
+    expect(verificationToken(await emailTo('alice@example.fr', 2))).toBeTruthy();
+    expect(testDb.outbox.filter((m) => m.to === 'bob@example.fr')).toHaveLength(1);
+  });
+
   it('sends a link that verifies the account, after the first one; sign-in then works', async () => {
     await signUp();
     await emailTo('alice@example.fr');

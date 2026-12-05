@@ -19,7 +19,10 @@ const VERIFICATION_LINK = /https?:\/\/\S+\/verify-email\?token=\S+/;
 
 /** Emails sent to `to`, oldest first. Sending is not awaited by the API: poll on the result. */
 export async function emailsTo(to: string): Promise<SentEmail[]> {
-  const files = await readdir(EMAIL_OUTBOX_DIR).catch(() => []);
+  // Only finished messages: the API writes `<name>.json.tmp`, then renames it.
+  const files = (await readdir(EMAIL_OUTBOX_DIR).catch(() => [])).filter((file) =>
+    file.endsWith('.json'),
+  );
   // Names start with Date.now(): a numeric sort keeps them in sending order.
   files.sort((a, b) => Number.parseInt(a, 10) - Number.parseInt(b, 10));
   const emails = await Promise.all(

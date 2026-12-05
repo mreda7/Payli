@@ -88,7 +88,7 @@
       "stepSpam": "Rien reçu ? Regarde dans tes courriers indésirables, ou renvoie le lien.",
       "resend": "Renvoyer le lien",
       "resending": "Envoi…",
-      "resent": "Nouveau lien envoyé à <b>{email}</b>. Il remplace le précédent.",
+      "resent": "Nouveau lien envoyé à <b>{email}</b>.",
       "changeEmail": "Modifier l'adresse e-mail",
       "alreadyConfirmed": "Adresse déjà confirmée ?",
       "logIn": "Se connecter"
@@ -105,7 +105,7 @@
       },
       "invalid": {
         "title": "Lien invalide",
-        "description": "Ce lien est incomplet ou a déjà été remplacé par un plus récent. Saisis ton e-mail pour en recevoir un nouveau."
+        "description": "Ce lien est incomplet ou n'est pas valide. Saisis ton e-mail pour en recevoir un nouveau."
       },
       "email": "E-mail",
       "emailPlaceholder": "camille@boulangerie-martin.fr",
