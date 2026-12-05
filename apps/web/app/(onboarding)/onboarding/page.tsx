@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 
 import { OnboardingContainer } from '@/components/onboarding/onboarding-container';
@@ -11,8 +12,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function OnboardingPage() {
-  // The server-side draft: the onboarding resumes where it was left, on any device.
   const api = await createSessionApiClient();
+  // A complete company has nothing left to fill in here, whatever the draft endpoint answers.
+  const company = await unwrap(await api.company.$get());
+  if (company.onboardingComplete) redirect('/');
+  // The server-side draft: the onboarding resumes where it was left, on any device.
   const draft = await unwrap(await api.company['onboarding-draft'].$get());
   return <OnboardingContainer initialDraft={draft} />;
 }

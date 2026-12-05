@@ -8,7 +8,7 @@ import { expect, test } from './fixtures';
 const text = fr.onboarding;
 const steps = text.steps;
 
-/** Opens a new account (unique email), then the onboarding. */
+/** Opens a new account (unique email): sign-up leads straight to the onboarding. */
 async function startOnboarding(page: Page, email: string) {
   await page.goto('/signup');
   await page.getByLabel(fr.auth.signUp.name).fill('Camille Martin');
@@ -16,8 +16,7 @@ async function startOnboarding(page: Page, email: string) {
   await page.getByLabel(fr.auth.signUp.email).fill(email);
   await page.getByLabel(fr.auth.signUp.password, { exact: true }).fill('pain-au-levain-2026');
   await page.getByRole('button', { name: fr.auth.signUp.submit }).click();
-  await expect(page.getByRole('heading', { level: 1, name: fr.home.title })).toBeVisible();
-  await page.goto('/onboarding');
+  await expect(page).toHaveURL('/onboarding');
 }
 
 const errors = fr.company.errors;
@@ -214,8 +213,8 @@ test('le brouillon survit à une reconnexion, puis le récapitulatif enregistre 
   await page.getByLabel(fr.auth.login.email).fill(email);
   await page.getByLabel(fr.auth.login.password, { exact: true }).fill('pain-au-levain-2026');
   await page.getByRole('button', { name: fr.auth.login.submit }).click();
-  await expect(page.getByRole('heading', { level: 1, name: fr.home.title })).toBeVisible();
-  await page.goto('/onboarding');
+  // The log-in goes to the dashboard, whose guard sends an incomplete company to the onboarding.
+  await expect(page).toHaveURL('/onboarding');
   await expect(page.getByText(counter(2))).toBeVisible();
   await expect(page.getByLabel(text.form.postalCode)).toHaveValue('69007');
   await page.getByRole('button', { name: text.form.back }).click();
@@ -233,9 +232,32 @@ test('le brouillon survit à une reconnexion, puis le récapitulatif enregistre 
   await reachSummary(page);
 
   await page.getByRole('button', { name: text.summary.submit }).click();
-  await expect(page.getByRole('heading', { level: 1, name: fr.home.title })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: text.success.title })).toBeVisible();
+  await expect(
+    page.getByText(text.success.description.replace('{legalName}', 'Boulangerie Martin SARL')),
+  ).toBeVisible();
+  await expectAccessible(page);
   // The saved company deletes the draft.
   expect(await draftStep()).toBeNull();
+
+  // Until the employee list exists, the next step leads to the dashboard.
+  await page.getByRole('link', { name: text.success.cta }).click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('heading', { level: 1, name: fr.home.title })).toBeVisible();
+  // A complete company has nothing left to do in the onboarding.
+  await page.goto('/onboarding');
+  await expect(page).toHaveURL('/');
+});
+
+test('tant que la fiche est incomplète, le tableau de bord renvoie vers l’onboarding', async ({
+  page,
+}) => {
+  await startOnboarding(page, 'garde@boulangerie-martin.fr');
+  await page.goto('/');
+  await expect(page).toHaveURL('/onboarding');
+  await expect(search(page)).toBeVisible();
+  // Log-out stays reachable from the onboarding.
+  await signOut(page);
 });
 
 test('un SIRET déjà pris ramène à l’étape 1, avec le message sous le champ', async ({

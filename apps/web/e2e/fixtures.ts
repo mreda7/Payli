@@ -2,6 +2,7 @@
  * Fixtures E2E. Importer `test` et `expect` depuis ce fichier, jamais depuis @playwright/test.
  * - `db` : connexion à la base E2E (une par worker).
  * - Reset automatique de la base au début de chaque fichier de test.
+ * - `completeCompany` : remplit la fiche légale d'une entreprise, comme un onboarding terminé.
  * Les fixtures métier (`authenticatedPage`, `seedEmployees`…) arrivent avec leurs routes API.
  */
 import { test as base } from '@playwright/test';
@@ -36,3 +37,15 @@ export const test = base.extend<{ resetPerFile: undefined }, { db: Sql }>({
 });
 
 export { expect } from '@playwright/test';
+
+/**
+ * Fills the legal data of the company of `email`, as a finished onboarding does: the app shell
+ * opens to it. The SIRET is derived from the company id, as two companies cannot share one.
+ */
+export async function completeCompany(db: Sql, email: string): Promise<void> {
+  await db`update companies set
+      siret = lpad(abs(hashtext(id::text))::text, 14, '0'), ape_code = '1071C',
+      address_line1 = '12 rue de la République', postal_code = '69002', city = 'Lyon',
+      at_mp_rate = 1.3, first_payroll_date = '2027-01-01'
+    where id = (select company_id from users where email = ${email})`;
+}

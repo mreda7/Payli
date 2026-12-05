@@ -7,12 +7,12 @@ import { SignUpView } from '@/components/auth/sign-up-view';
 import { useAuthMutation } from '@/components/auth/use-auth-mutation';
 
 export function SignUpContainer() {
-  // No onboarding yet: a new account lands on the dashboard.
+  // A new company has no legal data yet: the onboarding comes before anything else.
   const { submit, isSubmitting, error, fieldErrors } = useAuthMutation({
     form: 'signUp',
     schema: SignUpBodySchema,
     action: signUp,
-    redirectTo: '/',
+    redirectTo: '/onboarding',
   });
 
   return (

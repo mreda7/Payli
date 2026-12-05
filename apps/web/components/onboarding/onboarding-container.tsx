@@ -9,11 +9,11 @@ import type {
   OnboardingStep,
 } from '@payli/contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 import { saveCompany, searchCompanies } from '@/app/(onboarding)/actions';
+import { OnboardingSuccessView } from '@/components/onboarding/onboarding-success-view';
 import {
   OnboardingSummaryView,
   type SummaryRow,
@@ -74,7 +74,6 @@ export function OnboardingContainer({ initialDraft }: { initialDraft: Onboarding
   const tErrors = useTranslations('errors');
   const tCompany = useTranslations('company.errors');
   const format = useFormatter();
-  const router = useRouter();
   const [step, setStep] = useState<OnboardingStep>(initialDraft?.step ?? 'search');
   const [query, setQuery] = useState('');
   const [values, setValues] = useState(initialDraft?.values ?? EMPTY_ONBOARDING_VALUES);
@@ -119,10 +118,6 @@ export function OnboardingContainer({ initialDraft }: { initialDraft: Onboarding
         throw new ApiClientError(status, code, message, details);
       }
       return result.data;
-    },
-    onSuccess: () => {
-      router.replace('/');
-      router.refresh();
     },
     onError: (error) => {
       const { message, fields } = isSiretConflict(error)
@@ -236,6 +231,12 @@ export function OnboardingContainer({ initialDraft }: { initialDraft: Onboarding
     return value;
   }
 
+  // No refresh here: the page would send a complete company on to the dashboard.
+  if (save.isSuccess) {
+    // Until the employee list exists, "Ajoute ton premier salarié" leads to the dashboard.
+    return <OnboardingSuccessView legalName={save.data.legalName} nextHref="/" />;
+  }
+
   if (step === 'summary') {
     const rows = Object.fromEntries(
       Object.entries(STEP_FIELDS).map(([section, fields]) => [
@@ -254,7 +255,7 @@ export function OnboardingContainer({ initialDraft }: { initialDraft: Onboarding
           moveBy(-1);
         }}
         onSubmit={submit}
-        isSubmitting={save.isPending || save.isSuccess}
+        isSubmitting={save.isPending}
         error={submitError}
       />
     );
