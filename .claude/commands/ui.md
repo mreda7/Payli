@@ -49,10 +49,10 @@ La requête a deux parties. Écris-les dans des fichiers du dossier scratchpad d
 1. **Si le serveur MCP `v0` est connecté (voie par défaut)**, aucune clé locale n'est nécessaire. Les outils sont différés : charge-les d'abord avec `ToolSearch` (`select:mcp__v0__chats_create,mcp__v0__chats_getFiles,mcp__v0__messages_send,mcp__v0__chats_getPreview,mcp__v0__chats_getUrl,mcp__v0__messages_list`).
    - Crée le chat avec `mcp__v0__chats_create` : `message` = B, `systemPrompt` = A, `privacy: "private"`, `title: "<ID-LINEAR> <FeatureName>"`, `modelConfiguration: { modelId: "v0-pro" }`. L'appel bloque jusqu'à la fin de la génération. Note `chat.id`.
    - **Fichiers :** `mcp__v0__chats_getFiles` renvoie tout le projet v0 (lockfile, images…) et dépasse la limite de sortie. Le résultat est alors enregistré dans un fichier `tool-results/…txt` (JSON `data.files[] = { path, content }`). Ne le lis pas en entier : extrais avec `python3 -I` vers le scratchpad seulement `components/<feature>/*` (et `app/globals.css` si besoin), puis relis ces fichiers.
-   - **Après un `messages_send`**, la réponse peut indiquer `filesStatus: "pending"` : un `getFiles` immédiat renvoie encore l'ancienne version. Relance `getFiles` jusqu'à voir les nouveaux fichiers (taille du résultat ou liste des chemins modifiée).
+   - **Après un `messages_send`**, la réponse peut indiquer `filesStatus: "pending"` : un `getFiles` immédiat renvoie encore l'ancienne version. Avant l'envoi, note un hash des fichiers extraits (`shasum components/<feature>/*` dans le scratchpad). Après l'envoi, relance `getFiles` et réextrais jusqu'à ce que ce hash change : la taille du résultat ou la liste des chemins ne suffit pas, car une correction peut remplacer une valeur par une autre de même longueur. Si le hash n'a pas changé après une dizaine d'essais, lis le dernier message avec `mcp__v0__messages_list` (`limit: 5`) pour savoir si v0 a fini ou n'a rien modifié dans ces fichiers.
    - **Aperçu :** `mcp__v0__chats_getPreview` donne l'URL d'aperçu direct, `mcp__v0__chats_getUrl` l'URL du chat (ne la construis jamais à la main).
    - Si la réponse de `chats_create` annonce des fichiers mais que `getFiles` répond « Chat has no files », lis le dernier message avec `mcp__v0__messages_list` (`limit: 5`), puis relance `getFiles`.
-2. **Sinon, via l'API REST :** vérifie que `V0_API_KEY` est défini (dans `.env` à la racine ou `apps/web/.env.local`). S'il manque, arrête-toi et demande à l'utilisateur de l'ajouter (ou de connecter le MCP `v0`) ; ne l'affiche jamais et ne le commite jamais. Avec un script Node temporaire dans le scratchpad (`fetch` natif, clé lue depuis l'environnement), crée le chat :
+2. **Sinon, via l'API REST :** vérifie que `V0_API_KEY` est défini (dans `.env` à la racine ou `apps/web/.env.local`). S'il manque, arrête-toi et demande à l'utilisateur de l'ajouter (ou de connecter le MCP `v0`) ; ne l'affiche jamais et ne le commite jamais. Avec un script Node temporaire dans le scratchpad (`fetch` natif, clé lue dans `process.env.V0_API_KEY`), crée le chat. Le script ne reçoit pas tout seul les variables d'un fichier `.env` : lance-le avec `node --env-file=<chemin absolu du fichier qui contient la clé> <script>.mjs`, sans jamais afficher la clé.
    ```
    POST https://api.v0.dev/v2/chats
    Authorization: Bearer $V0_API_KEY
@@ -60,7 +60,11 @@ La requête a deux parties. Écris-les dans des fichiers du dossier scratchpad d
      "title": "<ID-LINEAR> <FeatureName>", "modelConfiguration": { "modelId": "v0-pro" } }
    ```
    Note `chat.id`. Si l'API rejette un champ ou un modèle, vérifie la doc à jour via le MCP `context7` (`/websites/v0_app_api`) plutôt que de deviner.
-3. **Contrôle de conformité avant de montrer quoi que ce soit** : récupère les fichiers générés (`GET /v2/chats/{chatId}/files`, ou l'archive `GET /v2/chats/{chatId}/files/download`) et relis la vue contre la **check-list** ci-dessous. À chaque écart, envoie un message correctif (`POST /v2/chats/{chatId}/messages`) listant précisément les violations, puis recontrôle. Deux tours correctifs au plus ; au-delà, note les écarts restants : tu les corrigeras à l'import.
+3. **Contrôle de conformité avant de montrer quoi que ce soit** : récupère les fichiers générés et relis la vue contre la **check-list** ci-dessous. À chaque écart, envoie un message correctif listant précisément les violations, puis recontrôle. Reste sur la voie choisie au point 1 ou 2 :
+   - **Voie MCP :** `mcp__v0__chats_getFiles` pour les fichiers, `mcp__v0__messages_send` pour les corrections.
+   - **Voie REST :** `GET /v2/chats/{chatId}/files` (ou l'archive `GET /v2/chats/{chatId}/files/download`) pour les fichiers, `POST /v2/chats/{chatId}/messages` pour les corrections.
+
+   Deux tours correctifs au plus ; au-delà, note les écarts restants : tu les corrigeras à l'import.
 
    **Check-list de conformité**
    - [ ] Aucune couleur brute, valeur arbitraire, classe `dark:`, dégradé, ombre de carte ou emoji.
@@ -73,7 +77,11 @@ La requête a deux parties. Écris-les dans des fichiers du dossier scratchpad d
    - [ ] Statuts en `Badge` sémantique avec libellé ; boutons icônes avec `aria-label` ; champs avec `Label`.
    - [ ] Écarts que v0 produit souvent : `text-4xl` et plus, `text-lg`, `rounded-xl`, variantes arbitraires (`[&_svg]:size-4`), `<h1>` imbriqué dans `CardTitle`. La `Card` shadcn `base-nova` sort en `rounded-xl` avec un `ring` : l'écran doit la ramener à `rounded-lg border ring-0 shadow-none`.
    - [ ] Rendu correct en thème clair **et** sombre (aucune surface qui devient illisible).
-4. Récupère l'aperçu : interroge `GET /v2/chats/{chatId}/preview` jusqu'à une réponse non nulle (l'URL est prête). Ouvre dans le navigateur la page web du chat (`webUrl` si l'API la renvoie, sinon `https://v0.app/chat/<chatId>`) avec `open "<URL>"`, et affiche aussi l'URL cliquable.
+4. Récupère l'aperçu, toujours sur la voie choisie :
+   - **Voie MCP :** `mcp__v0__chats_getPreview` pour l'URL d'aperçu (relance tant qu'elle est vide), `mcp__v0__chats_getUrl` pour l'URL du chat.
+   - **Voie REST :** interroge `GET /v2/chats/{chatId}/preview` jusqu'à une réponse non nulle ; l'URL du chat est `webUrl` si l'API la renvoie, sinon `https://v0.app/chat/<chatId>`.
+
+   Ouvre la page du chat dans le navigateur avec `open "<URL>"`, et affiche aussi l'URL cliquable.
 
 ---
 
@@ -97,12 +105,12 @@ Mentionne en une ligne les écarts à la check-list qui subsistent et que tu cor
    - Textes : déplace chaque texte visible dans `apps/web/messages/fr.json` (clés regroupées par écran) et lis-les avec `useTranslations` de `next-intl`.
    - Commentaires de code en anglais.
 4. **Conteneur :** crée `<feature-name>-container.tsx` qui récupère les données et passe données, états et callbacks aux props de la vue, sans toucher à son rendu. Il utilise le client typé `createApiClient` / `unwrap` de `@/lib/api` (contrats Zod de `packages/contracts`) avec des hooks **TanStack Query** (`useQuery` / `useMutation`) ; les erreurs sont traduites via `lib/errors.ts`. Si `@tanstack/react-query` n'est pas encore installé, installe-le et ajoute le `QueryClientProvider` dans le layout (vérifie l'API via le MCP `context7`). Crée ou relie la route `app/…/page.tsx` et active l'entrée correspondante de `components/app-sidebar.tsx` si elle existe.
-5. **Tests :** écris le test E2E **Playwright** du parcours utilisateur (`apps/web/e2e/`), puis vérifie que `pnpm typecheck`, `pnpm lint`, `pnpm test` et `pnpm test:e2e` passent au vert.
+5. **Tests :** écris le test E2E **Playwright** du parcours utilisateur (`apps/web/e2e/`), puis vérifie que `pnpm typecheck`, `pnpm lint` et `pnpm test` passent au vert. Lance aussi `pnpm test:e2e`, **sauf** si `/implement` t'appelle en MODE C depuis le worktree UI : Playwright y démarre l'API de ce worktree, qui n'a pas encore la route backend. Dans ce cas, `/implement` lance les tests E2E après la fusion, sur la branche finale (son Étape 4).
 
 ---
 
 ### Étape 6 : Faire vivre le design system & clôturer
 1. Si l'écran a introduit un pattern réutilisable absent de `docs/design-system.md` (nouveau type de composant, nouvel état, nouvelle règle d'affichage), ajoute-le au document **dans le même commit** : c'est ce qui garde les écrans suivants homogènes.
-2. Commite au format de `/implement` : Conventional Commits, scope = identifiant du PRD, pied `Refs <ID-LINEAR>`, en anglais, **sans aucune ligne d'attribution**.
+2. Commite au format de `/implement` : Conventional Commits, scope = identifiant du PRD, pied `Refs <ID-LINEAR>`, en anglais, **sans aucune ligne d'attribution**. Ce commit est le seul de l'écran : appelé par `/implement` (MODE B ou C), c'est toi qui commites, et `/implement` ne refait pas de commit derrière toi.
 3. Indique l'URL du chat v0 validé (elle servira dans la description de la PR).
 4. Si tu as été appelé par `/implement`, rends-lui la main. Sinon, ne pousse rien : propose à l'utilisateur de lancer la livraison (push, PR, statut Linear) selon l'Étape 5 de `/implement`.
