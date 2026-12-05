@@ -52,7 +52,11 @@ La requête a deux parties. Écris-les dans des fichiers du dossier scratchpad d
    - **Après un `messages_send`**, la réponse peut indiquer `filesStatus: "pending"` : un `getFiles` immédiat renvoie encore l'ancienne version. Avant l'envoi, note un hash des fichiers extraits (`shasum components/<feature>/*` dans le scratchpad). Après l'envoi, relance `getFiles` et réextrais jusqu'à ce que ce hash change : la taille du résultat ou la liste des chemins ne suffit pas, car une correction peut remplacer une valeur par une autre de même longueur. Si le hash n'a pas changé après une dizaine d'essais, lis le dernier message avec `mcp__v0__messages_list` (`limit: 5`) pour savoir si v0 a fini ou n'a rien modifié dans ces fichiers.
    - **Aperçu :** `mcp__v0__chats_getPreview` donne l'URL d'aperçu direct, `mcp__v0__chats_getUrl` l'URL du chat (ne la construis jamais à la main).
    - Si la réponse de `chats_create` annonce des fichiers mais que `getFiles` répond « Chat has no files », lis le dernier message avec `mcp__v0__messages_list` (`limit: 5`), puis relance `getFiles`.
-2. **Sinon, via l'API REST :** vérifie que `V0_API_KEY` est défini (dans `.env` à la racine ou `apps/web/.env.local`). S'il manque, arrête-toi et demande à l'utilisateur de l'ajouter (ou de connecter le MCP `v0`) ; ne l'affiche jamais et ne le commite jamais. Avec un script Node temporaire dans le scratchpad (`fetch` natif, clé lue dans `process.env.V0_API_KEY`), crée le chat. Le script ne reçoit pas tout seul les variables d'un fichier `.env` : lance-le avec `node --env-file=<chemin absolu du fichier qui contient la clé> <script>.mjs`, sans jamais afficher la clé.
+2. **Sinon, via l'API REST :** vérifie que `V0_API_KEY` est défini : déjà exporté dans l'environnement, ou dans `.env` à la racine ou `apps/web/.env.local`. S'il manque, arrête-toi et demande à l'utilisateur de l'ajouter (ou de connecter le MCP `v0`) ; ne l'affiche jamais et ne le commite jamais. Avec un script Node temporaire dans le scratchpad (`fetch` natif, clé lue dans `process.env.V0_API_KEY`), crée le chat. Lance-le sans jamais afficher la clé :
+   - **Clé dans un fichier :** le script ne reçoit pas tout seul les variables d'un fichier `.env`. Lance `env -u V0_API_KEY node --env-file=<chemin absolu du fichier> <script>.mjs` : `env -u` retire une éventuelle clé déjà exportée (peut-être expirée), à laquelle Node donnerait sinon la priorité sur celle du fichier.
+   - **Clé seulement exportée** (aucun des deux fichiers ne la contient) : lance simplement `node <script>.mjs`.
+
+   Requête envoyée par le script :
    ```
    POST https://api.v0.dev/v2/chats
    Authorization: Bearer $V0_API_KEY
@@ -64,7 +68,7 @@ La requête a deux parties. Écris-les dans des fichiers du dossier scratchpad d
    - **Voie MCP :** `mcp__v0__chats_getFiles` pour les fichiers, `mcp__v0__messages_send` pour les corrections.
    - **Voie REST :** `GET /v2/chats/{chatId}/files` (ou l'archive `GET /v2/chats/{chatId}/files/download`) pour les fichiers, `POST /v2/chats/{chatId}/messages` pour les corrections.
 
-   Deux tours correctifs au plus ; au-delà, note les écarts restants : tu les corrigeras à l'import.
+   Deux tours correctifs au plus ; au-delà, note les écarts restants : tu les corrigeras à l'import, et l'écran corrigé repassera devant l'utilisateur avant le commit (Étape 5).
 
    **Check-list de conformité**
    - [ ] Aucune couleur brute, valeur arbitraire, classe `dark:`, dégradé, ombre de carte ou emoji.
@@ -89,7 +93,7 @@ La requête a deux parties. Écris-les dans des fichiers du dossier scratchpad d
 Arrête-toi et demande explicitement à l'utilisateur :
 **« J'ai ouvert l'aperçu v0 dans ton navigateur (`<URL>`). Pense à passer par chaque état (chargé, chargement, vide, erreur) et par les thèmes clair et sombre. Est-ce que tu valides (réponds "OK") ou veux-tu des ajustements avant que je l'intègre ? »**
 
-Mentionne en une ligne les écarts à la check-list qui subsistent et que tu corrigeras à l'import.
+Mentionne en une ligne les écarts à la check-list qui subsistent, que tu corrigeras à l'import, et précise que tu lui montreras l'écran corrigé avant de commiter.
 - Si l'utilisateur demande des ajustements, envoie-les via `mcp__v0__messages_send` (ou `POST /v2/chats/{chatId}/messages`) (en rappelant de rester conforme au design system), refais le contrôle de conformité, puis rouvre l'aperçu, jusqu'à obtenir son **« OK »**.
 - N'intègre **rien** dans le dépôt avant ce « OK ».
 
@@ -100,7 +104,7 @@ Mentionne en une ligne les écarts à la check-list qui subsistent et que tu cor
 2. **Import de la vue seulement :** depuis les fichiers récupérés, prends uniquement `<feature-name>-view.tsx` (et ses éventuels sous-composants propres à l'écran, `<feature>-shell.tsx` compris) et place-les dans `apps/web/components/<feature>/`. Ne recopie **pas** la page de démo, le `lib/format.ts` fictif, les fichiers `components/ui/*` de v0, ni ses fichiers de config (`package.json`, `tailwind.config`, `globals.css`).
 3. **Adaptation au dépôt**, sans altérer le design validé :
    - Imports vers `@/components/ui/*`, `@/lib/utils`, `@/lib/format`. Un composant shadcn manquant s'ajoute avec `pnpm --filter @payli/web exec shadcn add <nom>` (généré en `base-nova`) ; ne modifie pas les fichiers existants de `components/ui/`.
-   - Corrige les écarts restants de la check-list (`asChild` → `render`, couleurs brutes → tokens…).
+   - Corrige les écarts restants de la check-list (`asChild` → `render`, couleurs brutes → tokens…). Si une correction change le rendu (couleur, espacement, typographie, taille), l'utilisateur n'a pas validé ce rendu : après l'étape 4, montre-lui l'écran intégré (`pnpm --filter @payli/web dev` ou capture via le MCP Playwright, thèmes clair et sombre), en listant les corrections visuelles faites, et attends un nouveau « OK » avant de commiter. Une correction sans effet visuel (`asChild` → `render`, imports, types) ne demande pas de nouvelle validation.
    - Types des props : importe les types inférés depuis `@payli/contracts` au lieu des types recopiés.
    - Textes : déplace chaque texte visible dans `apps/web/messages/fr.json` (clés regroupées par écran) et lis-les avec `useTranslations` de `next-intl`.
    - Commentaires de code en anglais.
