@@ -96,6 +96,14 @@ describe('authentication', () => {
     expect((await errorOf(put)).code).toBe('UNAUTHORIZED');
   });
 
+  it('changes nothing on a PUT without a session', async () => {
+    const alice = await tenant('alice@example.fr');
+
+    await putCompany(VALID_INPUT);
+
+    expect((await companyOf(await getCompany(alice.cookie))).siret).toBeNull();
+  });
+
   it('answers 401 with an unknown session cookie', async () => {
     const res = await getCompany('__Secure-better-auth.session_token=forged.value');
 
@@ -238,6 +246,23 @@ describe('PUT /company', () => {
     expect((await companyOf(await getCompany(alice.cookie))).siret).toBeNull();
   });
 
+  it.each([
+    ['a SIRET with letters', { siret: '7328293200007A' }, 'siret', 'invalid_format'],
+    ['a SIRET too short', { siret: '7328293200007' }, 'siret', 'invalid_format'],
+    ['a malformed APE code', { apeCode: '62.01Z' }, 'apeCode', 'invalid_format'],
+    ['an IDCC of 3 digits', { idcc: '843' }, 'idcc', 'invalid_format'],
+    ['a rate sent as a string', { atMpRate: '2.21' }, 'atMpRate', 'invalid_type'],
+    ['a missing city', { city: undefined }, 'city', 'invalid_type'],
+  ])('answers 400 on %s', async (_case, patch, field, code) => {
+    const alice = await tenant('alice@example.fr');
+
+    const res = await putCompany({ ...VALID_INPUT, ...patch }, alice.cookie);
+
+    expect(res.status).toBe(400);
+    const issues = z.array(ValidationIssueSchema).parse((await errorOf(res)).details);
+    expect(issues.map(({ path, code }) => ({ path, code }))).toEqual([{ path: [field], code }]);
+  });
+
   it('answers 400 on a body that is not JSON', async () => {
     const alice = await tenant('alice@example.fr');
 
@@ -282,6 +307,23 @@ describe('tenant isolation', () => {
     const bobCompany = await companyOf(await getCompany(bob.cookie));
 
     expect(bobCompany).toMatchObject({ id: bob.companyId, legalName: null, siret: null });
+  });
+
+  it("never changes the other company's data, either way", async () => {
+    const alice = await tenant('alice@example.fr');
+    const bob = await tenant('bob@example.fr');
+    const aliceSaved = await companyOf(await putCompany(VALID_INPUT, alice.cookie));
+
+    const bobSaved = await companyOf(
+      await putCompany(
+        { ...VALID_INPUT, legalName: 'Bob SARL', siret: '44306184100047', city: 'Lyon' },
+        bob.cookie,
+      ),
+    );
+
+    expect(await companyOf(await getCompany(alice.cookie))).toEqual(aliceSaved);
+    expect(await companyOf(await getCompany(bob.cookie))).toEqual(bobSaved);
+    expect(bobSaved).toMatchObject({ id: bob.companyId, legalName: 'Bob SARL', city: 'Lyon' });
   });
 
   it('ignores a company id sent in the body, a header or the query', async () => {
