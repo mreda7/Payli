@@ -96,6 +96,25 @@ describe('SiretSchema', () => {
   it('fails with custom when the Luhn key is wrong', () => {
     expect(issuesOf(SiretSchema, '73282932000075')).toEqual([{ code: 'custom', path: [] }]);
   });
+
+  it.each(['73282932000074', '44306184100047', '35600000049837'])('accepts %s', (value) => {
+    expect(SiretSchema.parse(value)).toBe(value);
+  });
+
+  it.each([
+    ['too long', '732829320000740'],
+    ['empty', ''],
+    ['with a letter', '7328293200007A'],
+    ['with dashes', '732-829-320-00074'],
+    ['with dots', '732.829.320.00074'],
+    ['with a sign', '+7328293200007'],
+  ])('fails with invalid_format alone when %s', (_case, value) => {
+    expect(issuesOf(SiretSchema, value)).toEqual([{ code: 'invalid_format', path: [] }]);
+  });
+
+  it('refuses a SIRET sent as a number', () => {
+    expect(issuesOf(SiretSchema, 73282932000074)).toEqual([{ code: 'invalid_type', path: [] }]);
+  });
 });
 
 describe('ApeCodeSchema', () => {
@@ -103,9 +122,16 @@ describe('ApeCodeSchema', () => {
     expect(ApeCodeSchema.parse(' 6201z ')).toBe('6201Z');
   });
 
-  it.each(['62010', '620Z', '62011Z', 'Z6201'])('refuses %s', (value) => {
-    expect(issuesOf(ApeCodeSchema, value)).toEqual([{ code: 'invalid_format', path: [] }]);
+  it.each(['0111Z', '1071C', '9609Z'])('accepts %s', (value) => {
+    expect(ApeCodeSchema.parse(value)).toBe(value);
   });
+
+  it.each(['62010', '620Z', '62011Z', 'Z6201', '62.01Z', '6201 Z', '', 'É201Z'])(
+    'refuses %j',
+    (value) => {
+      expect(issuesOf(ApeCodeSchema, value)).toEqual([{ code: 'invalid_format', path: [] }]);
+    },
+  );
 });
 
 describe('IdccSchema and PostalCodeSchema', () => {
@@ -114,7 +140,11 @@ describe('IdccSchema and PostalCodeSchema', () => {
     expect(PostalCodeSchema.parse(' 75002 ')).toBe('75002');
   });
 
-  it.each(['843', '08431', '084A'])('IDCC refuses %s', (value) => {
+  it('IDCC trims the spaces around the number', () => {
+    expect(IdccSchema.parse(' 1486 ')).toBe('1486');
+  });
+
+  it.each(['843', '08431', '084A', '08 43', ''])('IDCC refuses %j', (value) => {
     expect(issuesOf(IdccSchema, value)).toEqual([{ code: 'invalid_format', path: [] }]);
   });
 
@@ -173,6 +203,12 @@ describe('CompanyInputSchema', () => {
 
   it('accepts a company without collective agreement', () => {
     expect(CompanyInputSchema.parse({ ...validInput, idcc: null }).idcc).toBeNull();
+  });
+
+  it('refuses an IDCC sent as a number, which would lose its leading zero', () => {
+    expect(issuesOf(CompanyInputSchema, { ...validInput, idcc: 843 })).toEqual([
+      { code: 'invalid_type', path: ['idcc'] },
+    ]);
   });
 
   it('reports one issue per invalid field, on its path', () => {
