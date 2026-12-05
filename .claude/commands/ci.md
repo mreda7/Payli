@@ -1,5 +1,4 @@
 ---
-name: ci
 description: Boucle de surveillance de la CI sur une PR : attend tous les checks, lit le log de chaque job en échec, trouve la cause racine, la reproduit en local, corrige et pousse un commit par tour (3 tours au plus, jamais de test désactivé ni de merge)
 ---
 
@@ -7,7 +6,7 @@ Tu es un Staff Engineer qui fait passer au vert la CI de la PR : **$ARGUMENTS** 
 
 **Objectif :** tous les checks requis de la **tête actuelle** de la PR sont verts. Le dépôt n'a pas de check marqué « requis » côté GitHub : tout check qui n'est pas `skipping` compte comme requis (champ `required` de `ci.sh checks`). Le check `CodeRabbit` appartient à `/coderabbit` : `/ci` l'affiche sans le traiter.
 
-Toute la plomberie GitHub passe par `.claude/scripts/ci.sh` (JSON compact). Les **Règles communes** sont dans `.claude/shared/common-rules.md`.
+Toute la plomberie GitHub passe par `.claude/scripts/ci.sh` (JSON compact). Les règles de code sont dans les `AGENTS.md`, les **Règles de livraison** dans `.claude/shared/common-rules.md`.
 
 ---
 
@@ -48,7 +47,7 @@ Pour chaque entrée de `summary.failed` :
 4. **Reproduis en local** la commande exacte du job (lis `.github/workflows/ci.yml` : variables d'environnement, base de données, ordre des étapes), par ex. `pnpm test:e2e` pour l'E2E. Un échec non reproduit est une hypothèse, pas un diagnostic : cherche l'écart entre le local et la CI (version de Node, variable manquante, cache, mode « strip-only ») avant de corriger.
 
 ### Étape 3 : Corriger, vérifier, livrer le tour
-1. Correction minimale de la cause racine, dans le périmètre de la PR, selon les **Règles communes**. Si la cause est hors périmètre (flaky d'un autre écran, panne sur `main`), ne corrige pas : garde-la pour le compte rendu et propose un ticket Linear.
+1. Correction minimale de la cause racine, dans le périmètre de la PR, selon les règles des `AGENTS.md`. Si la cause est hors périmètre (flaky d'un autre écran, panne sur `main`), ne corrige pas : garde-la pour le compte rendu et propose un ticket Linear.
 2. Vérifie en local : `pnpm typecheck && pnpm lint && pnpm test`, plus la commande du job en échec (`pnpm test:e2e` si c'est l'E2E, ou si `apps/api` ou `apps/web` a changé). Tout est au vert avant le commit.
 3. **Un seul commit par tour**, même si plusieurs jobs ont échoué pour des causes différentes :
    ```

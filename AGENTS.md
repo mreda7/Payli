@@ -27,9 +27,17 @@ pnpm db:generate # Drizzle migration after a schema change; write its .down.sql 
 
 ## Rules
 
-- The rules for any change (Contract-First, tenant filter on `companyId`, integer `Cents`,
-  language, PR size, commit format) are in `.claude/shared/common-rules.md`: read them, they are
-  not repeated here.
-- Where a tool can check a rule (`tsc`, ESLint, a test), the tool enforces it, not this file.
+- **Contract-First:** Zod schemas and shared types go in `packages/contracts` before any API or UI
+  code that uses them.
+- **Tenant:** every database query on customer data filters on the `companyId` of the session.
+- **Payroll:** every financial or payroll calculation is a pure, deterministic function on integer
+  `Cents`, with no AI logic.
+- **Database:** a schema change updates the Drizzle tables and ships its reversible migration
+  (`pnpm db:generate` above).
+- **Language:** code comments are in English. User-facing text stays in French (UI, displayed
+  error messages, PDF payslips, legal labels). Do not rewrite the French comments of a file the
+  change does not otherwise touch.
 - The NIR, salaries and payroll amounts never reach a log, an error message sent to the client or
   Sentry.
+- Where a tool can check a rule (`tsc`, ESLint, a test), the tool enforces it, not this file.
+- Delivery rules (PR size, commit format, pushes) are in `.claude/shared/common-rules.md`.

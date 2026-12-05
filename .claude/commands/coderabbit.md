@@ -1,5 +1,4 @@
 ---
-name: coderabbit
 description: Boucle de revue CodeRabbit sur une PR : trie chaque commentaire, corrige ou conteste avec preuve, répond dans le fil, pousse un commit par tour et attend la revue suivante, jusqu'à l'approbation de CodeRabbit (jamais de merge)
 ---
 
@@ -23,7 +22,7 @@ Toute la plomberie GitHub passe par `.claude/scripts/coderabbit.sh` (JSON compac
 
 ### Étape 0 : Contexte (une fois)
 1. `.claude/scripts/coderabbit.sh state <pr>` : branche de tête, état de la PR, statut du check CodeRabbit. Si la PR est mergée ou fermée, arrête-toi. Si tu n'es pas sur sa branche, fais `git switch <headRefName>` (ou travaille dans son worktree) puis `git pull --ff-only`.
-2. Lis `AGENTS.md` à la racine et celui des dossiers touchés par la PR (`apps/api/AGENTS.md`, `apps/web/AGENTS.md`), `.claude/shared/common-rules.md`, puis les `path_instructions` de `.coderabbit.yaml` : CodeRabbit lit ces fichiers comme directives de code, ils sont donc la grille pour juger ses commentaires.
+2. Lis `AGENTS.md` à la racine et celui des dossiers touchés par la PR (`apps/api/AGENTS.md`, `apps/web/AGENTS.md`), puis les `path_instructions` de `.coderabbit.yaml` : CodeRabbit lit ces fichiers comme directives de code, ils sont donc la grille pour juger ses commentaires. Lis aussi `.claude/shared/common-rules.md` (**Règles de livraison** : taille de la PR, format des commits, pushes).
 3. Lis la PR : `gh pr view <pr> --json title,body` et `gh pr diff <pr>`. Si le titre contient un identifiant Linear (ex. `BON-16`), lis l'issue via le MCP `linear` : ses critères d'acceptation délimitent le périmètre.
 4. Note le scope du titre de la PR (ex. `M0-US1-T1`) et l'identifiant Linear : ils servent aux commits de correction.
 
@@ -76,9 +75,9 @@ Règles de tri :
 ### Étape 4 : Corriger, vérifier, livrer le tour
 Si le tri ne demande **aucune modification de code** (tous les fils sont contestés, déjà corrigés ou laissés à l'utilisateur), saute cette étape : pas de commit ni de push. Va directement à l'Étape 5.
 
-1. Applique toutes les corrections du tour (Règles communes de `.claude/shared/common-rules.md` toujours valables), puis relis ton `git diff` : chaque changement correspond à un commentaire.
+1. Applique toutes les corrections du tour (règles des `AGENTS.md` toujours valables), puis relis ton `git diff` : chaque changement correspond à un commentaire.
 2. Vérifie : `pnpm typecheck && pnpm lint && pnpm test`, et `pnpm test:e2e` si `apps/api` ou `apps/web` a changé. Tout est au vert avant le commit.
-3. **Un seul commit par tour**, au format des Règles communes (`.claude/shared/common-rules.md`), en anglais :
+3. **Un seul commit par tour**, au format des Règles de livraison (`.claude/shared/common-rules.md`), en anglais :
    ```
    fix(<scope de la PR>): address CodeRabbit review (round <n>)
 
