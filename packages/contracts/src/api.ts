@@ -9,6 +9,8 @@ export const ApiErrorCodeSchema = z.enum([
   'CONFLICT',
   'TOO_MANY_REQUESTS',
   'SERVICE_UNAVAILABLE',
+  // The public company directory behind `GET /company/lookup` cannot answer right now.
+  'LOOKUP_UNAVAILABLE',
   'INTERNAL_ERROR',
 ]);
 export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>;
