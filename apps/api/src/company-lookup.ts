@@ -126,7 +126,25 @@ function addressLine(establishment: Raw): string | null {
   return line === '' ? null : line;
 }
 
-/** A directory result as the contract, before validation. */
+/**
+ * The street part of the combined `adresse`, the only address that `matching_etablissements`
+ * carry: "344 AVENUE DE LA MARNE 59700 MARCQ-EN-BARŒUL" → "344 Avenue de la Marne".
+ */
+function combinedAddressLine(establishment: Raw): string | null {
+  const address = text(establishment['adresse']);
+  if (address === null) return null;
+  const postalCode = text(establishment['code_postal']);
+  const end = postalCode === null ? -1 : address.lastIndexOf(` ${postalCode}`);
+  const street = (end > 0 ? address.slice(0, end) : address).trim();
+  return street === '' ? null : titleCase(street);
+}
+
+/** Active, unless the directory says otherwise (`etat_administratif` other than `A`). */
+function isActive(record: Raw): boolean {
+  return (record['etat_administratif'] ?? 'A') === 'A';
+}
+
+/** A directory result as the contract, before validation; null for a closed establishment. */
 function toCandidate(raw: Raw, query: LookupQuery): unknown {
   const matching = Array.isArray(raw['matching_etablissements'])
     ? raw['matching_etablissements'].filter(isRecord)
@@ -135,6 +153,11 @@ function toCandidate(raw: Raw, query: LookupQuery): unknown {
   const establishment =
     query.kind === 'siret' ? matching.find((item) => item['siret'] === query.term) : raw['siege'];
   if (!isRecord(establishment)) return { siret: null };
+  if (!isActive(establishment)) return null;
+  // The structured address of the head office, when it is the establishment found.
+  const siege = raw['siege'];
+  const addressSource =
+    isRecord(siege) && siege['siret'] === establishment['siret'] ? siege : establishment;
 
   const partial =
     raw['statut_diffusion'] !== 'O' ||
@@ -150,7 +173,9 @@ function toCandidate(raw: Raw, query: LookupQuery): unknown {
     apeCode: apeCode !== null && APE_CODE.test(apeCode) ? apeCode : null,
     apeLabel: text(raw['libelle_activite_principale']),
     // The street address of a non-public company is not published.
-    addressLine1: partial ? null : addressLine(establishment),
+    addressLine1: partial
+      ? null
+      : (addressLine(addressSource) ?? combinedAddressLine(establishment)),
     postalCode: text(establishment['code_postal']),
     city: city && titleCase(city),
     idccList: Array.isArray(idcc)
@@ -166,9 +191,11 @@ function toCandidate(raw: Raw, query: LookupQuery): unknown {
 function toResults(rawResults: unknown[], query: LookupQuery): CompanyLookupResult[] {
   const results: CompanyLookupResult[] = [];
   for (const raw of rawResults) {
-    const parsed = CompanyLookupResultSchema.safeParse(
-      isRecord(raw) ? toCandidate(raw, query) : raw,
-    );
+    // A SIREN or SIRET search ignores `etat_administratif=A` upstream: closed ones go here.
+    if (isRecord(raw) && !isActive(raw)) continue;
+    const candidate = isRecord(raw) ? toCandidate(raw, query) : raw;
+    if (candidate === null) continue;
+    const parsed = CompanyLookupResultSchema.safeParse(candidate);
     if (parsed.success) {
       results.push(parsed.data);
     } else {

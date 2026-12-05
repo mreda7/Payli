@@ -39,6 +39,22 @@ function establishment(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** A matching establishment as the directory returns it: a combined `adresse` only. */
+function matchingEstablishment(overrides: Record<string, unknown> = {}) {
+  return {
+    siret: '73282932000074',
+    adresse: '39 RUE PASTEUR 69007 LYON 7E ARRONDISSEMENT',
+    code_postal: '69007',
+    libelle_commune: 'LYON 7E ARRONDISSEMENT',
+    liste_idcc: ['0843'],
+    est_siege: true,
+    etat_administratif: 'A',
+    tranche_effectif_salarie: '11',
+    statut_diffusion_etablissement: 'O',
+    ...overrides,
+  };
+}
+
 /** A company as the directory returns it. */
 function company(overrides: Record<string, unknown> = {}) {
   return {
@@ -51,7 +67,7 @@ function company(overrides: Record<string, unknown> = {}) {
     etat_administratif: 'A',
     statut_diffusion: 'O',
     siege: establishment(),
-    matching_etablissements: [establishment()],
+    matching_etablissements: [matchingEstablishment()],
     ...overrides,
   };
 }
@@ -155,26 +171,53 @@ describe('createCompanyLookup', () => {
   });
 
   it('returns the establishment of the SIRET searched, not the head office', async () => {
-    const branch = establishment({
+    const branch = matchingEstablishment({
       siret: '73282932000124',
+      adresse: 'BATIMENT B 6 PLACE DE STRASBOURG 59800 LILLE',
       code_postal: '59800',
       libelle_commune: 'LILLE',
       est_siege: false,
       liste_idcc: null,
     });
     const { lookup, fetchSpy } = lookupWith([
-      company({ matching_etablissements: [establishment(), branch] }),
+      company({ matching_etablissements: [matchingEstablishment(), branch] }),
     ]);
     const [result] = await lookup.search('u1', '732 829 320 00124');
 
     expect(calledUrl(fetchSpy).searchParams.get('q')).toBe('73282932000124');
     expect(result).toMatchObject({
       siret: '73282932000124',
+      addressLine1: 'Batiment B 6 Place de Strasbourg',
       postalCode: '59800',
       city: 'Lille',
       isHeadOffice: false,
       idccList: [],
     });
+  });
+
+  it('uses the structured head-office address when the SIRET searched is the head office', async () => {
+    const { lookup } = lookupWith([company()]);
+    await expect(lookup.search('u1', '73282932000074')).resolves.toEqual([EXPECTED]);
+  });
+
+  it.each([
+    ['SIREN', '732829320'],
+    ['SIRET', '73282932000074'],
+  ])('drops a ceased company found by %s, which ignores the upstream filter', async (_kind, q) => {
+    const warn = vi.spyOn(console, 'warn');
+    const { lookup } = lookupWith([company({ etat_administratif: 'C' })]);
+    await expect(lookup.search('u1', q)).resolves.toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('drops a closed establishment found by SIRET', async () => {
+    const warn = vi.spyOn(console, 'warn');
+    const closed = matchingEstablishment({ etat_administratif: 'F', est_siege: false });
+    const { lookup } = lookupWith([company({ matching_etablissements: [closed] })]);
+    await expect(lookup.search('u1', '73282932000074')).resolves.toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it('returns only the public fields of a non-public company, never the placeholder', async () => {
