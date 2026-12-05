@@ -8,15 +8,22 @@
  *
  * `GET /company/lookup?q=…` searches the public company directory to prefill onboarding (see
  * `company-lookup.ts`).
+ *
+ * `GET` and `PUT /company/onboarding-draft` keep the onboarding as the user left it, values still
+ * being typed included. A successful `PUT /company` deletes the draft in its transaction.
  */
 import {
   CompanyInputSchema,
   CompanyLookupQuerySchema,
   type CompanyLookupResponse,
+  OnboardingDraftSchema,
+  type OnboardingDraft,
+  type OnboardingDraftResponse,
   rateFromPercent,
   rateToPercent,
   type Company,
   type ParsedCompanyInput,
+  type SavedOnboardingDraft,
 } from '@payli/contracts';
 import { schema } from '@payli/db';
 import { eq } from 'drizzle-orm';
@@ -28,11 +35,12 @@ import { createCompanyLookup, type CompanyLookup } from './company-lookup.ts';
 import { ApiError } from './errors.ts';
 import { validate } from './validation.ts';
 
-const { companies, companyHistory } = schema;
+const { companies, companyHistory, companyOnboardingDrafts } = schema;
 
 type Database = PostgresJsDatabase<typeof schema>;
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 type CompanyRow = typeof companies.$inferSelect;
+type DraftRow = typeof companyOnboardingDrafts.$inferSelect;
 
 /** Whether a company has at least one closed payroll campaign. */
 export type HasClosedCampaign = (tx: Transaction, companyId: string) => Promise<boolean>;
@@ -89,12 +97,25 @@ function toColumns(input: ParsedCompanyInput) {
   return { ...input, atMpRate: rateToPercent(input.atMpRate) };
 }
 
+/** A `company_onboarding_drafts` row as the `SavedOnboardingDraft` contract. */
+function toSavedDraft(row: DraftRow): SavedOnboardingDraft {
+  // Only `PUT /company/onboarding-draft` writes `data`, always parsed by `OnboardingDraftSchema`.
+  const draft = row.data as OnboardingDraft;
+  return { ...draft, updatedAt: row.updatedAt.toISOString() };
+}
+
+/** Postgres error code of an error, whether raw or wrapped by Drizzle in `cause`. */
+function pgErrorCode(error: unknown): unknown {
+  for (let current = error; current instanceof Error; current = current.cause) {
+    const { code } = current as { code?: unknown };
+    if (code !== undefined) return code;
+  }
+  return undefined;
+}
+
 /** Postgres unique violation, whether raw or wrapped by Drizzle in `cause`. */
 function isUniqueViolation(error: unknown): boolean {
-  for (let current = error; current instanceof Error; current = current.cause) {
-    if ((current as { code?: unknown }).code === '23505') return true;
-  }
-  return false;
+  return pgErrorCode(error) === '23505';
 }
 
 /** Every user has a company (`users.company_id` is required): a missing one is a broken setup. */
@@ -122,6 +143,34 @@ export function companyRoutes({
       const results = await companyLookup.search(c.get('userId'), c.req.valid('query').q);
       return c.json({ results } satisfies CompanyLookupResponse, 200);
     })
+    .get('/onboarding-draft', async (c) => {
+      const [row] = await db
+        .select()
+        .from(companyOnboardingDrafts)
+        .where(eq(companyOnboardingDrafts.companyId, c.get('companyId')));
+      return c.json((row ? toSavedDraft(row) : null) satisfies OnboardingDraftResponse, 200);
+    })
+    .put('/onboarding-draft', validate('json', OnboardingDraftSchema), async (c) => {
+      const companyId = c.get('companyId');
+      const data = c.req.valid('json');
+      let row: DraftRow | undefined;
+      try {
+        [row] = await db
+          .insert(companyOnboardingDrafts)
+          .values({ companyId, data })
+          .onConflictDoUpdate({
+            target: companyOnboardingDrafts.companyId,
+            set: { data, updatedAt: new Date() },
+          })
+          .returning();
+      } catch (error) {
+        // A failed query carries its parameters, the typed values, in its message: only the
+        // Postgres code goes on to the logs and Sentry, so the error is not attached as `cause`.
+        // eslint-disable-next-line preserve-caught-error
+        throw new Error(`Onboarding draft write failed (${String(pgErrorCode(error))})`);
+      }
+      return c.json(toSavedDraft(row ?? companyNotFound()) satisfies SavedOnboardingDraft, 200);
+    })
     .put('/', validate('json', CompanyInputSchema), async (c) => {
       const companyId = c.get('companyId');
       const userId = c.get('userId');
@@ -143,6 +192,10 @@ export function companyRoutes({
             .set(columns)
             .where(eq(companies.id, companyId))
             .returning();
+          // The legal data is saved: the onboarding is over, its draft goes.
+          await tx
+            .delete(companyOnboardingDrafts)
+            .where(eq(companyOnboardingDrafts.companyId, companyId));
           return updated ?? companyNotFound();
         });
         return c.json(toCompany(row), 200);

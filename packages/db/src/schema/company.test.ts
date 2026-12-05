@@ -1,7 +1,7 @@
 /**
- * Constraints of companies, users.company_id and company_history, on the real migrations
- * (PGlite). Postgres error codes: 23001 restrict, 23502 not null, 23503 foreign key, 23505 unique,
- * 23514 check.
+ * Constraints of companies, users.company_id, company_history and company_onboarding_drafts, on
+ * the real migrations (PGlite). Postgres error codes: 23001 restrict, 23502 not null, 23503
+ * foreign key, 23505 unique, 23514 check.
  */
 import { PGlite } from '@electric-sql/pglite';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
@@ -176,5 +176,36 @@ describe('company_history', () => {
     const code = await pgError(insertHistory('00000000-0000-0000-0000-000000000000', null));
 
     expect(code).toBe('23503');
+  });
+});
+
+describe('company_onboarding_drafts', () => {
+  async function insertDraft(companyId: string) {
+    await sql`
+      insert into company_onboarding_drafts (company_id, data)
+      values (${companyId}, ${JSON.stringify({ step: 'search' })}::jsonb)`;
+  }
+
+  it('keeps one draft per company', async () => {
+    const company = await insertCompany();
+    await insertDraft(company);
+
+    expect(await pgError(insertDraft(company))).toBe('23505');
+  });
+
+  it('goes with its company when the company is deleted', async () => {
+    const company = await insertCompany();
+    await insertDraft(company);
+
+    await sql`delete from companies where id = ${company}`;
+
+    const [row] = await sql<
+      { count: number }[]
+    >`select count(*)::int as count from company_onboarding_drafts`;
+    expect(row?.count).toBe(0);
+  });
+
+  it('refuses a draft of an unknown company', async () => {
+    expect(await pgError(insertDraft('00000000-0000-0000-0000-000000000000'))).toBe('23503');
   });
 });

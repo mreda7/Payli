@@ -1,4 +1,4 @@
-import type { CompanyLookupResult } from '@payli/contracts';
+import type { CompanyLookupResult, OnboardingField } from '@payli/contracts';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -8,7 +8,6 @@ import {
   isSearchableQuery,
   prefillFromLookup,
   splitMatch,
-  type OnboardingField,
 } from './onboarding';
 
 const bakery: CompanyLookupResult = {
