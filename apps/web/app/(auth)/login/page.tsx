@@ -9,7 +9,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('metadataTitle') };
 }
 
-export default async function LoginPage({ searchParams }: PageProps<'/login'>) {
+// Explicit type rather than Next's generated `PageProps`: lint runs without `next typegen` in CI.
+interface LoginPageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function LoginPage({ searchParams }: LoginPageProps) {
   const { next } = await searchParams;
   return <LoginContainer redirectTo={safeRedirect(next)} />;
 }
