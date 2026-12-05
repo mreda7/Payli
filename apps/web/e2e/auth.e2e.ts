@@ -125,3 +125,30 @@ test('la connexion ramène à la page demandée', async ({ page }) => {
   await expect(dashboardHeading(page)).toBeVisible();
   await expect(page).toHaveURL('/?vue=paie');
 });
+
+test('la déconnexion ferme la session et protège à nouveau le tableau de bord', async ({
+  page,
+}) => {
+  await page.goto('/signup');
+  await fillSignUp(page, newAccount('deconnexion@boulangerie-martin.fr'));
+  await expect(dashboardHeading(page)).toBeVisible();
+
+  const sessionCookie = (await page.context().cookies()).find(
+    (cookie) => cookie.name === '__Secure-better-auth.session_token',
+  );
+  expect(sessionCookie).toBeDefined();
+
+  await page.getByRole('button', { name: fr.nav.signOut }).click();
+  await expect(page).toHaveURL('/login');
+  expect((await page.context().cookies()).map((cookie) => cookie.name)).not.toContain(
+    '__Secure-better-auth.session_token',
+  );
+
+  await page.goto('/');
+  await expect(page).toHaveURL('/login');
+
+  // The session is revoked in the API too: replaying the old cookie does not open it again.
+  if (sessionCookie) await page.context().addCookies([sessionCookie]);
+  await page.goto('/');
+  await expect(page).toHaveURL('/login');
+});

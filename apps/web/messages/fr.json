@@ -8,7 +8,8 @@
     "payroll": "Paie du mois",
     "employees": "Salariés",
     "company": "Entreprise",
-    "soon": "Bientôt"
+    "soon": "Bientôt",
+    "signOut": "Se déconnecter"
   },
   "apiStatus": {
     "connected": "API connectée",
