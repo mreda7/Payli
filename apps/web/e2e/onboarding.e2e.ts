@@ -234,11 +234,10 @@ test('le brouillon survit à une reconnexion, puis le récapitulatif enregistre 
   await page.getByRole('link', { name: text.success.cta }).click();
   await expect(page).toHaveURL('/');
   await expect(page.getByRole('heading', { level: 1, name: fr.home.title })).toBeVisible();
-  // Back never returns to the stepper: the onboarding entry was replaced by the dashboard.
+  // Back never returns to the stepper nor to the log-in form: both send on to the dashboard.
   await page.goBack();
-  await expect(page).not.toHaveURL('/onboarding');
-  await page.goForward();
   await expect(page).toHaveURL('/');
+  await expect(page.getByRole('heading', { level: 1, name: fr.home.title })).toBeVisible();
   // A complete company has nothing left to do in the onboarding.
   await page.goto('/onboarding');
   await expect(page).toHaveURL('/');

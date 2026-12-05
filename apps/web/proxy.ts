@@ -15,7 +15,11 @@ export function proxy(request: NextRequest) {
   const login = new URL('/login', request.url);
   const target = `${pathname}${search}`;
   if (target !== '/') login.searchParams.set('next', target);
-  return NextResponse.redirect(login);
+  const response = NextResponse.redirect(login);
+  // Never cached: on Back, the browser would otherwise replay this redirect for a session
+  // opened since, and loop with the log-in page that sends an open session to `/`.
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
 }
 
 export const config = {

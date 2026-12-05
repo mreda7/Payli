@@ -147,6 +147,9 @@ test('parcours complet : inscription, déconnexion puis reconnexion', async ({ p
 
   await fillLogin(page, account.email, account.password);
   await expectOnboarding(page);
+  // Back never reopens the log-in form of a session already open.
+  await page.goBack();
+  await expectOnboarding(page);
   await page.reload();
   await expectOnboarding(page);
 });

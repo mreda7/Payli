@@ -1,11 +1,16 @@
 import { Calculator, Landmark, ShieldCheck, Wallet } from 'lucide-react';
+import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 
 import { AuthShell } from '@/components/auth/auth-shell';
+import { getSession } from '@/lib/session';
 
 /** Frame of the pages reachable without a session: no app shell. */
 export default async function AuthLayout({ children }: { children: ReactNode }) {
+  // An open session has nothing to do here: Back after log-in would otherwise show the form
+  // again. The dashboard then sends an incomplete company on to the onboarding.
+  if (await getSession()) redirect('/');
   const t = await getTranslations('auth.shell');
   const icon = 'size-4';
 
