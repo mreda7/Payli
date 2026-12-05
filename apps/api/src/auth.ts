@@ -2,8 +2,8 @@
  * Authentication with Better Auth: email and password, sessions in Postgres, carried by an
  * httpOnly, Secure, SameSite=Lax cookie.
  *
- * Routes, under `/api/auth`: `POST /sign-up/email`, `GET /verify-email`, `POST /sign-in/email`,
- * `POST /sign-out` and `GET /get-session`. Only these reach Better Auth, each with a validated body or none at all;
+ * Routes, under `/api/auth`: `POST /sign-up/email`, `POST /send-verification-email`,
+ * `GET /verify-email`, `POST /sign-in/email`, `POST /sign-out` and `GET /get-session`. Only these reach Better Auth, each with a validated body or none at all;
  * its other endpoints (update-user, change-password…) answer 404 until a ticket exposes them
  * with their own schema. Sign-up also creates the user's company, named after `companyName`. Errors leave in the API format
  * (`{ error: { code, message, details: { reason } } }`), `reason` being Better Auth's code.
@@ -15,9 +15,11 @@ import {
   CompanyLegalNameSchema,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
+  ResendVerificationBodySchema,
   SignInBodySchema,
   SignUpBodySchema,
   VerifyEmailQuerySchema,
+  type ResendVerificationResponse,
   type SignUpResponse,
   type VerifyEmailResponse,
 } from '@payli/contracts';
@@ -176,6 +178,15 @@ export function authRoutes(auth: Auth) {
       // Better Auth's own body differs for a taken email (a synthetic user, without companyId):
       // one fixed body keeps the answer identical. No session cookie is set either way.
       return c.json({ status: 'verification_email_sent' } satisfies SignUpResponse, 200);
+    })
+    .post('/send-verification-email', validate('json', ResendVerificationBodySchema), async (c) => {
+      const res = await forward(auth, c, c.req.valid('json'));
+      if (!res.ok) return res;
+      // Without a session Better Auth already answers alike for every address (500 ms floor).
+      return c.json(
+        { status: 'verification_email_sent' } satisfies ResendVerificationResponse,
+        200,
+      );
     })
     .get('/verify-email', validate('query', VerifyEmailQuerySchema), async (c) => {
       // No callbackURL: Better Auth answers in JSON instead of redirecting.

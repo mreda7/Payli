@@ -29,6 +29,16 @@ export type SignUpBody = z.infer<typeof SignUpBodySchema>;
 export const SignUpResponseSchema = z.object({ status: z.literal('verification_email_sent') });
 export type SignUpResponse = z.infer<typeof SignUpResponseSchema>;
 
+/**
+ * `POST /api/auth/send-verification-email`: sends a new verification link. Always answers
+ * `{ status: 'verification_email_sent' }`, whether the address is unknown, already verified or
+ * waiting for verification: only the last one gets an email.
+ */
+export const ResendVerificationBodySchema = z.object({ email: z.email().max(254) });
+export type ResendVerificationBody = z.infer<typeof ResendVerificationBodySchema>;
+export const ResendVerificationResponseSchema = SignUpResponseSchema;
+export type ResendVerificationResponse = z.infer<typeof ResendVerificationResponseSchema>;
+
 /** `GET /api/auth/verify-email?token=…`: the token comes from the link in the email. */
 export const VerifyEmailQuerySchema = z.object({ token: z.string().min(1).max(4096) });
 export type VerifyEmailQuery = z.infer<typeof VerifyEmailQuerySchema>;
