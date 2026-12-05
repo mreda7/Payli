@@ -2,9 +2,9 @@
  * The tenant: every user belongs to exactly one company (MVP), and every business table
  * carries a `company_id`.
  *
- * Sign-up creates the company with its legal name only, then the user, so `users.company_id`
- * is never null. The other legal fields are filled at onboarding (M1-US1): they stay nullable
- * here, and the `Company` contract requires them all. The CHECK constraints only guard their
+ * Sign-up creates an empty company, then the user, so `users.company_id` is never null. The
+ * legal fields, the legal name included, are filled at onboarding (M1-US1): they stay nullable
+ * here, and `PUT /company` requires them all. The CHECK constraints only guard their
  * format; the SIRET Luhn key is checked by the contract.
  */
 import { sql } from 'drizzle-orm';
@@ -14,8 +14,8 @@ export const companies = pgTable(
   'companies',
   {
     id: uuid().defaultRandom().primaryKey(),
-    /** Legal name (raison sociale). */
-    legalName: text().notNull(),
+    /** Legal name (raison sociale); null until onboarding. */
+    legalName: text(),
     /** 14 digits. */
     siret: text().unique(),
     /** Activity code (code APE / NAF), such as 6201Z. */

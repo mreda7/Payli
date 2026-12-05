@@ -22,6 +22,13 @@
       "when": 1796497730597,
       "tag": "0002_company_onboarding_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796503602034,
+      "tag": "0003_company_legal_name_nullable",
+      "breakpoints": true
     }
   ]
 }

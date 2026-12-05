@@ -19,7 +19,7 @@ import { ApiError, errorHandler } from './errors.ts';
 import { BASE, httpClient, sessionCookie, startTestDb, type TestDb } from './testing-db.ts';
 import { validate } from './validation.ts';
 
-const CompanyResponseSchema = z.object({ id: z.uuid(), legalName: z.string() });
+const CompanyResponseSchema = z.object({ id: z.uuid(), legalName: z.string().nullable() });
 
 let testDb: TestDb;
 let tenantApp: ReturnType<typeof createTenantApp>;
@@ -61,8 +61,8 @@ beforeEach(async () => {
 });
 
 /** Signs up a user with its own company: its session cookie and company id. */
-async function tenant(email: string, companyName: string) {
-  const cookie = sessionCookie(await api.signUp({ email, companyName }));
+async function tenant(email: string) {
+  const cookie = sessionCookie(await api.signUp({ email }));
   const { companyId } = MeResponseSchema.parse(await (await api.get('/me', cookie)).json());
   return { cookie, companyId };
 }
@@ -72,8 +72,8 @@ describe('tenant isolation', () => {
   let b: Awaited<ReturnType<typeof tenant>>;
 
   beforeEach(async () => {
-    a = await tenant('alice@example.fr', 'Boulangerie Martin');
-    b = await tenant('bob@example.fr', 'Bob SARL');
+    a = await tenant('alice@example.fr');
+    b = await tenant('bob@example.fr');
   });
 
   it('lets a user read its own company', async () => {
@@ -82,7 +82,7 @@ describe('tenant isolation', () => {
     expect(res.status).toBe(200);
     expect(CompanyResponseSchema.parse(await res.json())).toEqual({
       id: a.companyId,
-      legalName: 'Boulangerie Martin',
+      legalName: null,
     });
   });
 

@@ -65,8 +65,8 @@ const VALID_COMPANY = {
   firstPayrollDate: '2027-01-01',
 } satisfies CompanyInput;
 
-async function tenant(email: string, companyName: string) {
-  const cookie = sessionCookie(await api.signUp({ email, companyName }));
+async function tenant(email: string) {
+  const cookie = sessionCookie(await api.signUp({ email }));
   const me = MeResponseSchema.parse(await (await api.get('/me', cookie)).json());
   return { cookie, ...me };
 }
@@ -97,7 +97,7 @@ describe('authentication', () => {
 
 describe('GET /company/onboarding-draft', () => {
   it('returns null when the company has no draft', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
+    const alice = await tenant('alice@example.fr');
 
     expect(await getDraft(alice.cookie)).toBeNull();
   });
@@ -105,7 +105,7 @@ describe('GET /company/onboarding-draft', () => {
 
 describe('PUT /company/onboarding-draft', () => {
   it('saves the draft as typed and returns it, then GET reads it back', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
+    const alice = await tenant('alice@example.fr');
 
     const res = await put('/company/onboarding-draft', DRAFT, alice.cookie);
 
@@ -116,7 +116,7 @@ describe('PUT /company/onboarding-draft', () => {
   });
 
   it('replaces the previous draft', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
+    const alice = await tenant('alice@example.fr');
     await put('/company/onboarding-draft', DRAFT, alice.cookie);
 
     const next = { ...DRAFT, step: 'payroll', values: { ...DRAFT.values, city: 'Paris' } };
@@ -130,7 +130,7 @@ describe('PUT /company/onboarding-draft', () => {
   });
 
   it('answers 400 on a value too long and keeps the previous draft', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
+    const alice = await tenant('alice@example.fr');
     await put('/company/onboarding-draft', DRAFT, alice.cookie);
 
     const tooLong = { ...DRAFT, values: { ...DRAFT.values, legalName: 'x'.repeat(201) } };
@@ -150,7 +150,7 @@ describe('PUT /company/onboarding-draft', () => {
   });
 
   it('answers 400 on an unknown step', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
+    const alice = await tenant('alice@example.fr');
 
     const res = await put('/company/onboarding-draft', { ...DRAFT, step: 'done' }, alice.cookie);
 
@@ -161,7 +161,7 @@ describe('PUT /company/onboarding-draft', () => {
 
 describe('data protection', () => {
   it('logs no typed value when the draft cannot be written', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
+    const alice = await tenant('alice@example.fr');
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     // Makes the upsert fail inside Postgres, as an outage would.
     await testDb.sql`alter table company_onboarding_drafts rename to drafts_away`;
@@ -185,7 +185,7 @@ describe('data protection', () => {
 
 describe('PUT /company', () => {
   it('deletes the draft once the legal data is saved', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
+    const alice = await tenant('alice@example.fr');
     await put('/company/onboarding-draft', DRAFT, alice.cookie);
 
     const res = await put('/company', VALID_COMPANY, alice.cookie);
@@ -195,7 +195,7 @@ describe('PUT /company', () => {
   });
 
   it('keeps the draft when the legal data is refused', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
+    const alice = await tenant('alice@example.fr');
     await put('/company/onboarding-draft', DRAFT, alice.cookie);
 
     const res = await put('/company', { ...VALID_COMPANY, siret: '123' }, alice.cookie);
@@ -207,8 +207,8 @@ describe('PUT /company', () => {
 
 describe('tenant isolation', () => {
   it("reads and writes the session's company draft only", async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
-    const bob = await tenant('bob@example.fr', 'Bob SARL');
+    const alice = await tenant('alice@example.fr');
+    const bob = await tenant('bob@example.fr');
 
     await put('/company/onboarding-draft', DRAFT, alice.cookie);
 
@@ -216,8 +216,8 @@ describe('tenant isolation', () => {
   });
 
   it("does not delete another company's draft on PUT /company", async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
-    const bob = await tenant('bob@example.fr', 'Bob SARL');
+    const alice = await tenant('alice@example.fr');
+    const bob = await tenant('bob@example.fr');
     await put('/company/onboarding-draft', DRAFT, bob.cookie);
 
     await put('/company', VALID_COMPANY, alice.cookie);
@@ -226,8 +226,8 @@ describe('tenant isolation', () => {
   });
 
   it('ignores a company id sent in the body, a header or the query', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
-    const bob = await tenant('bob@example.fr', 'Bob SARL');
+    const alice = await tenant('alice@example.fr');
+    const bob = await tenant('bob@example.fr');
 
     const res = await put(
       `/company/onboarding-draft?companyId=${bob.companyId}`,

@@ -60,8 +60,8 @@ const VALID_INPUT = {
 } satisfies CompanyInput;
 
 /** Signs up a user with its own company: its session cookie, user id and company id. */
-async function tenant(email: string, companyName: string) {
-  const cookie = sessionCookie(await api.signUp({ email, companyName }));
+async function tenant(email: string) {
+  const cookie = sessionCookie(await api.signUp({ email }));
   const me = MeResponseSchema.parse(await (await api.get('/me', cookie)).json());
   return { cookie, ...me };
 }
@@ -104,15 +104,15 @@ describe('authentication', () => {
 });
 
 describe('GET /company', () => {
-  it('returns the company created at sign-up, with its legal name only', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
+  it('returns the empty company created at sign-up, not onboarded yet', async () => {
+    const alice = await tenant('alice@example.fr');
 
     const res = await getCompany(alice.cookie);
 
     expect(res.status).toBe(200);
     expect(await companyOf(res)).toEqual({
       id: alice.companyId,
-      legalName: 'Boulangerie Martin',
+      legalName: null,
       siret: null,
       apeCode: null,
       addressLine1: null,
@@ -132,7 +132,7 @@ describe('GET /company', () => {
 
 describe('PUT /company', () => {
   it('saves the normalized legal data and returns the complete company', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
+    const alice = await tenant('alice@example.fr');
 
     const res = await putCompany(VALID_INPUT, alice.cookie);
 
@@ -154,8 +154,21 @@ describe('PUT /company', () => {
     expect(await companyOf(await getCompany(alice.cookie))).toEqual(company);
   });
 
+  it('reports a company without a legal name as incomplete, every other field filled', async () => {
+    const alice = await tenant('alice@example.fr');
+    await putCompany(VALID_INPUT, alice.cookie);
+    await testDb.db
+      .update(schema.companies)
+      .set({ legalName: null })
+      .where(eq(schema.companies.id, alice.companyId));
+
+    const company = await companyOf(await getCompany(alice.cookie));
+
+    expect(company).toMatchObject({ legalName: null, onboardingComplete: false });
+  });
+
   it('stores the AT/MP rate as an exact percentage', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
+    const alice = await tenant('alice@example.fr');
 
     await putCompany({ ...VALID_INPUT, atMpRate: 22_100 }, alice.cookie);
 
@@ -167,7 +180,7 @@ describe('PUT /company', () => {
   });
 
   it.each([0, 1, 1_000_000])('round-trips the AT/MP rate bound %i', async (atMpRate) => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
+    const alice = await tenant('alice@example.fr');
 
     const res = await putCompany({ ...VALID_INPUT, atMpRate }, alice.cookie);
 
@@ -176,7 +189,7 @@ describe('PUT /company', () => {
   });
 
   it('uses the headcount override, zero included, as the headcount', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
+    const alice = await tenant('alice@example.fr');
 
     const twelve = await companyOf(
       await putCompany({ ...VALID_INPUT, headcountOverride: 12 }, alice.cookie),
@@ -190,7 +203,7 @@ describe('PUT /company', () => {
   });
 
   it('clears the optional fields when they are left out', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
+    const alice = await tenant('alice@example.fr');
     await putCompany(
       { ...VALID_INPUT, addressLine2: 'Bâtiment B', headcountOverride: 3 },
       alice.cookie,
@@ -204,7 +217,7 @@ describe('PUT /company', () => {
   });
 
   it('answers 400 field by field and changes nothing on an invalid body', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
+    const alice = await tenant('alice@example.fr');
 
     const res = await putCompany(
       { ...VALID_INPUT, siret: '73282932000075', postalCode: '7500', atMpRate: 1_000_001 },
@@ -226,7 +239,7 @@ describe('PUT /company', () => {
   });
 
   it('answers 400 on a body that is not JSON', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
+    const alice = await tenant('alice@example.fr');
 
     const res = await app.request(`${BASE}/company`, {
       method: 'PUT',
@@ -238,8 +251,8 @@ describe('PUT /company', () => {
   });
 
   it('answers 409 when another company already has the SIRET', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
-    const bob = await tenant('bob@example.fr', 'Bob SARL');
+    const alice = await tenant('alice@example.fr');
+    const bob = await tenant('bob@example.fr');
     await putCompany(VALID_INPUT, alice.cookie);
 
     const res = await putCompany({ ...VALID_INPUT, legalName: 'Bob SARL' }, bob.cookie);
@@ -250,7 +263,7 @@ describe('PUT /company', () => {
   });
 
   it('lets a company save its own SIRET again', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
+    const alice = await tenant('alice@example.fr');
     await putCompany(VALID_INPUT, alice.cookie);
 
     const res = await putCompany({ ...VALID_INPUT, city: 'Lyon' }, alice.cookie);
@@ -262,18 +275,18 @@ describe('PUT /company', () => {
 
 describe('tenant isolation', () => {
   it("reads and writes the session's company only", async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
-    const bob = await tenant('bob@example.fr', 'Bob SARL');
+    const alice = await tenant('alice@example.fr');
+    const bob = await tenant('bob@example.fr');
 
     await putCompany(VALID_INPUT, alice.cookie);
     const bobCompany = await companyOf(await getCompany(bob.cookie));
 
-    expect(bobCompany).toMatchObject({ id: bob.companyId, legalName: 'Bob SARL', siret: null });
+    expect(bobCompany).toMatchObject({ id: bob.companyId, legalName: null, siret: null });
   });
 
   it('ignores a company id sent in the body, a header or the query', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
-    const bob = await tenant('bob@example.fr', 'Bob SARL');
+    const alice = await tenant('alice@example.fr');
+    const bob = await tenant('bob@example.fr');
 
     const res = await app.request(`${BASE}/company?companyId=${bob.companyId}`, {
       method: 'PUT',
@@ -287,7 +300,7 @@ describe('tenant isolation', () => {
 
     expect((await companyOf(res)).id).toBe(alice.companyId);
     expect(await companyOf(await getCompany(bob.cookie))).toMatchObject({
-      legalName: 'Bob SARL',
+      legalName: null,
       siret: null,
     });
   });
@@ -302,7 +315,7 @@ describe('history once a campaign is closed', () => {
   }
 
   it('records nothing while no campaign is closed', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
+    const alice = await tenant('alice@example.fr');
 
     await putCompany(VALID_INPUT, alice.cookie);
 
@@ -311,8 +324,8 @@ describe('history once a campaign is closed', () => {
   });
 
   it('records the company as it was before each change, with who changed it', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
-    const bob = await tenant('bob@example.fr', 'Bob SARL');
+    const alice = await tenant('alice@example.fr');
+    const bob = await tenant('bob@example.fr');
     await putCompany(VALID_INPUT, alice.cookie);
     campaignClosed = true;
 
@@ -336,8 +349,8 @@ describe('history once a campaign is closed', () => {
   });
 
   it('records nothing when the change is refused', async () => {
-    const alice = await tenant('alice@example.fr', 'Boulangerie Martin');
-    const bob = await tenant('bob@example.fr', 'Bob SARL');
+    const alice = await tenant('alice@example.fr');
+    const bob = await tenant('bob@example.fr');
     await putCompany(VALID_INPUT, alice.cookie);
     campaignClosed = true;
 

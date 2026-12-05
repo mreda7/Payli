@@ -5,14 +5,14 @@
  * Routes, under `/api/auth`: `POST /sign-up/email`, `POST /sign-in/email`, `POST /sign-out` and
  * `GET /get-session`. Only these reach Better Auth, each with a validated body or none at all;
  * its other endpoints (update-user, change-password…) answer 404 until a ticket exposes them
- * with their own schema. Sign-up also creates the user's company, named after `companyName`. Errors leave in the API format
+ * with their own schema. Sign-up also creates the user's company, empty: its legal name and
+ * every other legal field come from onboarding. Errors leave in the API format
  * (`{ error: { code, message, details: { reason } } }`), `reason` being Better Auth's code.
  *
  * Business routes use `requireAuth`: 401 without a valid session, otherwise `userId` and
  * `companyId` in the Hono context. Every query on tenant data filters on that `companyId`.
  */
 import {
-  CompanyLegalNameSchema,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   SignInBodySchema,
@@ -22,7 +22,6 @@ import { schema } from '@payli/db';
 import { tagCompany } from '@payli/observability';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { APIError } from 'better-auth/api';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
@@ -68,18 +67,12 @@ export function createAuth({ db, secret, baseURL }: AuthConfig) {
           // The company is created first, as users.company_id is required. It is not in Better
           // Auth's transaction: if the user insert then fails (a concurrent sign-up with the
           // same email), an empty company is left behind, with no access to anything.
-          before: async (user, ctx) => {
-            const body = ctx?.body as { companyName?: unknown } | undefined;
-            const legalName = CompanyLegalNameSchema.safeParse(body?.companyName);
-            if (!legalName.success) {
-              throw new APIError('BAD_REQUEST', {
-                code: 'INVALID_COMPANY_NAME',
-                message: 'A company name is required',
-              });
-            }
+          // Empty until onboarding: GET /company reports it incomplete, and the web app sends the
+          // user to /onboarding.
+          before: async (user) => {
             const [company] = await db
               .insert(schema.companies)
-              .values({ legalName: legalName.data })
+              .values({})
               .returning({ id: schema.companies.id });
             if (!company) throw new Error('Company not created');
             return { data: { ...user, companyId: company.id } };
