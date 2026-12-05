@@ -43,9 +43,10 @@ afterAll(async () => {
 it('sends no fake payroll data to Sentry', async () => {
   // Imported after init, as in production where instrument.ts is loaded first.
   const { createApp } = await import('./app.ts');
-  const { offlineAuth } = await import('./testing.ts');
+  const { offlineAuth, offlineDb } = await import('./testing.ts');
   const app = createApp({
     auth: offlineAuth(),
+    db: offlineDb(),
     pingDb: () => Promise.reject(new Error(`NIR ${NIR} refusé pour ${EMAIL}`)),
   });
   const server = serve({ fetch: app.fetch, port: 0 });

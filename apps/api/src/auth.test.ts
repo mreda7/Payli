@@ -29,7 +29,7 @@ let client: ReturnType<typeof httpClient>;
 beforeAll(async () => {
   testDb = await startTestDb();
   sql = testDb.sql;
-  app = createApp({ auth: testDb.auth, pingDb: () => Promise.resolve() });
+  app = createApp({ auth: testDb.auth, db: testDb.db, pingDb: () => Promise.resolve() });
   client = httpClient(app);
 });
 
