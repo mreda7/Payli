@@ -246,6 +246,12 @@
 
 ---
 
+## M7 → M9 — Copilote IA
+
+PRD dédié : [prd-copilot-validated.md](./prd-copilot-validated.md) (validé le 2026-12-05, BON-104 → BON-156).
+
+---
+
 ## M6 — Post-MVP (non découpé, pour mémoire)
 - Congés payés (acquisition, indemnité selon le dixième ou le maintien), arrêts maladie avec IJSS
 - Export DSN mensuelle (norme NEODeS), journal de paie CSV pour l'expert-comptable

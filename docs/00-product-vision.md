@@ -1,6 +1,6 @@
 # Payli — Vision produit
 
-> Statut : draft v0.1 — 2026-12-03
+> Statut : draft v0.2 — 2026-12-05 (ajout du copilote IA, phase 2, voir `prd-copilot-validated.md`)
 > Cible : TPE françaises (1 à 10 salariés), dirigeant non-expert en paie, souvent avec un expert-comptable.
 
 ## 1. Problème
@@ -47,6 +47,14 @@ Toutes les constantes vivent dans un **référentiel de taux versionné par pér
 5. **Campagne de paie mensuelle** : ouverture du mois → saisie des variables (primes, heures supplémentaires, absences) → aperçu des calculs → clôture qui verrouille la campagne.
 6. **Bulletin PDF** au format clarifié, stocké et téléchargeable, avec un historique par salarié.
 
+### 🤖 Phase 2 : copilote IA (PRD : `prd-copilot-validated.md`, M7 → M9)
+Un assistant conversationnel, intégré à l'application (panneau latéral et `⌘K`), qui **répond sur les données de l'entreprise et mène les actions à la place du dirigeant**, toujours avec sa confirmation :
+- « Combien me coûte la paie de novembre ? », « Pourquoi le net de Paul a baissé ? » → lecture et explication des bulletins, sans aucun calcul fait par le modèle.
+- « Ajoute 3 h sup à 25 % pour Paul et une prime de 150 € à Léa » → une **carte d'action** montre l'avant/après calculé par le moteur, le dirigeant confirme, l'API exécute.
+- « Ajoute Léa Martin, CDI, 2 400 € brut au 1er janvier » → formulaire prérempli, le NIR est saisi dans un champ sécurisé qui n'est jamais envoyé au modèle.
+
+Le 20/80 du copilote : **lecture + explication + saisie des variables + gestion des salariés**. Hors périmètre de la phase 2 : import de documents (OCR), voix, agents autonomes en arrière-plan, détection proactive d'anomalies, clôture de campagne par l'IA (le copilote prépare, l'humain clôture).
+
 ### ❌ Hors MVP (phases suivantes)
 - Dépôt de la DSN (envisagé d'abord comme un export, puis via une API)
 - Congés payés : acquisition et indemnité (règle du dixième ou du maintien de salaire)
@@ -75,9 +83,16 @@ Toutes les constantes vivent dans un **référentiel de taux versionné par pér
 | Couche | Nature | Garde-fou |
 |---|---|---|
 | Moteur de calcul, référentiel, contrôles (SMIC, alertes), PDF | **Déterministe** (MVP) | Vitest au centime près, tests de propriétés, E2E Playwright |
-| Import de variables depuis un document, explication du bulletin, détection d'anomalies | **IA** (post-MVP uniquement) | Evals Promptfoo bloquantes en CI. Sortie validée par Zod puis recalculée par le moteur |
+| Exécution des actions (création de salarié, variables, ouverture de campagne) | **Déterministe** : l'API Hono existante, mêmes validations Zod, même scoping tenant | Tests d'API, E2E, idempotence |
+| Copilote : compréhension de la demande, choix des outils, extraction des paramètres, rédaction de la réponse | **IA** (phase 2) | Evals Promptfoo bloquantes en CI, sortie de chaque outil validée par Zod, confirmation humaine pour toute écriture |
+| Import de variables depuis un document, détection d'anomalies | **IA** (après la phase 2) | Idem |
 
-**Règle d'or** : un LLM ne calcule jamais un montant et n'écrit jamais directement en base. Il propose des entrées, et le moteur déterministe décide.
+**Règles d'or du copilote** (invariants testés, non négociables) :
+1. **Le modèle ne calcule jamais un montant.** Tout chiffre affiché vient d'un outil (snapshot de bulletin ou aperçu du moteur). Les evals vérifient que chaque montant de la réponse figure dans les résultats d'outils.
+2. **Aucune écriture sans confirmation humaine explicite.** Un outil d'écriture crée une *proposition* ; seul le clic « Confirmer » de l'utilisateur déclenche l'appel à l'API.
+3. **Le copilote n'a aucun accès privilégié.** Ses outils appellent l'API publique avec la session de l'utilisateur : mêmes droits, même `companyId`, mêmes validations. Le modèle ne fournit jamais l'identifiant d'entreprise.
+4. **Minimisation des données.** Le NIR n'est jamais envoyé au modèle (masqué dans les résultats d'outils, saisi hors conversation). Aucun contenu de conversation dans Sentry ni dans les logs.
+5. **Les données lues sont des données, pas des instructions** (protection contre l'injection de prompt via un nom, un libellé de prime…).
 
 ## 9. Socle qualité et livraison (SDLC)
 
