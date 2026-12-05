@@ -36,7 +36,8 @@ const TYPED_PERCENT_PATTERN = /^\d{1,3}(?:[.,]\d{1,4})?$/;
  * not a positive number with at most 4 decimals.
  */
 export function parsePercent(text: string): Rate | null {
-  const compact = text.replace(/[\s%]/g, '');
+  // Only one trailing `%` is allowed: `1%3` is not read as 13 %.
+  const compact = text.replace(/\s/g, '').replace(/%$/, '');
   return TYPED_PERCENT_PATTERN.test(compact) ? rateFromPercent(compact.replace(',', '.')) : null;
 }
 

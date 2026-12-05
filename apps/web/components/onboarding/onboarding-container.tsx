@@ -38,7 +38,6 @@ import {
 import {
   formatPercent,
   parsePercent,
-  pickErrors,
   STEP_FIELDS,
   stepOfField,
   validateOnboarding,
@@ -56,6 +55,13 @@ const STEP_ORDER: readonly OnboardingStep[] = [
 const SIRET_DIGITS = 14;
 
 type FieldMessages = Partial<Record<OnboardingField, string>>;
+
+/** Messages of `fields` only, in the order of `fields`. */
+function pickMessages(messages: FieldMessages, fields: readonly OnboardingField[]): FieldMessages {
+  return Object.fromEntries(
+    fields.flatMap((field) => (messages[field] ? [[field, messages[field]]] : [])),
+  );
+}
 
 function omit(messages: FieldMessages, fields: readonly OnboardingField[]): FieldMessages {
   return Object.fromEntries(
@@ -80,6 +86,10 @@ export function OnboardingContainer({ initialDraft }: { initialDraft: Onboarding
   const [pendingReplacement, setPendingReplacement] = useState<CompanyLookupResult | null>(null);
   const [errors, setErrors] = useState<FieldMessages>({});
   const [focusField, setFocusField] = useState<OnboardingField>();
+  /** Field errors returned by the API, kept while the rejected value is unchanged. */
+  const [rejected, setRejected] = useState<
+    Partial<Record<OnboardingField, { value: string; message: string }>>
+  >({});
   /** Network or unexpected error of the save, shown on the summary with "Réessayer". */
   const [submitError, setSubmitError] = useState<string>();
 
@@ -115,14 +125,25 @@ export function OnboardingContainer({ initialDraft }: { initialDraft: Onboarding
       router.refresh();
     },
     onError: (error) => {
-      if (isSiretConflict(error)) {
-        showErrors({ siret: tCompany('siretTaken') });
+      const { message, fields } = isSiretConflict(error)
+        ? { message: undefined, fields: { siret: tCompany('siretTaken') } }
+        : describeCompanyError(error, tErrors, tCompany);
+      // Field errors open their step; anything else stays on the summary.
+      if (message !== undefined) {
+        setSubmitError(message);
         return;
       }
-      const { message, fields } = describeCompanyError(error, tErrors, tCompany);
-      // Field errors open their step; anything else stays on the summary.
-      if (message === undefined) showErrors(fields);
-      else setSubmitError(message);
+      const found = pickMessages(fields, Object.keys(EMPTY_ONBOARDING_VALUES) as OnboardingField[]);
+      setRejected((current) => ({
+        ...current,
+        ...Object.fromEntries(
+          Object.entries(found).map(([field, text]) => [
+            field,
+            { value: values[field as OnboardingField], message: text },
+          ]),
+        ),
+      }));
+      showErrors(found);
     },
   });
 
@@ -151,9 +172,23 @@ export function OnboardingContainer({ initialDraft }: { initialDraft: Onboarding
     setStep(stepOfField(first));
   }
 
+  /** API errors whose rejected value has not changed since. */
+  function stillRejected(next: OnboardingFormValues): FieldMessages {
+    return Object.fromEntries(
+      Object.entries(rejected).flatMap(([field, entry]) =>
+        next[field as OnboardingField] === entry.value ? [[field, entry.message]] : [],
+      ),
+    );
+  }
+
+  /** Every error of `next`: a local rule error first, otherwise a still-rejected value. */
+  function messagesFor(next: OnboardingFormValues): FieldMessages {
+    return { ...stillRejected(next), ...translate(validateOnboarding(next).errors) };
+  }
+
   /** Shows or clears the error of one field, as its value is now. */
   function revalidate(field: OnboardingField, next: OnboardingFormValues) {
-    const message = translate(validateOnboarding(next).errors)[field];
+    const message = messagesFor(next)[field];
     setErrors((current) => ({
       ...omit(current, [field]),
       ...(message ? { [field]: message } : {}),
@@ -181,8 +216,11 @@ export function OnboardingContainer({ initialDraft }: { initialDraft: Onboarding
     if (save.isPending) return;
     setSubmitError(undefined);
     const { input, errors: found } = validateOnboarding(values);
-    if (input) save.mutate(input);
-    else showErrors(translate(found));
+    const pending = stillRejected(values);
+    if (!input) showErrors(translate(found));
+    // The API already refused these values: sending them again would fail the same way.
+    else if (Object.keys(pending).length > 0) showErrors(pending);
+    else save.mutate(input);
   }
 
   function displayValue(field: OnboardingField): string | null {
@@ -276,7 +314,7 @@ export function OnboardingContainer({ initialDraft }: { initialDraft: Onboarding
       onContinue={() => {
         if (step === 'search') return null;
         const fields = STEP_FIELDS[step];
-        const found = translate(pickErrors(validateOnboarding(values).errors, fields));
+        const found = pickMessages(messagesFor(values), fields);
         setErrors((current) => ({ ...omit(current, fields), ...found }));
         const [first] = Object.keys(found) as OnboardingField[];
         if (first) return first;

@@ -35,7 +35,7 @@ describe('parsePercent', () => {
   });
 
   it('rejects anything that is not a number with at most 4 decimals', () => {
-    for (const text of ['', 'abc', '1,30001', '-1', '1,2,3', '1 000', ',5']) {
+    for (const text of ['', 'abc', '1,30001', '-1', '1,2,3', '1 000', ',5', '1%3', '%1', '1%%']) {
       expect(parsePercent(text)).toBeNull();
     }
   });
