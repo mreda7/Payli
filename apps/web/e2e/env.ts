@@ -4,6 +4,9 @@
  * Garde-fous (globalSetup) : seule une base créée par les tests E2E est acceptée, et un
  * verrou empêche deux exécutions simultanées sur la même base.
  */
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 export const WEB_PORT = 3100;
 export const API_PORT = 3101;
 export const WEB_URL = `http://localhost:${String(WEB_PORT)}`;
@@ -38,3 +41,9 @@ export function parseE2eDatabaseUrl(raw: string): string {
 export const E2E_DATABASE_URL =
   process.env['E2E_DATABASE_URL'] ?? 'postgres://payli:payli@localhost:5432/payli_e2e';
 export const E2E_DATABASE_NAME = parseE2eDatabaseUrl(E2E_DATABASE_URL);
+
+/**
+ * Where the E2E API writes its emails (outbox sender, one JSON file per email): the tests read the
+ * verification links there. Emptied by globalSetup.
+ */
+export const EMAIL_OUTBOX_DIR = join(tmpdir(), 'payli-e2e-email-outbox');

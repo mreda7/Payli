@@ -1,7 +1,9 @@
+import { rm } from 'node:fs/promises';
+
 import { migrateUp, migrationsFolder } from '@payli/db/testing';
 import postgres from 'postgres';
 
-import { E2E_DATABASE_NAME, E2E_DATABASE_URL } from './env';
+import { E2E_DATABASE_NAME, E2E_DATABASE_URL, EMAIL_OUTBOX_DIR } from './env';
 
 /** Marqueur posé sur la base à sa création : seule une base créée ici peut être vidée. */
 const MARKER = 'payli-e2e: base jetable créée par les tests E2E';
@@ -14,6 +16,9 @@ const LOCK_KEY = 'payli-e2e-run';
  * Renvoie le teardown qui libère la réservation.
  */
 export default async function globalSetup() {
+  // Emails of a previous run would answer for this one's addresses.
+  await rm(EMAIL_OUTBOX_DIR, { recursive: true, force: true });
+
   // URL complète (TLS, options…) : seule la base change, pour se connecter à `postgres`.
   // env.ts garantit l'absence de paramètre `database` qui primerait sur le chemin.
   const adminUrl = new URL(E2E_DATABASE_URL);

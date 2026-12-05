@@ -16,7 +16,9 @@ interface Options<Schema extends z.ZodType> {
   schema: Schema;
   action: (body: z.output<Schema>) => Promise<AuthActionResult>;
   /** Where to go once the session is open. */
-  redirectTo: Route;
+  redirectTo?: Route;
+  /** Called with the submitted values on success, e.g. when no session is opened. */
+  onSuccess?: (values: z.output<Schema>) => void;
 }
 
 /** Shared by the sign-up and log-in containers: validate, call the action, translate errors. */
@@ -25,6 +27,7 @@ export function useAuthMutation<Schema extends z.ZodType>({
   schema,
   action,
   redirectTo,
+  onSuccess,
 }: Options<Schema>) {
   const router = useRouter();
   const tErrors = useTranslations('errors');
@@ -39,8 +42,11 @@ export function useAuthMutation<Schema extends z.ZodType>({
         const { status, code, message, details } = result.error;
         throw new ApiClientError(status, code, message, details);
       }
+      return parsed.data;
     },
-    onSuccess: () => {
+    onSuccess: (values) => {
+      onSuccess?.(values);
+      if (!redirectTo) return;
       // Server Components (app shell, session) are rendered again with the new cookie.
       router.replace(redirectTo);
       router.refresh();
@@ -54,7 +60,8 @@ export function useAuthMutation<Schema extends z.ZodType>({
   return {
     submit: mutation.mutate,
     // Stays true while navigating away, so the button cannot be pressed twice.
-    isSubmitting: mutation.isPending || mutation.isSuccess,
+    isSubmitting: mutation.isPending || (redirectTo !== undefined && mutation.isSuccess),
+    reset: mutation.reset,
     error: formError?.message,
     fieldErrors: formError?.fields,
   };

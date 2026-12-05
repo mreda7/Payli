@@ -1,4 +1,4 @@
-import { SignInBodySchema, SignUpBodySchema } from '@payli/contracts';
+import { ResendVerificationBodySchema, SignInBodySchema, SignUpBodySchema } from '@payli/contracts';
 import { createTranslator } from 'next-intl';
 import { describe, expect, it } from 'vitest';
 
@@ -53,12 +53,21 @@ describe('describeAuthError', () => {
     });
   });
 
-  it('puts "email already used" on the email field at sign-up', () => {
-    const error = new ApiClientError(422, 'VALIDATION_ERROR', 'User already exists', {
-      reason: 'USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL',
+  it('says the email is not verified yet on a 403 at log-in, as a global message', () => {
+    const error = new ApiClientError(403, 'FORBIDDEN', 'Email not verified', {
+      reason: 'EMAIL_NOT_VERIFIED',
     });
-    expect(describeAuthError(error, 'signUp', tErrors, tAuth)).toEqual({
-      fields: { email: fr.auth.errors.emailTaken },
+    expect(describeAuthError(error, 'login', tErrors, tAuth)).toEqual({
+      message: fr.auth.errors.emailNotVerified,
+      fields: {},
+    });
+  });
+
+  it('shows an invalid address under the field of the resend form', () => {
+    const parsed = ResendVerificationBodySchema.safeParse({ email: 'camille@' });
+    if (parsed.success) throw new Error('expected an invalid form');
+    expect(describeAuthError(validationError(parsed.error), 'resend', tErrors, tAuth)).toEqual({
+      fields: { email: fr.auth.errors.emailInvalid },
     });
   });
 
