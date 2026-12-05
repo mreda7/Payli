@@ -153,16 +153,6 @@ test('garder ses informations laisse l’IDCC retenu visible et modifiable', asy
   await expect(page.getByLabel(text.form.idccOther)).toHaveValue('0843');
 });
 
-test('annuaire indisponible : la saisie manuelle reste possible', async ({ page }) => {
-  await startOnboarding(page, 'indispo@boulangerie-martin.fr');
-  await search(page).fill('indispo');
-  await expect(page.getByText(fr.errors.codes.LOOKUP_UNAVAILABLE)).toBeVisible();
-
-  await page.getByRole('button', { name: text.search.manualEntry, exact: true }).click();
-  await expect(page.getByText(counter(1))).toBeVisible();
-  await expect(page.getByLabel(text.form.legalName)).toHaveValue('');
-});
-
 test('chaque étape vérifie ses champs, avec le masque et la clé du SIRET', async ({ page }) => {
   await startOnboarding(page, 'validation@boulangerie-martin.fr');
   await page.getByRole('button', { name: text.search.notFound }).click();
@@ -278,4 +268,78 @@ test('un SIRET déjà pris ramène à l’étape 1, avec le message sous le cham
   await expect(page.getByText(counter(1))).toBeVisible();
   await expect(page.getByLabel(text.form.siret)).toBeFocused();
   await expect(page.getByText(errors.siretTaken)).toBeVisible();
+});
+
+test('annuaire indisponible : saisie manuelle jusqu’au bout, relue après rechargement', async ({
+  page,
+  db,
+}) => {
+  // Another SIRET than the earlier tests of this file: the database is reset per file.
+  const email = 'manuel@boulangerie-martin.fr';
+  const draftPayroll = async () => {
+    const rows = await db<{ step: string; firstPayrollDate: string }[]>`
+      select d.data->>'step' as step,
+        d.data->'values'->>'firstPayrollDate' as "firstPayrollDate"
+      from company_onboarding_drafts d
+      join users u on u.company_id = d.company_id where u.email = ${email}`;
+    return rows[0] ?? null;
+  };
+  await startOnboarding(page, email);
+  await search(page).fill('indispo');
+  await expect(page.getByText(fr.errors.codes.LOOKUP_UNAVAILABLE)).toBeVisible();
+  await page.getByRole('button', { name: text.search.manualEntry, exact: true }).click();
+
+  // An invalid SIRET shows its error under the field and keeps the user on step 1.
+  await page.getByLabel(text.form.legalName).fill('Boulangerie Martin SARL');
+  const siret = page.getByLabel(text.form.siret);
+  await siret.fill('44102386000015');
+  await page.getByLabel(text.form.apeCode).fill('1071C');
+  await continueButton(page).click();
+  await expect(siret).toHaveAccessibleDescription(new RegExp(errors.siretChecksum));
+  await expect(siret).toBeFocused();
+  await expect(page.getByText(counter(1))).toBeVisible();
+
+  await siret.fill('44102386000014');
+  await continueButton(page).click();
+  await expect(page.getByText(counter(2))).toBeVisible();
+  await page.getByLabel(text.form.addressLine1, { exact: true }).fill('12 rue de la République');
+  await page.getByLabel(text.form.postalCode).fill('69002');
+  await page.getByLabel(text.form.city).fill('Lyon');
+  await continueButton(page).click();
+  await expect(page.getByText(counter(3))).toBeVisible();
+  await page.getByLabel(text.form.atMpRate).fill('1,30');
+  await page.getByLabel(text.form.firstPayrollDate).fill('2027-01-01');
+  // Values typed within a step are saved after a debounce: wait for the payroll ones.
+  await expect.poll(draftPayroll).toEqual({ step: 'payroll', firstPayrollDate: '2027-01-01' });
+
+  // A reload reopens the step reached, with every value typed so far.
+  await page.reload();
+  await expect(page.getByText(counter(3))).toBeVisible();
+  await expect(page.getByLabel(text.form.atMpRate)).toHaveValue('1,30');
+  await expect(page.getByLabel(text.form.firstPayrollDate)).toHaveValue('2027-01-01');
+  await page.getByRole('button', { name: text.form.back }).click();
+  await expect(page.getByLabel(text.form.addressLine1, { exact: true })).toHaveValue(
+    '12 rue de la République',
+  );
+  await expect(page.getByLabel(text.form.city)).toHaveValue('Lyon');
+  await page.getByRole('button', { name: text.form.back }).click();
+  await expect(page.getByLabel(text.form.legalName)).toHaveValue('Boulangerie Martin SARL');
+  await expect(siret).toHaveValue('441 023 860 00014');
+
+  await continueButton(page).click();
+  await continueButton(page).click();
+  await continueButton(page).click();
+  await expect(page.getByRole('heading', { level: 1, name: text.summary.title })).toBeVisible();
+  await expect(page.getByText('1,30\u00a0%')).toBeVisible();
+  await expect(page.getByText('janvier 2027')).toBeVisible();
+  await page.getByRole('button', { name: text.summary.submit }).click();
+  await expect(page.getByRole('heading', { level: 1, name: text.success.title })).toBeVisible();
+  const [company] = await db<{ siret: string; city: string; ape_code: string }[]>`
+    select c.siret, c.city, c.ape_code from companies c
+    join users u on u.company_id = c.id where u.email = ${email}`;
+  expect(company).toEqual({ siret: '44102386000014', city: 'Lyon', ape_code: '1071C' });
+
+  // Until the employee list exists, the next step leads to the dashboard.
+  await page.getByRole('link', { name: text.success.cta }).click();
+  await expect(page).toHaveURL('/');
 });
