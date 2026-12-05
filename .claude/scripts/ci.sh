@@ -29,7 +29,7 @@ gh_checks() {
   out=$(gh pr checks "$@" 2>"$err") || rc=$?
   if jq -e 'type == "array"' <<<"$out" >/dev/null 2>&1; then
     echo "$out"
-  elif grep -q 'no .*checks reported' "$err"; then
+  elif grep -qi 'no .*checks reported' "$err"; then
     echo '[]'
   else
     cat "$err" >&2; rm -f "$err"; return 1
@@ -98,9 +98,19 @@ case "$cmd" in
     # check run on the new head, counts as pending.
     pr="$1"; timeout_min="${2:-30}"
     deadline=$(( $(date +%s) + timeout_min * 60 ))
+    read_errors=0
     while :; do
       # Internal errors exit 1, never 3 or 8, so they cannot pass for a CI verdict.
-      snap=$(snapshot "$pr") || { echo '{"error": "cannot read checks"}'; exit 1; }
+      # GitHub can fail a read right after a push: give up after 3 failures in a row.
+      if ! snap=$(snapshot "$pr" 2>"${TMPDIR:-/tmp}/ci-wait-$$.err"); then
+        read_errors=$(( read_errors + 1 ))
+        if (( read_errors >= 3 )); then
+          jq -n --rawfile e "${TMPDIR:-/tmp}/ci-wait-$$.err" '{error: "cannot read checks", gh: $e}'
+          rm -f "${TMPDIR:-/tmp}/ci-wait-$$.err"; exit 1
+        fi
+        sleep 30; continue
+      fi
+      read_errors=0
       sha=$(jq -r .head <<<"$snap")
       c=$(jq .checks <<<"$snap")
       s=$(summary <<<"$c") || { echo '{"error": "cannot summarize checks"}'; exit 1; }
