@@ -2,8 +2,8 @@
  * Authentication with Better Auth: email and password, sessions in Postgres, carried by an
  * httpOnly, Secure, SameSite=Lax cookie.
  *
- * Routes, under `/api/auth`: `POST /sign-up/email`, `POST /sign-in/email`, `POST /sign-out` and
- * `GET /get-session`. Only these reach Better Auth, each with a validated body or none at all;
+ * Routes, under `/api/auth`: `POST /sign-up/email`, `GET /verify-email`, `POST /sign-in/email`,
+ * `POST /sign-out` and `GET /get-session`. Only these reach Better Auth, each with a validated body or none at all;
  * its other endpoints (update-user, change-password…) answer 404 until a ticket exposes them
  * with their own schema. Sign-up also creates the user's company, named after `companyName`. Errors leave in the API format
  * (`{ error: { code, message, details: { reason } } }`), `reason` being Better Auth's code.
@@ -17,6 +17,9 @@ import {
   PASSWORD_MIN_LENGTH,
   SignInBodySchema,
   SignUpBodySchema,
+  VerifyEmailQuerySchema,
+  type SignUpResponse,
+  type VerifyEmailResponse,
 } from '@payli/contracts';
 import { schema } from '@payli/db';
 import { tagCompany } from '@payli/observability';
@@ -142,11 +145,17 @@ async function toApiFormat(res: Response): Promise<Response> {
 
 /**
  * Hands a request to Better Auth with only what was validated: `body` in place of the
- * original one (none when undefined), and no query string. Headers (cookie, origin) are kept.
+ * original one (none when undefined), and `query` as the only query string. Headers (cookie,
+ * origin) are kept.
  */
-function forward(auth: Auth, c: Context, body?: unknown): Promise<Response> {
+function forward(
+  auth: Auth,
+  c: Context,
+  body?: unknown,
+  query: Record<string, string> = {},
+): Promise<Response> {
   const url = new URL(c.req.raw.url);
-  url.search = '';
+  url.search = new URLSearchParams(query).toString();
   const headers = new Headers(c.req.raw.headers);
   headers.delete('content-length');
   if (body === undefined) headers.delete('content-type');
@@ -161,9 +170,19 @@ function forward(auth: Auth, c: Context, body?: unknown): Promise<Response> {
 /** Better Auth routes, to mount on `/api/auth` (its default base path). */
 export function authRoutes(auth: Auth) {
   return new Hono()
-    .post('/sign-up/email', validate('json', SignUpBodySchema), (c) =>
-      forward(auth, c, c.req.valid('json')),
-    )
+    .post('/sign-up/email', validate('json', SignUpBodySchema), async (c) => {
+      const res = await forward(auth, c, c.req.valid('json'));
+      if (!res.ok) return res;
+      // Better Auth's own body differs for a taken email (a synthetic user, without companyId):
+      // one fixed body keeps the answer identical. No session cookie is set either way.
+      return c.json({ status: 'verification_email_sent' } satisfies SignUpResponse, 200);
+    })
+    .get('/verify-email', validate('query', VerifyEmailQuerySchema), async (c) => {
+      // No callbackURL: Better Auth answers in JSON instead of redirecting.
+      const res = await forward(auth, c, undefined, { token: c.req.valid('query').token });
+      if (!res.ok) return res;
+      return c.json({ status: 'verified' } satisfies VerifyEmailResponse, 200);
+    })
     .post('/sign-in/email', validate('json', SignInBodySchema), (c) =>
       forward(auth, c, c.req.valid('json')),
     )
