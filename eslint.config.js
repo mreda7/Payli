@@ -60,7 +60,8 @@ export default tseslint.config(
         },
         {
           // `no-restricted-imports` only checks static imports.
-          selector: 'ImportExpression[source.value=/^@radix-ui[/]/]',
+          selector:
+            'ImportExpression:matches([source.value=/^@radix-ui[/]/], [source.quasis.0.value.cooked=/^@radix-ui[/]/])',
           message: 'Use Base UI (@base-ui/react).',
         },
         {
