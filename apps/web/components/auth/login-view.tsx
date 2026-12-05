@@ -85,7 +85,9 @@ export function LoginView({
         </form>
         <p className="text-center text-sm text-muted-foreground">
           {t('noAccount')}{' '}
-          <Link href={signUpHref} className="text-primary hover:underline">
+          {/* `replace`: the log-in and sign-up pages share one history entry, so Back after
+              signing in or up never returns to them. */}
+          <Link href={signUpHref} replace className="text-primary hover:underline">
             {t('signUp')}
           </Link>
         </p>

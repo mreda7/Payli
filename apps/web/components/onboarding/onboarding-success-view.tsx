@@ -97,8 +97,14 @@ export function OnboardingSuccessView({ legalName, nextHref }: OnboardingSuccess
       </section>
 
       {/* A link, not a Base UI Button: with `nativeButton={false}` it would announce itself as
-          a button although it navigates. Same classes, so the same rendering. */}
-      <Link href={nextHref} className={cn(buttonVariants(), 'h-11 w-full sm:h-8 sm:w-auto')}>
+          a button although it navigates. Same classes, so the same rendering.
+          `replace`: Back would otherwise restore /onboarding from the client cache, without
+          the server redirect of a complete company, and show the stepper again. */}
+      <Link
+        href={nextHref}
+        replace
+        className={cn(buttonVariants(), 'h-11 w-full sm:h-8 sm:w-auto')}
+      >
         <UserPlus aria-hidden="true" />
         {t('cta')}
         <ArrowRight aria-hidden="true" />

@@ -221,6 +221,7 @@ test('le brouillon survit à une reconnexion, puis le récapitulatif enregistre 
   await reachSummary(page);
 
   await page.getByRole('button', { name: text.summary.submit }).click();
+  await expect(page).toHaveURL('/onboarding/success');
   await expect(page.getByRole('heading', { level: 1, name: text.success.title })).toBeVisible();
   await expect(
     page.getByText(text.success.description.replace('{legalName}', 'Boulangerie Martin SARL')),
@@ -231,6 +232,10 @@ test('le brouillon survit à une reconnexion, puis le récapitulatif enregistre 
 
   // Until the employee list exists, the next step leads to the dashboard.
   await page.getByRole('link', { name: text.success.cta }).click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('heading', { level: 1, name: fr.home.title })).toBeVisible();
+  // Back never returns to the stepper nor to the log-in form: both send on to the dashboard.
+  await page.goBack();
   await expect(page).toHaveURL('/');
   await expect(page.getByRole('heading', { level: 1, name: fr.home.title })).toBeVisible();
   // A complete company has nothing left to do in the onboarding.
@@ -333,6 +338,7 @@ test('annuaire indisponible : saisie manuelle jusqu’au bout, relue après rech
   await expect(page.getByText('1,30\u00a0%')).toBeVisible();
   await expect(page.getByText('janvier 2027')).toBeVisible();
   await page.getByRole('button', { name: text.summary.submit }).click();
+  await expect(page).toHaveURL('/onboarding/success');
   await expect(page.getByRole('heading', { level: 1, name: text.success.title })).toBeVisible();
   const [company] = await db<{ siret: string; city: string; ape_code: string }[]>`
     select c.siret, c.city, c.ape_code from companies c
