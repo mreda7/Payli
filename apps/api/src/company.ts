@@ -59,6 +59,7 @@ export interface CompanyDeps {
 
 /** Legal fields that must all be filled before payroll can start. */
 const REQUIRED_FIELDS = [
+  'legalName',
   'siret',
   'apeCode',
   'addressLine1',

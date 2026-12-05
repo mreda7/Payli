@@ -234,7 +234,12 @@ export function OnboardingContainer({ initialDraft }: { initialDraft: Onboarding
   // No refresh here: the page would send a complete company on to the dashboard.
   if (save.isSuccess) {
     // Until the employee list exists, "Ajoute ton premier salarié" leads to the dashboard.
-    return <OnboardingSuccessView legalName={save.data.legalName} nextHref="/" />;
+    return (
+      <OnboardingSuccessView
+        legalName={save.data.legalName ?? values.legalName.trim()}
+        nextHref="/"
+      />
+    );
   }
 
   if (step === 'summary') {

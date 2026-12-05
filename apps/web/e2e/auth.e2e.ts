@@ -12,7 +12,6 @@ const errors = fr.auth.errors;
 function newAccount(email: string) {
   return {
     name: 'Camille Martin',
-    companyName: 'Boulangerie Martin SARL',
     email,
     password: 'pain-au-levain-2026',
   };
@@ -21,7 +20,6 @@ type Account = ReturnType<typeof newAccount>;
 
 async function fillSignUp(page: Page, values: Account) {
   await page.getByLabel(signUpText.name).fill(values.name);
-  await page.getByLabel(signUpText.companyName).fill(values.companyName);
   await page.getByLabel(signUpText.email).fill(values.email);
   await page.getByLabel(signUpText.password, { exact: true }).fill(values.password);
   await page.getByRole('button', { name: signUpText.submit }).click();
@@ -63,7 +61,7 @@ test('l’inscription affiche les erreurs champ par champ', async ({ page }) => 
   await page.goto('/signup');
   await page.getByRole('button', { name: signUpText.submit }).click();
 
-  await expect(page.getByText(errors.required)).toHaveCount(2);
+  await expect(page.getByText(errors.required)).toHaveCount(1);
   await expect(page.getByText(errors.emailInvalid)).toBeVisible();
   await expect(page.getByLabel(signUpText.password, { exact: true })).toHaveAccessibleDescription(
     errors.passwordTooShort,
@@ -91,6 +89,8 @@ test('le mot de passe peut être affiché puis masqué', async ({ page }) => {
 
 test('l’inscription ouvre la session et mène à l’onboarding', async ({ page }) => {
   await page.goto('/signup');
+  // Name, email and password only: the legal name is asked by the onboarding.
+  await expect(page.getByLabel(/raison sociale|entreprise/i)).toHaveCount(0);
   await fillSignUp(page, newAccount('camille@boulangerie-martin.fr'));
 
   await expectOnboarding(page);

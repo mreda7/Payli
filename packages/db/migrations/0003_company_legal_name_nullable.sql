@@ -1,0 +1,1 @@
+ALTER TABLE "companies" ALTER COLUMN "legal_name" DROP NOT NULL;

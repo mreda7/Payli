@@ -50,8 +50,8 @@ async function errorOf(res: Response) {
 }
 
 describe('sign-up', () => {
-  it('creates the user and its company, and opens a session in a secure cookie', async () => {
-    const res = await signUp({ email: 'Alice@Example.fr', companyName: '  Boulangerie Martin ' });
+  it('creates the user and its empty company, and opens a session in a secure cookie', async () => {
+    const res = await signUp({ email: 'Alice@Example.fr' });
 
     expect(res.status).toBe(200);
     const cookie = res.headers.getSetCookie().find((c) => c.startsWith(`${SESSION_COOKIE}=`));
@@ -60,20 +60,28 @@ describe('sign-up', () => {
     expect(cookie).toMatch(/; SameSite=Lax/i);
     const [user] = await sql<{ email: string; company_id: string }[]>`
       select email, company_id from users`;
-    const [company] = await sql<{ id: string; legal_name: string }[]>`
+    const [company] = await sql<{ id: string; legal_name: string | null }[]>`
       select id, legal_name from companies`;
     expect(user).toEqual({ email: 'alice@example.fr', company_id: company?.id });
-    expect(company?.legal_name).toBe('Boulangerie Martin');
+    expect(company?.legal_name).toBeNull();
+  });
+
+  it('ignores a company name sent in the body: the legal name comes from onboarding', async () => {
+    const res = await signUp({ companyName: 'Boulangerie Martin' });
+
+    expect(res.status).toBe(200);
+    const [company] = await sql<{ legal_name: string | null }[]>`select legal_name from companies`;
+    expect(company?.legal_name).toBeNull();
   });
 
   it('refuses an invalid body with one issue per field, and creates nothing', async () => {
-    const res = await signUp({ password: 'short', companyName: ' ' });
+    const res = await signUp({ name: ' ', password: 'short' });
 
     expect(res.status).toBe(400);
     const error = await errorOf(res);
     expect(error.code).toBe('VALIDATION_ERROR');
     const issues = z.array(ValidationIssueSchema).parse(error.details);
-    expect(issues.map((issue) => issue.path)).toEqual([['password'], ['companyName']]);
+    expect(issues.map((issue) => issue.path)).toEqual([['name'], ['password']]);
     const [counts] = await sql<{ n: number }[]>`
       select (select count(*)::int from users) + (select count(*)::int from companies) as n`;
     expect(counts?.n).toBe(0);
@@ -200,7 +208,7 @@ describe('requireAuth', () => {
 
   it('sets userId and companyId from the session, one company per user', async () => {
     const alice = sessionCookie(await signUp());
-    const bob = sessionCookie(await signUp({ email: 'bob@example.fr', companyName: 'Bob SARL' }));
+    const bob = sessionCookie(await signUp({ email: 'bob@example.fr' }));
 
     const aliceMe = MeResponseSchema.parse(await (await me(alice)).json());
     const bobMe = MeResponseSchema.parse(await (await me(bob)).json());

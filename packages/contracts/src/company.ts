@@ -120,12 +120,12 @@ export type CompanyInput = z.input<typeof CompanyInputSchema>;
 export type ParsedCompanyInput = z.output<typeof CompanyInputSchema>;
 
 /**
- * `GET /company` and the `PUT /company` response. Sign-up creates the company with its legal
- * name only, so every other legal field is null until onboarding.
+ * `GET /company` and the `PUT /company` response. Sign-up creates an empty company, so every
+ * legal field, the legal name included, is null until onboarding.
  */
 export const CompanySchema = z.object({
   id: z.uuid(),
-  legalName: z.string(),
+  legalName: z.string().nullable(),
   siret: z.string().nullable(),
   apeCode: z.string().nullable(),
   addressLine1: z.string().nullable(),

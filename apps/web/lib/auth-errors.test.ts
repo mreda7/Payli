@@ -19,14 +19,12 @@ describe('describeAuthError', () => {
   it('shows each invalid sign-up field under its input, with no global message', () => {
     const error = signUpCheck({
       name: '  ',
-      companyName: '',
       email: 'camille@',
       password: 'court',
     });
     expect(describeAuthError(error, 'signUp', tErrors, tAuth)).toEqual({
       fields: {
         name: fr.auth.errors.required,
-        companyName: fr.auth.errors.required,
         email: fr.auth.errors.emailInvalid,
         password: fr.auth.errors.passwordTooShort,
       },

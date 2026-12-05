@@ -9,7 +9,7 @@ import { z } from 'zod';
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 128;
 
-/** Legal name of the company created at sign-up (raison sociale). */
+/** Legal name of a company (raison sociale), filled at onboarding. */
 export const CompanyLegalNameSchema = z.string().trim().min(1).max(200);
 
 export const SignUpBodySchema = z.object({
@@ -17,7 +17,6 @@ export const SignUpBodySchema = z.object({
   name: z.string().trim().min(1).max(200),
   email: z.email().max(254),
   password: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
-  companyName: CompanyLegalNameSchema,
 });
 export type SignUpBody = z.infer<typeof SignUpBodySchema>;
 

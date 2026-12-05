@@ -5,7 +5,6 @@ test('la page d’accueil charge, en français, avec l’API connectée', async 
   // The dashboard needs a session: open one through the sign-up page.
   await page.goto('/signup');
   await page.getByLabel(fr.auth.signUp.name).fill('Camille Martin');
-  await page.getByLabel(fr.auth.signUp.companyName).fill('Boulangerie Martin SARL');
   await page.getByLabel(fr.auth.signUp.email).fill('smoke@boulangerie-martin.fr');
   await page.getByLabel(fr.auth.signUp.password, { exact: true }).fill('pain-au-levain-2026');
   await page.getByRole('button', { name: fr.auth.signUp.submit }).click();

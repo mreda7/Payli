@@ -30,7 +30,6 @@ export interface AuthFormError {
 const FIELD_MESSAGES: Record<AuthForm, Partial<Record<string, AuthErrorKey>>> = {
   signUp: {
     'name.too_small': 'required',
-    'companyName.too_small': 'required',
     'email.invalid_format': 'emailInvalid',
     'password.too_small': 'passwordTooShort',
     'password.too_big': 'passwordTooLong',

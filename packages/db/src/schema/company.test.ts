@@ -74,12 +74,18 @@ const complete = {
 };
 
 describe('companies', () => {
-  it('accepts a company with its legal name only, as created at sign-up', async () => {
-    const id = await insertCompany();
+  it('accepts an empty company, as created at sign-up', async () => {
+    const id = await insertCompany({ legal_name: null });
 
-    const [row] =
-      await sql`select siret, ape_code, idcc, at_mp_rate from companies where id = ${id}`;
-    expect(row).toEqual({ siret: null, ape_code: null, idcc: null, at_mp_rate: null });
+    const [row] = await sql`
+      select legal_name, siret, ape_code, idcc, at_mp_rate from companies where id = ${id}`;
+    expect(row).toEqual({
+      legal_name: null,
+      siret: null,
+      ape_code: null,
+      idcc: null,
+      at_mp_rate: null,
+    });
   });
 
   it('keeps every field of a complete company, the AT/MP rate exactly', async () => {

@@ -73,7 +73,6 @@ export function httpClient(app: Requester) {
         name: 'Alice Martin',
         email: 'alice@example.fr',
         password: PASSWORD,
-        companyName: 'Boulangerie Martin',
         ...overrides,
       }),
     signIn: (email: string, password = PASSWORD) =>
