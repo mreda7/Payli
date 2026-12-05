@@ -82,6 +82,20 @@
       "invalidCredentials": "E-mail ou mot de passe incorrect."
     }
   },
+  "company": {
+    "errors": {
+      "required": "Ce champ est obligatoire.",
+      "siretFormat": "Le SIRET doit comporter 14 chiffres.",
+      "siretChecksum": "Ce SIRET n'est pas valide : vérifie les 14 chiffres sur ton Kbis ou sur l'annuaire des entreprises.",
+      "apeCodeFormat": "Le code APE se compose de 4 chiffres suivis d'une lettre, par exemple 1071C.",
+      "idccFormat": "L'IDCC se compose de 4 chiffres, par exemple 0843.",
+      "postalCodeFormat": "Le code postal doit comporter 5 chiffres.",
+      "atMpRateRange": "Le taux AT/MP doit être compris entre 0 % et 100 %.",
+      "headcountInvalid": "L'effectif doit être un nombre entier positif.",
+      "firstPayrollDateInvalid": "Date invalide.",
+      "firstPayrollDateNotMonthStart": "La première paie commence le 1er du mois."
+    }
+  },
   "errors": {
     "unknown": "Une erreur inattendue est survenue. Réessaie dans un instant.",
     "codes": {
