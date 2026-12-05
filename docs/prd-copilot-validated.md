@@ -96,7 +96,7 @@ apps/web/components/copilot/        panneau, ⌘K, messages, ActionCard
 ## 3. Conventions propres au copilote
 
 - **Mode LLM factice** (`COPILOT_LLM=fake`) : le `LlmClient` rejoue des réponses scriptées. Utilisé par Vitest et par les E2E Playwright, pour des tests déterministes et gratuits. Les vrais appels au modèle ne tournent que dans les evals Promptfoo.
-- **Evals Promptfoo** : jeux de cas versionnés dans le dépôt. Job CI sur les PR qui touchent `packages/copilot/**` (sous-ensemble rapide) et nightly (jeu complet). Un seuil non atteint bloque le merge. Les assertions déterministes (outil appelé, arguments, montants présents dans les résultats) priment sur les assertions jugées par un LLM.
+- **Evals Promptfoo** : jeux de cas versionnés dans le dépôt. Job CI sur les PR qui touchent `packages/copilot/**` ou `apps/api/src/copilot/**` (sous-ensemble rapide) et nightly (jeu complet). Un seuil non atteint bloque le merge. Les assertions déterministes (outil appelé, arguments, montants présents dans les résultats) priment sur les assertions jugées par un LLM.
 - **Prompts** : un changement de prompt système ou de description d'outil est un changement de code, relu par CodeRabbit et soumis aux evals.
 - **Definition of Done additionnelle** : toute PR qui touche la boucle, un prompt ou un outil passe les evals ; tout nouvel outil d'écriture a un test « pas d'écriture sans confirmation ».
 
@@ -159,7 +159,7 @@ apps/web/components/copilot/        panneau, ⌘K, messages, ActionCard
 **Critères d'acceptation**
 - Spans Sentry par tour, par appel LLM (modèle, tokens entrée/sortie/cache, délai du premier token, `stop_reason`) et par outil, sans contenu. Alertes : taux d'erreur > 5 % sur 15 min, délai du premier token p95 > 3 s, pic de refus, dépassement de budget.
 - Rate limit par utilisateur (ex. 30 messages / 10 min) et budget de tokens quotidien par entreprise, avec message clair quand il est atteint. Kill switch global (`COPILOT_ENABLED`) et par entreprise.
-- Job CI Promptfoo (PR sur `packages/copilot/**` et nightly), clé API en secret GitHub, plafond de coût par exécution. Règles CodeRabbit pour `packages/copilot/**` et `apps/api/src/copilot/**`.
+- Job CI Promptfoo (PR sur `packages/copilot/**` ou `apps/api/src/copilot/**`, et nightly), clé API en secret GitHub, plafond de coût par exécution. Règles CodeRabbit pour `packages/copilot/**` et `apps/api/src/copilot/**`.
 - Purge automatique des conversations de plus de 90 jours, suppression à la demande.
 
 | ID | Linear | Tâche | Label |
