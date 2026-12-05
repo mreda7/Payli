@@ -6,6 +6,7 @@
 import {
   ApiErrorBodySchema,
   CompanyLookupResponseSchema,
+  MAX_IDCC_LIST,
   type CompanyLookupResult,
 } from '@payli/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -250,6 +251,15 @@ describe('createCompanyLookup', () => {
     expect(warn).toHaveBeenCalledTimes(3);
     expect(JSON.stringify(warn.mock.calls)).not.toContain('Dupont');
     warn.mockRestore();
+  });
+
+  it('keeps the first IDCCs up to the contract limit instead of dropping the company', async () => {
+    const idccList = Array.from({ length: MAX_IDCC_LIST + 5 }, (_, index) =>
+      String(index + 1).padStart(4, '0'),
+    );
+    const { lookup } = lookupWith([company({ siege: establishment({ liste_idcc: idccList }) })]);
+    const [result] = await lookup.search('u1', 'martin');
+    expect(result?.idccList).toEqual(idccList.slice(0, MAX_IDCC_LIST));
   });
 
   it('leaves an APE code outside NAF rev. 2 empty instead of dropping the company', async () => {

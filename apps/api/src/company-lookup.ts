@@ -10,7 +10,11 @@
  * The searched text may be the name of a person (sole traders): it is never logged, and only
  * the upstream duration and status reach Sentry.
  */
-import { CompanyLookupResultSchema, type CompanyLookupResult } from '@payli/contracts';
+import {
+  CompanyLookupResultSchema,
+  MAX_IDCC_LIST,
+  type CompanyLookupResult,
+} from '@payli/contracts';
 import * as Sentry from '@sentry/node';
 import { z } from 'zod';
 
@@ -178,8 +182,11 @@ function toCandidate(raw: Raw, query: LookupQuery): unknown {
       : (addressLine(addressSource) ?? combinedAddressLine(establishment)),
     postalCode: text(establishment['code_postal']),
     city: city && titleCase(city),
+    // Capped to the contract limit: a longer list would drop the whole result.
     idccList: Array.isArray(idcc)
-      ? idcc.filter((item): item is string => typeof item === 'string' && IDCC.test(item))
+      ? idcc
+          .filter((item): item is string => typeof item === 'string' && IDCC.test(item))
+          .slice(0, MAX_IDCC_LIST)
       : [],
     isHeadOffice: establishment['est_siege'] === true,
     employeeRange: text(establishment['tranche_effectif_salarie']),

@@ -8,6 +8,8 @@
  */
 import { z } from 'zod';
 
+import { MAX_IDCC_LIST } from './company-lookup.ts';
+
 /** Steps of the onboarding, in order. */
 export const OnboardingStepSchema = z.enum(['search', 'identity', 'address', 'payroll', 'summary']);
 export type OnboardingStep = z.infer<typeof OnboardingStepSchema>;
@@ -40,9 +42,6 @@ export type OnboardingFormValues = z.infer<typeof OnboardingFormValuesSchema>;
 export const OnboardingFieldSchema = OnboardingFormValuesSchema.keyof();
 export type OnboardingField = z.infer<typeof OnboardingFieldSchema>;
 
-/** Directory results rarely declare more than a few collective agreements. */
-const MAX_IDCC_CHOICES = 20;
-
 /** `PUT /company/onboarding-draft` body. Unknown keys, such as a company id, are dropped. */
 export const OnboardingDraftSchema = z.object({
   step: OnboardingStepSchema,
@@ -50,7 +49,7 @@ export const OnboardingDraftSchema = z.object({
   /** Fields whose value came from the company directory. */
   prefilled: z.array(OnboardingFieldSchema).max(OnboardingFieldSchema.options.length),
   /** Collective agreements (IDCC) offered by the directory when it declares several. */
-  idccChoices: z.array(z.string().regex(/^\d{4}$/)).max(MAX_IDCC_CHOICES),
+  idccChoices: z.array(z.string().regex(/^\d{4}$/)).max(MAX_IDCC_LIST),
   /** True when the directory result was partial (company data not public). */
   partial: z.boolean(),
 });
