@@ -63,6 +63,7 @@ test('l’inscription affiche les erreurs champ par champ', async ({ page }) => 
     errors.passwordTooShort,
   );
   await expect(page.getByLabel(signUpText.name)).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByLabel(signUpText.email)).toHaveAttribute('aria-required', 'true');
   await expect(page).toHaveURL('/signup');
 });
 

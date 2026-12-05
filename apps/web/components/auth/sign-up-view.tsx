@@ -61,6 +61,7 @@ export function SignUpView({
             </Alert>
           ) : null}
           <AuthField
+            required
             name="name"
             label={t('name')}
             type="text"
@@ -71,6 +72,7 @@ export function SignUpView({
             error={fieldErrors?.name}
           />
           <AuthField
+            required
             name="companyName"
             label={t('companyName')}
             type="text"
@@ -82,6 +84,7 @@ export function SignUpView({
             error={fieldErrors?.companyName}
           />
           <AuthField
+            required
             name="email"
             label={t('email')}
             type="email"
@@ -92,6 +95,7 @@ export function SignUpView({
             error={fieldErrors?.email}
           />
           <AuthField
+            required
             name="password"
             label={t('password')}
             type="password"

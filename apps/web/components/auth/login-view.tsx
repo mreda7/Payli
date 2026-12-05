@@ -58,6 +58,7 @@ export function LoginView({
             </Alert>
           ) : null}
           <AuthField
+            required
             name="email"
             label={t('email')}
             type="email"
@@ -68,6 +69,7 @@ export function LoginView({
             error={fieldErrors?.email}
           />
           <AuthField
+            required
             name="password"
             label={t('password')}
             type="password"

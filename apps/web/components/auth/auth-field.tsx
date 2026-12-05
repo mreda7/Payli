@@ -9,6 +9,8 @@ interface AuthFieldProps {
   type: 'text' | 'email' | 'password';
   autoComplete: string;
   placeholder?: string;
+  /** Announced to assistive technologies; the form itself validates with Zod (`noValidate`). */
+  required?: boolean;
   help?: string;
   error?: string | undefined;
   value: string;
@@ -22,6 +24,7 @@ export function AuthField({
   type,
   autoComplete,
   placeholder,
+  required,
   help,
   error,
   value,
@@ -41,6 +44,7 @@ export function AuthField({
         autoComplete={autoComplete}
         placeholder={placeholder}
         value={value}
+        aria-required={required ? true : undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={message ? messageId : undefined}
         onChange={(event) => {
