@@ -57,6 +57,21 @@ test('sans session, une page protégée redirige vers la connexion', async ({ pa
   await expect(page).toHaveURL('/login?next=%2Fsalaries%3Fstatut%3Dactif');
 });
 
+test('après l’inscription, Retour ne repasse pas par les pages de connexion', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('link', { name: loginText.signUp }).click();
+  await expect(page).toHaveURL('/signup');
+  await page.getByRole('link', { name: signUpText.logIn }).click();
+  await expect(page).toHaveURL('/login');
+  await page.getByRole('link', { name: loginText.signUp }).click();
+  await fillSignUp(page, newAccount('retour-inscription@boulangerie-martin.fr'));
+  await expectOnboarding(page);
+
+  // The log-in and sign-up pages share one history entry, which the onboarding replaced.
+  await page.goBack();
+  await expect(page).toHaveURL('about:blank');
+});
+
 test('l’inscription affiche les erreurs champ par champ', async ({ page }) => {
   await page.goto('/signup');
   await page.getByRole('button', { name: signUpText.submit }).click();
