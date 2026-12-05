@@ -6,6 +6,8 @@
  */
 export const WEB_PORT = 3100;
 export const API_PORT = 3101;
+/** Stand-in for the company directory (`e2e/directory-stub.ts`). */
+export const DIRECTORY_STUB_PORT = 3102;
 export const WEB_URL = `http://localhost:${String(WEB_PORT)}`;
 export const API_URL = `http://localhost:${String(API_PORT)}`;
 

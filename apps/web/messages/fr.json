@@ -134,5 +134,79 @@
     "title": "Une erreur est survenue",
     "description": "La page n'a pas pu s'afficher. Réessaie dans un instant.",
     "retry": "Réessayer"
+  },
+  "onboarding": {
+    "metadataTitle": "Crée la fiche de ton entreprise",
+    "search": {
+      "title": "Retrouve ton entreprise",
+      "description": "On remplit la fiche pour toi à partir de l'annuaire officiel des entreprises.",
+      "label": "Nom de l'entreprise, SIREN ou SIRET",
+      "placeholder": "Ex. Boulangerie Martin ou 732 829 320",
+      "listLabel": "Entreprises trouvées",
+      "searching": "Recherche en cours…",
+      "count": "{count, plural, =0 {Aucune entreprise trouvée} one {# entreprise trouvée} other {# entreprises trouvées}}",
+      "empty": "Aucune entreprise active trouvée. Vérifiez l'orthographe ou saisissez le SIRET.",
+      "manualEntry": "Saisir manuellement",
+      "notFound": "Je ne trouve pas mon entreprise / saisir manuellement",
+      "notPublic": "Entreprise non diffusible",
+      "headOffice": "Siège",
+      "secondary": "Établissement secondaire",
+      "reassurance": "Données publiques de l'INSEE. Tu pourras tout modifier."
+    },
+    "steps": {
+      "progress": "Progression",
+      "identity": "Identité",
+      "address": "Adresse",
+      "payroll": "Paie",
+      "done": "(terminé)",
+      "counter": "Étape {current} sur {total}"
+    },
+    "sections": {
+      "identity": {
+        "title": "Identité légale",
+        "description": "Les informations qui figurent sur tes bulletins de paie."
+      },
+      "address": {
+        "title": "Adresse",
+        "description": "Le siège ou l'établissement qui emploie tes salariés."
+      },
+      "payroll": {
+        "title": "Paramètres de paie",
+        "description": "Ce dont Payli a besoin pour calculer ta première paie."
+      }
+    },
+    "form": {
+      "changeCompany": "Changer d'entreprise",
+      "prefilled": "Issu de l'annuaire",
+      "partial": "Cette entreprise n'est pas diffusible : on n'a récupéré que ses informations publiques. Complète les champs restants.",
+      "optional": "(facultatif)",
+      "back": "Précédent",
+      "continue": "Continuer",
+      "legalName": "Raison sociale",
+      "siret": "SIRET",
+      "siretHelp": "14 chiffres, sur ton extrait Kbis ou avis de situation INSEE.",
+      "apeCode": "Code APE",
+      "apeCodeHelp": "Code d'activité principale (NAF), 4 chiffres et une lettre.",
+      "addressLine1": "Adresse",
+      "addressLine2": "Complément d'adresse",
+      "postalCode": "Code postal",
+      "city": "Ville",
+      "idcc": "Convention collective (IDCC)",
+      "idccHelp": "Tu la trouves sur un bulletin de paie existant ou sur legifrance.gouv.fr. Laisse vide si aucune convention ne s'applique.",
+      "idccChoice": "IDCC {code}",
+      "idccChoicesHelp": "Cette entreprise relève de plusieurs conventions : choisis celle de tes salariés.",
+      "idccOther": "Ou saisis le code IDCC",
+      "atMpRate": "Taux AT/MP",
+      "atMpRateHelp": "Notifié chaque année par la CARSAT sur net-entreprises.fr.",
+      "firstPayrollDate": "Date de première paie",
+      "firstPayrollDateHelp": "Le premier mois que Payli calculera."
+    },
+    "replace": {
+      "title": "Remplacer les informations ?",
+      "description": "Tu as déjà rempli certains champs. Veux-tu les remplacer par celles de {name} ?",
+      "fallbackName": "cette entreprise",
+      "keep": "Garder mes informations",
+      "confirm": "Remplacer"
+    }
   }
 }

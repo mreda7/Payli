@@ -2,7 +2,14 @@ import { fileURLToPath } from 'node:url';
 
 import { defineConfig, devices } from '@playwright/test';
 
-import { API_PORT, API_URL, E2E_DATABASE_URL, WEB_PORT, WEB_URL } from './e2e/env';
+import {
+  API_PORT,
+  API_URL,
+  DIRECTORY_STUB_PORT,
+  E2E_DATABASE_URL,
+  WEB_PORT,
+  WEB_URL,
+} from './e2e/env';
 
 const isCI = Boolean(process.env['CI']);
 
@@ -27,6 +34,12 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
+      name: 'Directory stub',
+      command: 'node e2e/directory-stub.ts',
+      wait: { stdout: /directory stub ready/ },
+      reuseExistingServer: !isCI,
+    },
+    {
       name: 'API',
       command: 'node --import ./src/instrument.ts src/server.ts',
       cwd: fileURLToPath(new URL('../api', import.meta.url)),
@@ -38,6 +51,7 @@ export default defineConfig({
         // Test-only value: signs the session cookies of the E2E API.
         BETTER_AUTH_SECRET: 'e2e-secret-not-for-real-use-0123456789',
         BETTER_AUTH_URL: API_URL,
+        COMPANY_LOOKUP_BASE_URL: `http://localhost:${String(DIRECTORY_STUB_PORT)}`,
       },
       reuseExistingServer: !isCI,
       gracefulShutdown: { signal: 'SIGTERM', timeout: 2_000 },
