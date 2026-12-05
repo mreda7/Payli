@@ -31,22 +31,26 @@ Toute la plomberie GitHub passe par `.claude/scripts/coderabbit.sh` (JSON compac
 
 ### Étape 1 : Attendre la revue de la tête de la PR
 Lance `.claude/scripts/coderabbit.sh wait <pr> 30` **en arrière-plan** (`run_in_background`) : tu seras notifié à la fin, ne le relance pas entre-temps et n'invente pas son résultat.
-- `status: completed` : passe à l'Étape 2.
-- Timeout (code 8) ou check absent après un push : poste une seule fois le commentaire de premier niveau `@coderabbitai review`, puis attends encore. Si CodeRabbit répond qu'il est limité (*rate limit*), attends le délai indiqué au lieu de relancer.
+- **Code 0** (check terminé avec `conclusion: success`) : passe à l'Étape 2.
+- **Code 3** (check terminé sans succès : `failure`, `cancelled`, `timed_out`, `skipped`) : CodeRabbit n'a pas relu la tête. Va à l'Étape 6 et signale-le.
+- **Code 8** (timeout, ou check absent après un push) : poste **une seule fois par tour** le commentaire de premier niveau `@coderabbitai review`, puis relance **une seule** attente. Si elle échoue encore, va à l'Étape 6 et signale-le, sans nouvelle relance.
+- Si CodeRabbit répond qu'il est limité (*rate limit*), attends le délai indiqué (une fois) au lieu de relancer, puis applique la même règle.
 
 ---
 
 ### Étape 2 : Collecter
 1. `.claude/scripts/coderabbit.sh threads <pr>` : fils non résolus de CodeRabbit (`thread_id`, `path`, `line`, `severity`, `title`, `agent_prompt`, `comment`, `replies`, `outdated`).
 2. `.claude/scripts/coderabbit.sh review <pr>` : sections *Nitpick* et *Outside diff range* de la dernière revue (elles ne créent pas de fil).
-3. `state` : si `reviewDecision` est `APPROVED` et qu'il ne reste aucun fil, va à l'Étape 6.
+3. `.claude/scripts/coderabbit.sh state <pr>` : `coderabbit_review` donne l'auteur, l'état et le commit de la dernière revue **de CodeRabbit**. `reviewDecision` est la décision globale de la PR (une approbation humaine compte aussi) : ne t'en sers pas pour juger CodeRabbit.
+
+S'il ne reste aucun fil et aucun élément à corriger dans les sections du point 2, et que `coderabbit_review.state` est `APPROVED`, va à l'Étape 6 (succès). Sinon, passe à l'Étape 3 : les sections *Outside diff range* et *Nitpick* se trient comme les fils, même sur une PR déjà approuvée.
 
 Un fil `outdated: true` dont tu as déjà traité le constat attend seulement que CodeRabbit le résolve : ne le retraite pas.
 
 ---
 
 ### Étape 3 : Trier chaque commentaire (avant de toucher au code)
-Pour chaque fil, ouvre le code à `path:line` dans l'état **actuel** de la branche et classe-le :
+Pour chaque fil (et chaque élément des sections *Outside diff range* / *Nitpick*), ouvre le code à `path:line` dans l'état **actuel** de la branche et classe-le :
 
 | Verdict | Quand | Action |
 |---|---|---|
@@ -66,6 +70,8 @@ Règles de tri :
 ---
 
 ### Étape 4 : Corriger, vérifier, livrer le tour
+Si le tri ne demande **aucune modification de code** (tous les fils sont contestés, déjà corrigés ou laissés à l'utilisateur), saute cette étape : pas de commit ni de push. Va directement à l'Étape 5.
+
 1. Applique toutes les corrections du tour (Contract-First et règles de `/implement` toujours valables), puis relis ton `git diff` : chaque changement correspond à un commentaire.
 2. Vérifie : `pnpm typecheck && pnpm lint && pnpm test`, et `pnpm test:e2e` si `apps/web` a changé. Tout est au vert avant le commit.
 3. **Un seul commit par tour**, au format des Règles communes de `/implement`, en anglais :
@@ -82,7 +88,7 @@ Règles de tri :
 ---
 
 ### Étape 5 : Répondre, puis résoudre
-Après le push, pour chaque fil traité, écris la réponse dans un fichier du scratchpad puis `.claude/scripts/coderabbit.sh reply <thread_id> <fichier>`. Réponses en **anglais**, courtes et factuelles, sans formule de politesse :
+Après le push (ou directement, si le tour n'a rien modifié), pour chaque fil traité, écris la réponse dans un fichier du scratchpad puis `.claude/scripts/coderabbit.sh reply <thread_id> <fichier>`. Réponses en **anglais**, courtes et factuelles, sans formule de politesse :
 - **Corrigé** : `Fixed in <sha court>: <ce qui a changé, en une phrase>.`
 - **Déjà corrigé** : `Already addressed in <sha court>: <où>.`
 - **Contesté** : `Not changing this: <raison technique>. See <fichier:ligne | règle>.` Si la remarque révèle une convention durable du dépôt, propose à l'utilisateur de l'ajouter à `.coderabbit.yaml` plutôt que de l'enseigner fil par fil.
@@ -94,15 +100,16 @@ Qui résout ? **CodeRabbit vérifie lui-même** les fils corrigés à la revue s
 
 Un fil contesté auquel CodeRabbit répond en maintenant sa position n'est pas résolu : classe-le **Décision humaine**.
 
-Reviens ensuite à l'Étape 1 (tour suivant).
+Reviens ensuite à l'Étape 1 (tour suivant). Si le tour n'a rien poussé, aucune revue ne se déclenche : lance plutôt `.claude/scripts/coderabbit.sh wait-replies <pr> 15` en arrière-plan, qui attend la réponse de CodeRabbit dans chaque fil où tu as écrit en dernier, puis reprends à l'Étape 2. Sans réponse au bout du délai (code 8), classe ces fils **Décision humaine**. Un tour sans push compte dans la limite des 5 tours.
 
 ---
 
 ### Étape 6 : Conditions d'arrêt & compte rendu
 Arrête la boucle dès que l'une de ces conditions est vraie :
-- **Succès :** `reviewDecision: APPROVED` et aucun fil CodeRabbit non résolu.
+- **Succès :** la dernière revue de CodeRabbit (`coderabbit_review`, auteur `coderabbitai[bot]`) est `APPROVED`, aucun fil CodeRabbit n'est ouvert et les sections *Outside diff range* / *Nitpick* sont triées.
 - **5 tours** atteints sans approbation.
 - Il ne reste que des fils **Décision humaine** ou **Hors périmètre**.
-- Le check CodeRabbit échoue (`conclusion: failure`) ou la PR est mergée ou fermée.
+- Le check CodeRabbit se termine sans succès (`wait` code 3), ou aucune revue n'arrive après la relance de l'Étape 1.
+- La PR est mergée ou fermée.
 
 Termine par un compte rendu court : nombre de tours, commits poussés (sha + résumé), commentaires corrigés / contestés / laissés à l'utilisateur, avec le lien de chaque fil encore ouvert et la question précise à trancher. Si l'approbation est obtenue, rappelle que le merge (squash) revient à l'utilisateur, et vérifie que la description de la PR ne contient aucun bloc « Summary by CodeRabbit ».

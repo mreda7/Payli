@@ -4,15 +4,22 @@
 # fetches, waits, replies and resolves, and returns compact JSON instead of raw HTML.
 #
 # Usage:
-#   coderabbit.sh state   <pr>                 PR head, review decision, CodeRabbit status
+#   coderabbit.sh state   <pr>                 PR head, review decision, CodeRabbit check and latest review
 #   coderabbit.sh threads <pr>                 unresolved CodeRabbit threads, as JSON
 #   coderabbit.sh review  <pr>                 nitpick / outside-diff sections of the latest review
 #   coderabbit.sh wait    <pr> [timeout_min]   block until CodeRabbit has reviewed the PR head
+#                                              exit 0: check succeeded, 3: check completed
+#                                              without success, 8: timeout
+#   coderabbit.sh wait-replies <pr> [timeout_min]  block until CodeRabbit has answered every
+#                                              open thread whose last comment is ours (0), or 8
 #   coderabbit.sh reply   <thread_id> <body_file>
 #   coderabbit.sh resolve <thread_id>
 set -euo pipefail
 
-BOT="coderabbitai"
+# The same account has two logins: GraphQL drops the "[bot]" suffix, REST keeps it.
+# Both are compared exactly, never by prefix.
+BOT_GQL="coderabbitai"
+BOT_REST="coderabbitai[bot]"
 cmd="${1:-}"; shift || true
 
 repo() { gh repo view --json nameWithOwner --jq .nameWithOwner; }
@@ -25,22 +32,34 @@ status_of() {
     --jq '(.check_runs[0] // {}) | {status: (.status // "missing"), conclusion, summary: .output.title}'
 }
 
+# Latest review by CodeRabbit across all pages, or null when it has not reviewed yet.
+latest_review() {
+  gh api "repos/$(repo)/pulls/$1/reviews" --paginate --slurp |
+    jq --arg bot "$BOT_REST" \
+      '[.[][] | select(.user.login == $bot)] | last
+       | if . == null then null else {author: .user.login, commit: .commit_id, state, body} end'
+}
+
 case "$cmd" in
   state)
     pr="$1"
     info=$(gh pr view "$pr" --json headRefOid,reviewDecision,state,url)
     sha=$(jq -r .headRefOid <<<"$info")
-    jq --argjson st "$(status_of "$sha")" '. + {coderabbit: $st}' <<<"$info"
+    # reviewDecision is the PR-level decision (a human approval counts too):
+    # coderabbit_review says what CodeRabbit itself decided last, and on which commit.
+    jq --argjson st "$(status_of "$sha")" --argjson rv "$(latest_review "$pr")" \
+      '. + {coderabbit: $st, coderabbit_review: ($rv | if . == null then null else del(.body) end)}' <<<"$info"
     ;;
 
   threads)
     pr="$1"
     r=$(repo)
-    gh api graphql -F owner="${r%/*}" -F name="${r#*/}" -F pr="$pr" -f query='
-      query($owner: String!, $name: String!, $pr: Int!) {
+    gh api graphql --paginate --slurp -F owner="${r%/*}" -F name="${r#*/}" -F pr="$pr" -f query='
+      query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) {
         repository(owner: $owner, name: $name) {
           pullRequest(number: $pr) {
-            reviewThreads(first: 100) {
+            reviewThreads(first: 100, after: $endCursor) {
+              pageInfo { hasNextPage endCursor }
               nodes {
                 id isResolved isOutdated path line originalLine
                 comments(first: 50) { nodes { author { login } body createdAt url } }
@@ -48,10 +67,10 @@ case "$cmd" in
             }
           }
         }
-      }' | jq --arg bot "$BOT" '
+      }' | jq --arg bot "$BOT_GQL" '
       def strip: gsub("<!--[\\s\\S]*?-->"; "") | gsub("<details>[\\s\\S]*?</details>"; "")
                  | gsub("<[^>]+>"; "") | gsub("\n{3,}"; "\n\n") | gsub("^\\s+|\\s+$"; "");
-      [ .data.repository.pullRequest.reviewThreads.nodes[]
+      [ .[].data.repository.pullRequest.reviewThreads.nodes[]
         | select(.isResolved | not)
         | select(.comments.nodes[0].author.login == $bot)
         | .comments.nodes as $c
@@ -73,19 +92,21 @@ case "$cmd" in
     # Findings that are not threads: nitpicks and comments outside the diff range,
     # listed in the body of the latest CodeRabbit review.
     pr="$1"
-    gh api "repos/$(repo)/pulls/$pr/reviews" --paginate \
-      --jq "[.[] | select(.user.login | startswith(\"$BOT\"))] | last | {commit: .commit_id, state, body}" |
+    latest_review "$pr" |
       jq -r '
-        "commit: \(.commit)  state: \(.state)",
-        (.body | gsub("<!--[\\s\\S]*?-->"; "") | gsub("<[^>]+>"; "")
+        if . == null then "(no CodeRabbit review yet)" else
+        "author: \(.author)  commit: \(.commit)  state: \(.state)",
+        ((.body // "") | gsub("<!--[\\s\\S]*?-->"; "") | gsub("<[^>]+>"; "")
          | [ scan("(?s)((?:Nitpick comments|Outside diff range comments|Duplicate comments)[^\n]*\n.*?)(?=\n(?:Nitpick comments|Outside diff range comments|Duplicate comments|Review details)|$)") | .[0] ]
-         | if length == 0 then "(no nitpick / outside-diff sections)" else join("\n\n") end)'
+         | if length == 0 then "(no nitpick / outside-diff sections)" else join("\n\n") end)
+        end'
     ;;
 
   wait)
     # Waits until CodeRabbit has reviewed the current head: its check run on the head
     # commit is "completed". The check run is the only signal that also covers a review
-    # with no new finding (no review event is submitted then).
+    # with no new finding (no review event is submitted then). A completed check is not
+    # a successful review: failure, cancelled, timed_out or skipped exit with 3.
     pr="$1"; timeout_min="${2:-30}"
     deadline=$(( $(date +%s) + timeout_min * 60 ))
     while :; do
@@ -93,11 +114,30 @@ case "$cmd" in
       st=$(status_of "$sha")
       if [[ "$(jq -r .status <<<"$st")" == "completed" ]]; then
         jq -n --arg sha "$sha" --argjson st "$st" '{head: $sha, coderabbit: $st}'
-        exit 0
+        [[ "$(jq -r .conclusion <<<"$st")" == "success" ]] && exit 0
+        exit 3
       fi
       if (( $(date +%s) >= deadline )); then
         jq -n --arg sha "$sha" --argjson st "$st" '{head: $sha, coderabbit: $st, timeout: true}'
         exit 8
+      fi
+      sleep 30
+    done
+    ;;
+
+  wait-replies)
+    # For rounds with replies but no push: no check run starts, so wait for CodeRabbit's
+    # chat answers instead (chat.auto_reply: true).
+    pr="$1"; timeout_min="${2:-15}"
+    deadline=$(( $(date +%s) + timeout_min * 60 ))
+    while :; do
+      pending=$("$0" threads "$pr" | jq --arg bot "$BOT_GQL" \
+        '[.[] | select((.replies | length) > 0 and (.replies | last | .author) != $bot) | .thread_id]')
+      if [[ "$(jq length <<<"$pending")" == "0" ]]; then
+        echo '{"pending": []}'; exit 0
+      fi
+      if (( $(date +%s) >= deadline )); then
+        jq -n --argjson p "$pending" '{pending: $p, timeout: true}'; exit 8
       fi
       sleep 30
     done
@@ -122,6 +162,6 @@ case "$cmd" in
     ;;
 
   *)
-    sed -n '2,13p' "$0"; exit 2
+    sed -n '2,/^set -euo/p' "$0" | sed '$d'; exit 2
     ;;
 esac
