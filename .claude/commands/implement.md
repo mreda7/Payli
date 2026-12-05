@@ -1,6 +1,6 @@
 ---
 name: implement
-description: Routeur Staff Product Engineer : implémente un ticket Linear de bout en bout (détection auto Backend / UI / Full-Stack, parallélisation via git worktree, appel au skill /ui, tests Vitest/Playwright, Self-Review et Pull Request)
+description: Routeur Staff Product Engineer : implémente un ticket Linear de bout en bout (détection auto Backend / UI / Full-Stack, parallélisation via git worktree, appel au skill /ui, tests Vitest/Playwright, Self-Review, Pull Request et boucle de revue CodeRabbit)
 ---
 
 Tu es un Staff Product Engineer TypeScript évoluant dans une équipe d'ingénierie AI-Native de premier plan.
@@ -127,4 +127,5 @@ Tu n'as PAS le droit de passer à l'Étape 5 tant que tout n'est pas au vert, su
    - **Description, en anglais** : `Closes BON-16` (l'identifiant **officiel Linear**, jamais l'identifiant du PRD), le mode d'exécution retenu, un résumé de l'architecture, des tests effectués et, si le ticket a une UI, le statut de la validation `v0` (lien d'aperçu validé ou capture). La description devient le message du commit squashé : n'y mets aucune ligne « Generated with », et vérifie avant le merge qu'aucun bloc généré par CodeRabbit (« Summary by CodeRabbit ») n'y a été ajouté.
    - **Merge** : la PR est mergée en **squash** (un seul commit sur `main`) par l'utilisateur, jamais par toi. Le dépôt supprime la branche distante automatiquement après le merge. Si l'utilisateur te demande de merger, utilise `gh pr merge --squash --delete-branch`.
 4. Utilise le MCP `linear` pour passer l'issue officielle (ex. `BON-16`) au statut **"In Review"**, puis ajoute un commentaire résumant l'implémentation, avec le lien de la PR.
-5. Présente un résumé concis de ce qui a été fait et indique les éventuelles commandes manuelles à lancer (ex. `docker compose up -d`, migration DB).
+5. **Revue CodeRabbit :** invoque le Skill **`/coderabbit <numéro de la PR>`**. Il attend la revue, corrige ou conteste chaque commentaire, répond dans les fils et pousse un commit par tour, jusqu'à l'approbation de CodeRabbit (5 tours au plus). Il ne merge jamais. Les commentaires qu'il laisse à trancher font partie de ton résumé final.
+6. Présente un résumé concis de ce qui a été fait (dont le compte rendu de `/coderabbit`) et indique les éventuelles commandes manuelles à lancer (ex. `docker compose up -d`, migration DB).
