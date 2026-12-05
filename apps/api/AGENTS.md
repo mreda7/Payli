@@ -44,12 +44,13 @@ export function featureRoutes({ auth, db }: FeatureDeps) {
   company search may be a person's name): log durations, statuses and ids only.
 - Sentry data goes through the allowlist of `packages/observability`; keep
   `src/sentry.canary.test.ts` passing.
+- Critical flows are instrumented with Sentry, within the same allowlist.
 
 ## Runtime
 
 - Node runs `src/*.ts` directly by stripping types (Playwright starts the API this way): only
-  erasable TypeScript syntax (`tsc` checks it with `erasableSyntaxOnly`). Local imports keep the
-  `.ts` extension.
+  erasable TypeScript syntax, so no parameter properties, `enum` or `namespace` (`tsc` checks it
+  with `erasableSyntaxOnly`). Local imports keep the `.ts` extension.
 
 ## Tests
 

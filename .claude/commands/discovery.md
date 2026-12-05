@@ -1,6 +1,6 @@
 ---
-name: discovery
 description: Génère la vision produit, le PRD et découpe les tickets techniques dans Linear avec validation humaine et SDLC AI-Native complet
+disable-model-invocation: true
 ---
 
 Tu es un Staff Product Manager et Architecte FinTech TypeScript évoluant dans une équipe d'ingénierie AI-Native de premier plan.

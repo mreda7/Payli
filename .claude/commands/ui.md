@@ -1,5 +1,4 @@
 ---
-name: ui
 description: Génère une interface via v0 (MCP ou API) en imposant le design system Payli (props typées, tokens, base-nova), ouvre l'aperçu pour validation humaine, puis l'intègre et la branche sur l'API
 ---
 
@@ -18,7 +17,7 @@ L'objectif n'est pas seulement un bel écran : c'est un écran **indiscernable d
 2. Lis en entier `apps/web/AGENTS.md`, `docs/design-system.md`, `apps/web/app/globals.css` et la liste des fichiers de `apps/web/components/ui/`.
    - **Vérifie que le thème est bien versionné** : `git status --short docs/design-system.md apps/web/app/globals.css`. S'ils sont modifiés ou non suivis, le thème que tu vas envoyer à v0 n'existe pas sur `main`. Signale-le à l'utilisateur et demande s'il part dans la PR du ticket ou dans un ticket dédié, avant de générer.
    - Repère aussi les écrans existants qui contournent les tokens (ex. `bg-emerald-500`) : ils devront être alignés en même temps que le thème.
-3. Lis les contrats Zod du ticket dans `packages/contracts` : ils définissent la forme exacte des données de l'écran. S'ils n'existent pas encore, arrête-toi : ils doivent être écrits avant l'UI (règle *Contract-First* de `.claude/shared/common-rules.md`).
+3. Lis les contrats Zod du ticket dans `packages/contracts` : ils définissent la forme exacte des données de l'écran. S'ils n'existent pas encore, arrête-toi : ils doivent être écrits avant l'UI (règle *Contract-First* de `AGENTS.md` à la racine).
 4. Repère **1 ou 2 écrans de référence** déjà intégrés dans `apps/web/components/` dont le pattern est le plus proche (liste, formulaire, parcours en étapes, détail). S'il n'y en a pas encore, l'écran que tu crées deviendra la référence : sois d'autant plus strict.
 
 ---
@@ -71,15 +70,7 @@ La requête a deux parties. Écris-les dans des fichiers du dossier scratchpad d
 
    Deux tours correctifs au plus ; au-delà, note les écarts restants : tu les corrigeras à l'import, et l'écran corrigé repassera devant l'utilisateur avant le commit (Étape 5).
 
-   **Check-list de conformité**
-   - [ ] Aucune couleur brute, valeur arbitraire, classe `dark:`, dégradé, ombre de carte ou emoji.
-   - [ ] Aucun `asChild` ; aucun import `@radix-ui/*`.
-   - [ ] Aucun `fetch`, `useEffect` de chargement ou donnée en dur dans la vue ; props typées exportées.
-   - [ ] Pas de sidebar, header global ni logo regénéré.
-   - [ ] Structure de page, `PageHeader`, échelle typographique et espacements du design system.
-   - [ ] Montants via `formatCents`, `tabular-nums`, alignés à droite en tableau, total le plus visible.
-   - [ ] États chargement (skeleton), vide, erreur présents et conformes au § 7.
-   - [ ] Statuts en `Badge` sémantique avec libellé ; boutons icônes avec `aria-label` ; champs avec `Label`.
+   **Check-list de conformité.** La vue respecte d'abord les deux sources déjà envoyées à v0 : `docs/design-system.md` (tokens § 2, typographie § 3, mise en page et coque § 4, montants § 5, composants § 6, états et patterns § 7, accessibilité § 9, interdits § 10) et la section `## React / Next` d'`apps/web/AGENTS.md` (vue pure, props typées). Relis-la contre elles, section par section ; ESLint rejettera de toute façon `asChild`, `@radix-ui/*` et `toFixed` à l'import. Contrôle en plus ce qui n'est écrit nulle part ailleurs :
    - [ ] Écarts que v0 produit souvent : `text-4xl` et plus, `text-lg`, `rounded-xl`, variantes arbitraires (`[&_svg]:size-4`), `<h1>` imbriqué dans `CardTitle`. La `Card` shadcn `base-nova` sort en `rounded-xl` avec un `ring` : l'écran doit la ramener à `rounded-lg border ring-0 shadow-none`.
    - [ ] Rendu correct en thème clair **et** sombre (aucune surface qui devient illisible).
 4. Récupère l'aperçu, toujours sur la voie choisie :
@@ -108,7 +99,6 @@ Mentionne en une ligne les écarts à la check-list qui subsistent, que tu corri
    - Corrige les écarts restants de la check-list (`asChild` → `render`, couleurs brutes → tokens…). Si une correction change le rendu (couleur, espacement, typographie, taille), l'utilisateur n'a pas validé ce rendu : après l'étape 4, montre-lui l'écran intégré (`pnpm --filter @payli/web dev` ou capture via le MCP Playwright, thèmes clair et sombre), en listant les corrections visuelles faites, et attends un nouveau « OK » avant de commiter. Une correction sans effet visuel (`asChild` → `render`, imports, types) ne demande pas de nouvelle validation.
    - Types des props : importe les types inférés depuis `@payli/contracts` au lieu des types recopiés.
    - Textes : déplace chaque texte visible dans `apps/web/messages/fr.json` (clés regroupées par écran) et lis-les avec `useTranslations` de `next-intl`.
-   - Commentaires de code en anglais.
 4. **Conteneur :** crée `<feature-name>-container.tsx` qui récupère les données et passe données, états et callbacks aux props de la vue, sans toucher à son rendu. Il utilise le client typé `createApiClient` / `unwrap` de `@/lib/api` (contrats Zod de `packages/contracts`) avec des hooks **TanStack Query** (`useQuery` / `useMutation`) ; les erreurs sont traduites via `lib/errors.ts`. Si `@tanstack/react-query` n'est pas encore installé, installe-le et ajoute le `QueryClientProvider` dans le layout (vérifie l'API via le MCP `context7`). Crée ou relie la route `app/…/page.tsx` et active l'entrée correspondante de `components/app-sidebar.tsx` si elle existe.
 5. **Tests :** écris le test E2E **Playwright** du parcours utilisateur (`apps/web/e2e/`), puis vérifie que `pnpm typecheck`, `pnpm lint` et `pnpm test` passent au vert. Lance aussi `pnpm test:e2e`, **sauf** si `/implement` t'appelle en MODE C depuis le worktree UI : Playwright y démarre l'API de ce worktree, qui n'a pas encore la route backend. Dans ce cas, `/implement` lance les tests E2E après la fusion, sur la branche finale (son Étape 4).
 
@@ -116,6 +106,6 @@ Mentionne en une ligne les écarts à la check-list qui subsistent, que tu corri
 
 ### Étape 6 : Faire vivre le design system & clôturer
 1. Si l'écran a introduit un pattern réutilisable absent de `docs/design-system.md` (nouveau type de composant, nouvel état, nouvelle règle d'affichage), ajoute-le au document **dans le même commit** : c'est ce qui garde les écrans suivants homogènes.
-2. Commite au format des Règles communes (`.claude/shared/common-rules.md`) : Conventional Commits, scope = identifiant du PRD, pied `Refs <ID-LINEAR>`, en anglais, **sans aucune ligne d'attribution**. Ce commit est le seul de l'écran : appelé par `/implement` (MODE B ou C), c'est toi qui commites, et `/implement` ne refait pas de commit derrière toi.
+2. Commite au format des Règles de livraison (`.claude/shared/common-rules.md`) : Conventional Commits, scope = identifiant du PRD, pied `Refs <ID-LINEAR>`, en anglais, **sans aucune ligne d'attribution**. Ce commit est le seul de l'écran : appelé par `/implement` (MODE B ou C), c'est toi qui commites, et `/implement` ne refait pas de commit derrière toi.
 3. Indique l'URL du chat v0 validé (elle servira dans la description de la PR).
 4. Si tu as été appelé par `/implement`, rends-lui la main. Sinon, ne pousse rien : propose à l'utilisateur de lancer la livraison (push, PR, statut Linear) selon l'Étape 5 de `/implement`.

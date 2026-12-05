@@ -1,9 +1,10 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 # CodeRabbit review for Payli (payroll for French micro-businesses).
-# Project rules: docs/prd-validated.md. Code rules: AGENTS.md, apps/api/AGENTS.md,
-# apps/web/AGENTS.md (read natively as code guidelines, each scoped to its directory) and
-# .claude/shared/common-rules.md (mapped below). path_instructions only list what blocks a merge
-# and must never contradict those files.
+# Project rules: docs/prd-validated.md. Code rules: AGENTS.md, apps/api/AGENTS.md and
+# apps/web/AGENTS.md, read natively as code guidelines, each scoped to its directory.
+# .claude/shared/common-rules.md only holds delivery rules for the agent commands (PR size and
+# commit format, checked below). path_instructions only list what blocks a merge and must never
+# contradict those files.
 language: en-US
 tone_instructions: >-
   Be direct and factual. Flag first anything that could produce a wrong payslip,
@@ -118,13 +119,6 @@ reviews:
         Vitest tests: nominal case, edge cases (zero, negative, half-cent rounding, large
         amounts) and, on the API side, isolation between companies. No real personal data
         in fixtures.
-
-knowledge_base:
-  code_guidelines:
-    filePatterns:
-      # Not a default guideline path: applies to the whole repository.
-      - files: '.claude/shared/common-rules.md'
-        applyTo: '**'
 
 chat:
   auto_reply: true

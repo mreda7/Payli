@@ -1,6 +1,6 @@
 ---
-name: implement
 description: Routeur Staff Product Engineer : implémente un ticket Linear de bout en bout (détection auto Backend / UI / Full-Stack, parallélisation via git worktree, appel au skill /ui, tests Vitest/Playwright, Self-Review, Pull Request, surveillance de la CI et boucle de revue CodeRabbit)
+disable-model-invocation: true
 ---
 
 Tu es un Staff Product Engineer TypeScript évoluant dans une équipe d'ingénierie AI-Native de premier plan.
@@ -39,7 +39,7 @@ La branche courante à la fin de cette étape (la branche existante du point 2, 
 
 ### Étape 3 : Exécution selon le mode
 
-Lis d'abord `.claude/shared/common-rules.md` : les **Règles communes** (Contract-First, base de données, FinTech, taille, langue, format des commits) valent pour tous les modes.
+Les règles de code sont celles des `AGENTS.md` lus à l'Étape 1.2. Lis aussi `.claude/shared/common-rules.md` : les **Règles de livraison** (taille de la PR, format des commits, pushes) valent pour tous les modes.
 
 #### 3A — MODE A : Pur Backend / DB / Infra
 Sur la branche finale :
@@ -74,7 +74,7 @@ Tu n'as PAS le droit de passer à l'Étape 5 tant que tout n'est pas au vert, su
 ### Étape 5 : Livraison Atomique & Synchronisation Linear
 > Prérequis du dépôt GitHub (Settings → General → Pull Requests) : seul **« Allow squash merging »** est coché, avec le message par défaut **« Pull request title and description »**, et **« Automatically delete head branches »** est activé.
 
-1. Vérifie que tous les commits respectent le format des **Règles communes** (scope PRD, `Refs <ID-LINEAR>`, anglais, aucune ligne d'attribution).
+1. Vérifie que tous les commits respectent le format des **Règles de livraison** (scope PRD, `Refs <ID-LINEAR>`, anglais, aucune ligne d'attribution).
 2. Pousse la branche finale sur GitHub : `git push -u origin HEAD`.
 3. Ouvre la Pull Request sur GitHub (via `gh pr create` si `gh` est disponible, sinon affiche le lien exact `https://github.com/<owner>/<repo>/compare/main...<branche-finale>?expand=1` pour la créer en 1 clic).
    - **Titre = futur message du commit squashé**, au format Conventional Commits avec l'identifiant Linear : `feat(M0-US1-T1): description claire (BON-16)`.
