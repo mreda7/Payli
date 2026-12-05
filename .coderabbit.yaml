@@ -1,6 +1,9 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 # CodeRabbit review for Payli (payroll for French micro-businesses).
-# Project rules: docs/prd-validated.md.
+# Project rules: docs/prd-validated.md. Code rules: AGENTS.md, apps/api/AGENTS.md,
+# apps/web/AGENTS.md (read natively as code guidelines, each scoped to its directory) and
+# .claude/shared/common-rules.md (mapped below). path_instructions only list what blocks a merge
+# and must never contradict those files.
 language: en-US
 tone_instructions: >-
   Be direct and factual. Flag first anything that could produce a wrong payslip,
@@ -91,27 +94,37 @@ reviews:
 
     - path: 'apps/api/**'
       instructions: |
-        Hono API. Blocking if:
+        Hono API. Conventions: apps/api/AGENTS.md (reference route: src/company.ts). Blocking if:
         - a query on a customer resource is not filtered by the session's companyId
           (multi-tenant isolation), including reads by id;
         - an input (json, query, param) is not validated by a Zod schema via validate();
         - a protected route does not check the user session;
-        - an error is not returned in the { error: { code, message, details? } } format.
+        - an error is not returned in the { error: { code, message, details? } } format, via
+          ApiError and a code of the contract;
+        - an outgoing call has no timeout.
         Check that an isolation test exists: one company can neither read nor modify
         another company's data.
 
     - path: 'apps/web/**'
       instructions: |
-        Next.js App Router. API calls only through the typed client (lib/api.ts), with
-        loading and error states handled. No amount is computed in the web app: it only
-        formats Cents received from the API. UI text is in French. A changed user journey
-        must have its Playwright E2E test.
+        Next.js App Router. Conventions: apps/web/AGENTS.md and docs/design-system.md. API calls
+        only from the Next server (Server Components, Server Actions) through the typed client
+        (lib/api.ts), with loading and error states handled. No amount is computed in the web
+        app: it only formats Cents received from the API. UI text is in French. A changed user
+        journey must have its Playwright E2E test.
 
     - path: '**/*.test.ts'
       instructions: |
         Vitest tests: nominal case, edge cases (zero, negative, half-cent rounding, large
         amounts) and, on the API side, isolation between companies. No real personal data
         in fixtures.
+
+knowledge_base:
+  code_guidelines:
+    filePatterns:
+      # Not a default guideline path: applies to the whole repository.
+      - files: '.claude/shared/common-rules.md'
+        applyTo: '**'
 
 chat:
   auto_reply: true

@@ -15,7 +15,7 @@ Respecte scrupuleusement ce protocole en 5 étapes. Ne saute aucune étape de v�
    - Si `$ARGUMENTS` est un identifiant Linear (ex. `BON-16`), utilise `get_issue` directement.
    - Si c'est un identifiant du PRD (ex. `[M0-US1-T1]`), retrouve l'issue avec `list_issues` (paramètre `query`) : son titre commence par cet identifiant. S'il y a zéro ou plusieurs résultats, arrête-toi et demande à l'utilisateur.
    - Note **l'identifiant officiel Linear** (ex. `BON-16`, et sa forme minuscule `bon-16`), **l'identifiant du PRD** (ex. `M0-US1-T1`) et le **`gitBranchName`**. Ce sont eux, et non `$ARGUMENTS`, qui servent pour les branches, les worktrees, les commits, la PR et la mise à jour du statut.
-2. Lis `agents.md` (ou `CLAUDE.md`) à la racine pour vérifier les conventions d'architecture du dépôt.
+2. Lis `AGENTS.md` à la racine (stack, commandes, carte des packages), puis le `AGENTS.md` de chaque dossier que le ticket touche : `apps/api/AGENTS.md` pour une route, `apps/web/AGENTS.md` pour un écran. Ne recopie pas ces règles ailleurs : renvoie vers ces fichiers.
 3. Si le ticket utilise des librairies externes (Drizzle, Hono, Next.js, Better-Auth, TanStack Query, Playwright, Sentry), interroge le MCP `context7` pour utiliser les APIs et syntaxes exactes à jour.
 4. Analyse le périmètre du ticket et choisis **un seul** des 3 modes d'exécution :
    - **MODE A — Pur Backend / DB / Infra** : aucun écran utilisateur.

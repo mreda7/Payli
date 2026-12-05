@@ -46,6 +46,29 @@ export default tseslint.config(
     rules: {
       ...nextPlugin.configs.recommended.rules,
       ...nextPlugin.configs['core-web-vitals'].rules,
+      // shadcn/ui `base-nova` is built on Base UI: Radix and its `asChild` must not come back
+      // (v0 often generates them).
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['@radix-ui/*'], message: 'Use Base UI (@base-ui/react).' }] },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'JSXAttribute[name.name="asChild"]',
+          message: 'Base UI composes with the `render` prop, not `asChild`.',
+        },
+        {
+          // `no-restricted-imports` only checks static imports.
+          selector:
+            'ImportExpression:matches([source.value=/^@radix-ui[/]/], [source.quasis.0.value.cooked=/^@radix-ui[/]/])',
+          message: 'Use Base UI (@base-ui/react).',
+        },
+        {
+          selector: 'CallExpression[callee.property.name="toFixed"]',
+          message: 'Amounts are Cents from the API: format them with formatCents (lib/format.ts).',
+        },
+      ],
     },
   },
   reactHooks.configs.flat['recommended-latest'],

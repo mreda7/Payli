@@ -63,5 +63,3 @@ Thumbs.db
 next-env.d.ts
 *.tsbuildinfo
 
-# Written by `next dev` (instructions for AI agents), not part of the project.
-apps/web/AGENTS.md
