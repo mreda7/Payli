@@ -75,6 +75,17 @@ describe('describeCompanyError', () => {
     });
   });
 
+  it('keeps the global message when the whole body is invalid', () => {
+    const error = new ApiClientError(400, 'VALIDATION_ERROR', 'Invalid request', [
+      { path: [], code: 'invalid_type', message: 'Expected object' },
+    ]);
+
+    expect(describeCompanyError(error, tErrors, tCompany)).toEqual({
+      message: fr.errors.codes.VALIDATION_ERROR,
+      fields: { '': fr.errors.validation.invalid_type },
+    });
+  });
+
   it('keeps the generic message for an error that is not about a field', () => {
     const error = new ApiClientError(503, 'SERVICE_UNAVAILABLE', 'DB down');
 

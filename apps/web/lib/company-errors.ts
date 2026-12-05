@@ -86,5 +86,7 @@ export function describeCompanyError(
       if (specific) fields[key] = tCompany(specific);
     }
   }
-  return Object.keys(fields).length > 0 ? { fields } : { message, fields };
+  // An issue on the whole body (`path: []`) is stored under "" and matches no input.
+  const hasFieldError = Object.keys(fields).some((key) => key !== '');
+  return hasFieldError ? { fields } : { message, fields };
 }
