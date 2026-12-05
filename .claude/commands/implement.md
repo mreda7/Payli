@@ -66,7 +66,7 @@ Tu n'as PAS le droit de passer à l'Étape 5 tant que tout n'est pas au vert, su
 1. `pnpm typecheck` : zéro erreur.
 2. `pnpm lint` : zéro erreur.
 3. `pnpm test` (Vitest) : les tests couvrent le cas nominal, les cas limites et la sécurité multi-tenant.
-4. `pnpm test:e2e` (Playwright) dès que `apps/api` **ou** `apps/web` change (`git diff --name-only main`). Playwright démarre l'API avec `node`, en mode « strip-only », ce que ni `tsc` ni Vitest ne couvrent : une API qui ne démarre pas passe tous les autres contrôles. Sans changement dans ces dossiers, vérifie le rendu via le MCP Playwright si l'écran est concerné.
+4. `pnpm test:e2e` (Playwright) dès que `apps/api` **ou** `apps/web` change (`git diff --no-renames --name-only main` : un fichier déplacé hors de ces dossiers compte aussi). Playwright démarre l'API avec `node`, en mode « strip-only », ce que ni `tsc` ni Vitest ne couvrent : une API qui ne démarre pas passe tous les autres contrôles. Sans changement dans ces dossiers, vérifie le rendu via le MCP Playwright si l'écran est concerné.
 5. **Self-Review :** relis le `git diff main` : aucune clé API ni secret en dur, aucun `console.log` inutile, chaque requête client filtrée par `companyId`, chaque route protégée vérifiant la session utilisateur, et aucun fichier temporaire de génération `v0` commité.
 
 ---

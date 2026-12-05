@@ -19,16 +19,32 @@ set -euo pipefail
 cmd="${1:-}"; shift || true
 REVIEW_CHECK="CodeRabbit"
 
-# All checks on the PR head. `gh pr checks` exits 8 while some are pending and 1 when
-# some failed: both still print the JSON, so only an empty output is an error.
+# `gh pr checks` as a JSON array. It exits 8 while some checks are pending and 1 when
+# some failed: both still print the JSON, so the exit code alone is not an error. An
+# empty list is only accepted when gh says there are no checks (yet); any other read
+# failure returns 1 so that `wait` reports it instead of timing out.
+gh_checks() {
+  local out err rc=0
+  err=$(mktemp)
+  out=$(gh pr checks "$@" 2>"$err") || rc=$?
+  if jq -e 'type == "array"' <<<"$out" >/dev/null 2>&1; then
+    echo "$out"
+  elif grep -q 'no .*checks reported' "$err"; then
+    echo '[]'
+  else
+    cat "$err" >&2; rm -f "$err"; return 1
+  fi
+  rm -f "$err"
+  return 0
+}
+
+# All checks on the PR head.
 # required: the branch has no required checks (private repo on GitHub Free), so every
 # check counts as required unless branch protection lists some.
 checks_json() {
   local pr="$1" all req
-  all=$(gh pr checks "$pr" --json name,bucket,state,workflow,link 2>/dev/null || true)
-  [[ -n "$all" ]] || all='[]'
-  req=$(gh pr checks "$pr" --required --json name 2>/dev/null || true)
-  [[ "$req" == \[* ]] || req='[]'
+  all=$(gh_checks "$pr" --json name,bucket,state,workflow,link) || return 1
+  req=$(gh_checks "$pr" --required --json name) || return 1
   jq --argjson req "$req" --arg review "$REVIEW_CHECK" '
     ($req | map(.name)) as $names
     | map({name, workflow, bucket, state, link,
@@ -39,6 +55,23 @@ checks_json() {
            owner: (if .name == $review then "coderabbit" else "ci" end)})' <<<"$all"
 }
 
+# {head, checks} for one and the same commit: the head is read before and after the
+# checks, and the read is retried if a push landed in between.
+snapshot() {
+  local pr="$1" before after c i
+  for i in 1 2 3 4 5; do
+    before=$(gh pr view "$pr" --json headRefOid --jq .headRefOid) || return 1
+    c=$(checks_json "$pr") || return 1
+    after=$(gh pr view "$pr" --json headRefOid --jq .headRefOid) || return 1
+    if [[ "$before" == "$after" ]]; then
+      jq -n --arg sha "$after" --argjson c "$c" '{head: $sha, checks: $c}'
+      return 0
+    fi
+    sleep 5
+  done
+  return 1
+}
+
 summary() {
   jq '{total: length,
        ci: (map(select(.owner == "ci")) | group_by(.bucket)
@@ -46,16 +79,16 @@ summary() {
        failed: [.[] | select(.owner == "ci" and (.bucket == "fail" or .bucket == "cancel"))
                 | {name, run_id, job_id}],
        pending: [.[] | select(.owner == "ci" and .bucket == "pending") | .name],
-       all_required_passed: ([.[] | select(.required)] | all(.bucket == "pass"))}'
+       # An empty or CodeRabbit-only list proves nothing about CI: never a success.
+       all_required_passed: (any(.[]; .owner == "ci" and .bucket != "skipping")
+                             and ([.[] | select(.required)] | all(.bucket == "pass")))}'
 }
 
 case "$cmd" in
   checks)
-    pr="$1"
-    sha=$(gh pr view "$pr" --json headRefOid --jq .headRefOid)
-    c=$(checks_json "$pr")
-    jq -n --arg sha "$sha" --argjson c "$c" --argjson s "$(summary <<<"$c")" \
-      '{head: $sha, summary: $s, checks: $c}'
+    snap=$(snapshot "$1")
+    jq --argjson s "$(jq .checks <<<"$snap" | summary)" \
+      '{head, summary: $s, checks}' <<<"$snap"
     ;;
 
   wait)
@@ -66,9 +99,10 @@ case "$cmd" in
     pr="$1"; timeout_min="${2:-30}"
     deadline=$(( $(date +%s) + timeout_min * 60 ))
     while :; do
-      sha=$(gh pr view "$pr" --json headRefOid --jq .headRefOid)
       # Internal errors exit 1, never 3 or 8, so they cannot pass for a CI verdict.
-      c=$(checks_json "$pr") || { echo '{"error": "cannot read checks"}'; exit 1; }
+      snap=$(snapshot "$pr") || { echo '{"error": "cannot read checks"}'; exit 1; }
+      sha=$(jq -r .head <<<"$snap")
+      c=$(jq .checks <<<"$snap")
       s=$(summary <<<"$c") || { echo '{"error": "cannot summarize checks"}'; exit 1; }
       ci_count=$(jq '[.[] | select(.owner == "ci")] | length' <<<"$c")
       registered=$(gh api "repos/{owner}/{repo}/commits/$sha/check-runs" --jq .total_count) ||
