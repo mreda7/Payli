@@ -12,7 +12,6 @@ const steps = text.steps;
 async function startOnboarding(page: Page, email: string) {
   await page.goto('/signup');
   await page.getByLabel(fr.auth.signUp.name).fill('Camille Martin');
-  await page.getByLabel(fr.auth.signUp.companyName).fill('Boulangerie Martin SARL');
   await page.getByLabel(fr.auth.signUp.email).fill(email);
   await page.getByLabel(fr.auth.signUp.password, { exact: true }).fill('pain-au-levain-2026');
   await page.getByRole('button', { name: fr.auth.signUp.submit }).click();

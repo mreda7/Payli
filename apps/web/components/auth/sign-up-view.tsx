@@ -32,7 +32,6 @@ export function SignUpView({
   const t = useTranslations('auth.signUp');
   const [values, setValues] = useState<SignUpBody>({
     name: '',
-    companyName: '',
     email: '',
     password: '',
   });
@@ -70,18 +69,6 @@ export function SignUpView({
             value={values.name}
             onChange={setField('name')}
             error={fieldErrors?.name}
-          />
-          <AuthField
-            required
-            name="companyName"
-            label={t('companyName')}
-            type="text"
-            autoComplete="organization"
-            placeholder={t('companyNamePlaceholder')}
-            help={t('companyNameHelp')}
-            value={values.companyName}
-            onChange={setField('companyName')}
-            error={fieldErrors?.companyName}
           />
           <AuthField
             required

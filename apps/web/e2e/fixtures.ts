@@ -44,6 +44,7 @@ export { expect } from '@playwright/test';
  */
 export async function completeCompany(db: Sql, email: string): Promise<void> {
   await db`update companies set
+      legal_name = 'Boulangerie Martin SARL',
       siret = lpad(abs(hashtext(id::text))::text, 14, '0'), ape_code = '1071C',
       address_line1 = '12 rue de la République', postal_code = '69002', city = 'Lyon',
       at_mp_rate = 1.3, first_payroll_date = '2027-01-01'
