@@ -2,80 +2,48 @@
  * Sign-up, sign-in, sign-out and `requireAuth` through the Hono app, with the real migrations
  * and Better Auth on an empty Postgres (PGlite).
  */
-import { PGlite } from '@electric-sql/pglite';
-import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
+import { randomUUID } from 'node:crypto';
+
 import { ApiErrorBodySchema, MeResponseSchema, ValidationIssueSchema } from '@payli/contracts';
-import { schema } from '@payli/db';
-import { migrateUp, migrationsFolder, truncateAll } from '@payli/db/testing';
 import { getIsolationScope } from '@sentry/hono/node';
-import { drizzle } from 'drizzle-orm/postgres-js';
-import postgres, { type Sql } from 'postgres';
+import type { Sql } from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { createApp } from './app.ts';
-import { createAuth } from './auth.ts';
-import { TEST_SECRET } from './testing.ts';
+import {
+  BASE,
+  PASSWORD as password,
+  SESSION_COOKIE,
+  httpClient,
+  sessionCookie,
+  startTestDb,
+  type TestDb,
+} from './testing-db.ts';
 
-const BASE = 'http://localhost:3001';
-const SESSION_COOKIE = '__Secure-better-auth.session_token';
-const password = 'correct-horse-battery-staple';
-
-const pg = new PGlite();
-const server = new PGLiteSocketServer({ db: pg, host: '127.0.0.1', port: 0, maxConnections: 5 });
+let testDb: TestDb;
 let sql: Sql;
 let app: ReturnType<typeof createApp>;
+let client: ReturnType<typeof httpClient>;
 
 beforeAll(async () => {
-  await server.start();
-  sql = postgres(`postgres://postgres@${server.getServerConn()}/postgres`, {
-    max: 1,
-    onnotice: () => undefined,
-  });
-  await migrateUp(sql, migrationsFolder);
-  const db = drizzle(sql, { schema, casing: 'snake_case' });
-  const auth = createAuth({ db, secret: TEST_SECRET, baseURL: BASE });
-  app = createApp({ auth, pingDb: () => Promise.resolve() });
+  testDb = await startTestDb();
+  sql = testDb.sql;
+  app = createApp({ auth: testDb.auth, pingDb: () => Promise.resolve() });
+  client = httpClient(app);
 });
 
 afterAll(async () => {
-  await sql.end();
-  await server.stop();
-  await pg.close();
+  await testDb.stop();
 });
 
 beforeEach(async () => {
-  await truncateAll(sql);
+  await testDb.reset();
 });
 
-function post(path: string, body: unknown, headers: Record<string, string> = {}) {
-  return app.request(`${BASE}${path}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', origin: BASE, ...headers },
-    body: JSON.stringify(body),
-  });
-}
-
-function signUp(overrides: Record<string, unknown> = {}) {
-  return post('/api/auth/sign-up/email', {
-    name: 'Alice Martin',
-    email: 'alice@example.fr',
-    password,
-    companyName: 'Boulangerie Martin',
-    ...overrides,
-  });
-}
-
-/** `name=value` of the session cookie set by a response. */
-function sessionCookie(res: Response): string {
-  const cookie = res.headers.getSetCookie().find((c) => c.startsWith(`${SESSION_COOKIE}=`));
-  if (!cookie) throw new Error('No session cookie');
-  return cookie.split(';')[0] ?? '';
-}
-
-function me(cookie?: string) {
-  return app.request(`${BASE}/me`, cookie ? { headers: { cookie } } : {});
-}
+const post: ReturnType<typeof httpClient>['post'] = (...args) => client.post(...args);
+const signUp: ReturnType<typeof httpClient>['signUp'] = (...args) => client.signUp(...args);
+const me = (cookie?: string) => client.get('/me', cookie);
 
 async function errorOf(res: Response) {
   return ApiErrorBodySchema.parse(await res.json()).error;
@@ -153,13 +121,22 @@ describe('sign-up', () => {
 });
 
 describe('sign-in and sign-out', () => {
-  it('signs in and gives a session that requireAuth accepts', async () => {
-    await signUp();
+  it('signs in after sign-up: a new session, valid, for the same user and company', async () => {
+    const signUpCookie = sessionCookie(await signUp());
+    const signedUp = MeResponseSchema.parse(await (await me(signUpCookie)).json());
 
-    const res = await post('/api/auth/sign-in/email', { email: 'alice@example.fr', password });
+    const res = await client.signIn('alice@example.fr');
 
     expect(res.status).toBe(200);
-    expect((await me(sessionCookie(res))).status).toBe(200);
+    const cookie = sessionCookie(res);
+    expect(cookie).not.toBe(signUpCookie);
+    const meRes = await me(cookie);
+    expect(meRes.status).toBe(200);
+    expect(MeResponseSchema.parse(await meRes.json())).toEqual(signedUp);
+    const session = await client.get('/api/auth/get-session', cookie);
+    expect(((await session.json()) as { user: { email: string } }).user.email).toBe(
+      'alice@example.fr',
+    );
   });
 
   it('refuses a wrong password with 401 and Better Auth reason', async () => {
@@ -198,6 +175,27 @@ describe('requireAuth', () => {
 
   it('answers 401 for a forged session cookie', async () => {
     expect((await me(`${SESSION_COOKIE}=forged.value`)).status).toBe(401);
+  });
+
+  // Guard for every route added later: only /health and the auth routes are public.
+  // Hono lists app.all() endpoints and app.use() middleware alike under method ALL; middleware
+  // paths end with a wildcard, so an ALL entry without one is an endpoint, probed per method.
+  it('answers 401 without a session on every route outside the public ones', async () => {
+    const isPublic = (path: string) => path === '/health' || path.startsWith('/api/auth/');
+    const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+    const probes = new Set(
+      app.routes
+        .filter((r) => !isPublic(r.path) && !(r.method === 'ALL' && r.path.includes('*')))
+        .flatMap((r) => (r.method === 'ALL' ? methods : [r.method]).map((m) => `${m} ${r.path}`)),
+    );
+    expect(probes.has('GET /me')).toBe(true);
+
+    for (const probe of probes) {
+      const [method, path = ''] = probe.split(' ');
+      const url = `${BASE}${path.replace(/:\w+/g, randomUUID())}`;
+      const res = await app.request(url, { method, headers: { origin: BASE } });
+      expect(res.status, probe).toBe(401);
+    }
   });
 
   it('sets userId and companyId from the session, one company per user', async () => {
