@@ -1,6 +1,7 @@
 /**
  * Constraints of employees on the real migrations (PGlite). Postgres error codes: 22P02 invalid
- * enum value, 23001 restrict, 23502 not null, 23503 foreign key, 23505 unique, 23514 check.
+ * input (enum value, fractional bigint), 23001 restrict, 23502 not null, 23503 foreign key,
+ * 23505 unique, 23514 check.
  */
 import { PGlite } from '@electric-sql/pglite';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
@@ -104,6 +105,18 @@ describe('employees', () => {
     expect(row?.base_salary_cents).toBe('3000000000');
   });
 
+  it('accepts a zero salary and the largest safe integer of cents', async () => {
+    const companyId = await insertCompany();
+    await insertEmployee(employee(companyId, { base_salary_cents: 0 }));
+    await insertEmployee(
+      employee(companyId, { nir: '184022A00412345', base_salary_cents: Number.MAX_SAFE_INTEGER }),
+    );
+
+    const rows = await sql<{ base_salary_cents: string }[]>`
+      select base_salary_cents from employees order by base_salary_cents`;
+    expect(rows.map((row) => row.base_salary_cents)).toEqual(['0', '9007199254740991']);
+  });
+
   it('accepts Corsican NIRs (2A, 2B) and a PAS rate with four decimals', async () => {
     const companyId = await insertCompany();
     await insertEmployee(employee(companyId, { nir: '184022A00412345', pas_rate: '7.5000' }));
@@ -125,7 +138,11 @@ describe('employees', () => {
     ['nir', '28412_510801257', '23514'],
     ['nir', '2840222C0412345', '23514'],
     ['monthly_hours', '0', '23514'],
+    ['monthly_hours', 'NaN', '23514'],
     ['base_salary_cents', -1, '23514'],
+    ['base_salary_cents', '9007199254740992', '23514'],
+    ['base_salary_cents', '0.5', '22P02'],
+    ['base_salary_cents', '-0.5', '22P02'],
     ['pas_rate', '-0.0001', '23514'],
     ['pas_rate', '100.0001', '23514'],
     ['exit_date', '2026-01-04', '23514'],

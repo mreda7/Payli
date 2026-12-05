@@ -73,8 +73,16 @@ export const employees = pgTable(
     check('employees_first_name_not_blank', sql`${table.firstName} ~ '[^[:space:]]'`),
     check('employees_nir_format', sql`${table.nir} ~ '^[0-9]{5}(2A|2B|[0-9]{2})[0-9]{8}$'`),
     check('employees_exit_after_hire', sql`${table.exitDate} >= ${table.hireDate}`),
-    check('employees_monthly_hours_positive', sql`${table.monthlyHours} > 0`),
-    check('employees_base_salary_non_negative', sql`${table.baseSalaryCents} >= 0`),
+    // numeric accepts NaN, which Postgres sorts above every number.
+    check(
+      'employees_monthly_hours_positive',
+      sql`${table.monthlyHours} > 0 and ${table.monthlyHours} <> 'NaN'`,
+    ),
+    // Up to Number.MAX_SAFE_INTEGER: bigint mode 'number' would round anything larger.
+    check(
+      'employees_base_salary_range',
+      sql`${table.baseSalaryCents} between 0 and 9007199254740991`,
+    ),
     check('employees_pas_rate_range', sql`${table.pasRate} between 0 and 100`),
   ],
 );

@@ -1,5 +1,5 @@
 {
-  "id": "ec3f7b59-9501-480b-bcb7-b85196f2e575",
+  "id": "8e83a560-c878-4ab8-b83e-00d97f8699c3",
   "prevId": "8ce9cc55-02da-487b-a46d-257fbe41a26f",
   "version": "7",
   "dialect": "postgresql",
@@ -902,11 +902,11 @@
         },
         "employees_monthly_hours_positive": {
           "name": "employees_monthly_hours_positive",
-          "value": "\"employees\".\"monthly_hours\" > 0"
+          "value": "\"employees\".\"monthly_hours\" > 0 and \"employees\".\"monthly_hours\" <> 'NaN'"
         },
-        "employees_base_salary_non_negative": {
-          "name": "employees_base_salary_non_negative",
-          "value": "\"employees\".\"base_salary_cents\" >= 0"
+        "employees_base_salary_range": {
+          "name": "employees_base_salary_range",
+          "value": "\"employees\".\"base_salary_cents\" between 0 and 9007199254740991"
         },
         "employees_pas_rate_range": {
           "name": "employees_pas_rate_range",

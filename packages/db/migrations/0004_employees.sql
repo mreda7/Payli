@@ -27,8 +27,8 @@ CREATE TABLE "employees" (
 	CONSTRAINT "employees_first_name_not_blank" CHECK ("employees"."first_name" ~ '[^[:space:]]'),
 	CONSTRAINT "employees_nir_format" CHECK ("employees"."nir" ~ '^[0-9]{5}(2A|2B|[0-9]{2})[0-9]{8}$'),
 	CONSTRAINT "employees_exit_after_hire" CHECK ("employees"."exit_date" >= "employees"."hire_date"),
-	CONSTRAINT "employees_monthly_hours_positive" CHECK ("employees"."monthly_hours" > 0),
-	CONSTRAINT "employees_base_salary_non_negative" CHECK ("employees"."base_salary_cents" >= 0),
+	CONSTRAINT "employees_monthly_hours_positive" CHECK ("employees"."monthly_hours" > 0 and "employees"."monthly_hours" <> 'NaN'),
+	CONSTRAINT "employees_base_salary_range" CHECK ("employees"."base_salary_cents" between 0 and 9007199254740991),
 	CONSTRAINT "employees_pas_rate_range" CHECK ("employees"."pas_rate" between 0 and 100)
 );
 --> statement-breakpoint
