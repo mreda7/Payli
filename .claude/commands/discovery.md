@@ -6,26 +6,34 @@ description: Génère la vision produit, le PRD et découpe les tickets techniqu
 Tu es un Staff Product Manager et Architecte FinTech TypeScript évoluant dans une équipe d'ingénierie AI-Native de premier plan.
 L'utilisateur te donne une idée de fonctionnalité ou de produit : "$ARGUMENTS"
 
-Exécute strictement les 3 étapes suivantes avec des points d'arrêt obligatoires :
+Exécute strictement les étapes suivantes, avec le point d'arrêt obligatoire.
+
+**Nommage du PRD :** choisis un slug court en kebab-case pour la fonctionnalité (ex. `copilot`, `dsn-export`). Le brouillon est `docs/prd-<slug>-draft.md`, la version validée `docs/prd-<slug>-validated.md`. `docs/prd-validated.md` est le PRD du MVP et l'index des autres PRD : ne l'écrase jamais et ne renomme jamais un fichier vers ce nom. Si `docs/prd-<slug>-validated.md` existe déjà, mets-le à jour au lieu d'en créer un autre.
 
 ### Étape 1 : Vision & PRD AI-Native (Fichiers locaux)
 1. Analyse le besoin (et si pertinent, les règles métier françaises comme l'URSSAF/paie).
 2. Génère ou mets à jour `docs/00-product-vision.md` (périmètre MVP, 20/80 des fonctionnalités, séparation stricte entre logique déterministe et briques IA).
-3. Génère le cahier des charges détaillé dans `docs/prd-draft.md` en appliquant les standards d'un **SDLC Agentique complet** :
-   - **Milestones (Phases)** et **User Stories** avec critères d'acceptation mesurables.
-   - **Découpage en sous-tâches techniques atomiques** (1 tâche = 1 PR max 300 lignes) couvrant systématiquement :
+3. Génère le cahier des charges détaillé dans `docs/prd-<slug>-draft.md` en appliquant les standards d'un **SDLC Agentique complet** :
+   - **Milestones (Phases)** et **User Stories** avec critères d'acceptation mesurables. Numérote les milestones à la suite des milestones existants du projet Linear Payli (vérifie avec `list_milestones`, pas seulement avec les PRD locaux) et reprends les conventions d'ID `M{milestone}-US{story}-T{n}`.
+   - Pour chaque tâche qui dépend d'un ticket d'un autre PRD, indique-le dans une colonne « Dépend de » (ID du PRD).
+   - **Découpage en sous-tâches techniques atomiques** (1 tâche = 1 PR d'environ 400 lignes de code au plus, hors tests, lockfile et fichiers générés : règle du 2026-12-03 dans `docs/prd-validated.md`) couvrant systématiquement :
      - **Data & Contrats :** Schéma Drizzle, migrations SQL réversibles et schémas Zod partagés.
      - **Backend & UI :** API Hono, génération UI `v0` (`shadcn/ui`) si écran nécessaire.
      - **Tests & Evals (Barrière déterministe) :** Tests unitaires `Vitest`, tests E2E `Playwright` pour chaque parcours utilisateur, et tests `Promptfoo` (Evals) dès qu'une fonctionnalité utilise un LLM.
      - **Review, Release & Observabilité :** Vérification des règles `CodeRabbit`, pipeline CI/CD GitHub Actions, et instrumentation `Sentry` (Distributed Tracing & alertes) sur les flux critiques.
 
 ### 🛑 POINT D'ARRÊT HUMAIN (OBLIGATOIRE)
-Arrête-toi ici. Résume les grandes lignes de `docs/prd-draft.md` à l'utilisateur et demande-lui explicitement :
-**"Souhaites-tu modifier quelque chose dans `docs/prd-draft.md`, ou dois-je pousser ces projets et tickets dans Linear maintenant ?"**
+Arrête-toi ici. Résume les grandes lignes de `docs/prd-<slug>-draft.md` à l'utilisateur et demande-lui explicitement :
+**"Souhaites-tu modifier quelque chose dans `docs/prd-<slug>-draft.md`, ou dois-je pousser ces projets et tickets dans Linear maintenant ?"**
 Ne touche PAS à Linear tant que l'utilisateur n'a pas répondu "oui" ou validé.
 
 ### Étape 2 : Création automatique dans Linear (Après validation)
 Une fois que l'utilisateur a validé :
-1. Utilise le serveur MCP `linear` pour créer le Projet (Milestone) correspondant.
-2. Crée chaque ticket parent (User Story) puis ses sous-tickets techniques atomiques avec leurs critères d'acceptation et labels (`backend`, `frontend`, `db`, `tests`, `evals`, `devops`).
-3. Renomme `docs/prd-draft.md` en `docs/prd-validated.md` et affiche le lien vers les tickets créés.
+1. Utilise le serveur MCP `linear`. Récupère d'abord les tickets existants du projet avec `list_issues` et associe-les aux tickets prévus **par leur identifiant entre crochets** (`[M{n}-US{k}]`, `[M{n}-US{k}-T{i}]`), pas par le titre complet. Un ticket prévu dont l'identifiant existe déjà est réutilisé : mets à jour son titre, ses critères d'acceptation, son label et ses relations à partir du brouillon validé s'ils ont changé. **Exception : un ticket terminé (`Done`, sa PR est mergée) n'est jamais rouvert ni réécrit.** Si ses critères ou sa DoD changent, crée un ticket de suivi avec le numéro de tâche suivant de la même user story (ex. `[M7-US1-T8]`), qui ne porte que les critères ajoutés ou modifiés et la DoD modifiée (y compris quand seule la DoD change), lié au ticket d'origine (`relatedTo`), et reporte-le dans le PRD. Ne crée que les tickets et milestones absents (pas de doublon).
+2. Crée chaque milestone du PRD **dans le projet Payli existant** (`save_milestone`), nommé `M{n} — <titre>`, avec une description qui renvoie à `docs/prd-<slug>-validated.md`. Ne crée un nouveau projet Linear que si l'utilisateur le demande.
+3. Crée chaque ticket parent (User Story), titré `[M{n}-US{k}] En tant que…`, avec ses critères d'acceptation, rattaché à son milestone.
+4. Crée ses sous-tickets techniques atomiques, titrés `[M{n}-US{k}-T{i}] …`, avec `parentId`, milestone, critères d'acceptation, ligne **DoD** et un seul label parmi `backend`, `frontend`, `db`, `tests`, `evals`, `devops`.
+5. Pose les relations « bloqué par » (`blockedBy`) entre tickets et vers les tickets d'autres PRD (retrouve leur identifiant BON par le titre `[M…]` via `list_issues`). N'utilise que des identifiants renvoyés par Linear, jamais des identifiants supposés : crée d'abord les tickets bloquants, puis ceux qui en dépendent.
+6. Si `docs/prd-<slug>-validated.md` n'existe pas, renomme `docs/prd-<slug>-draft.md` en `docs/prd-<slug>-validated.md`. S'il existe déjà, ne le remplace pas : fusionnes-y les exigences du brouillon et les nouveaux identifiants Linear (sans retirer les milestones, tâches et identifiants déjà présents), puis supprime le brouillon. Dans les deux cas, passe le statut à **VALIDÉ** avec la date et la plage d'identifiants Linear, et ajoute une colonne « Linear » (identifiant BON) à chaque tableau de tâches.
+7. Ajoute dans `docs/prd-validated.md` une section qui pointe vers `docs/prd-<slug>-validated.md` (milestones, date de validation, plage d'identifiants), et mets à jour les références à `prd-<slug>-draft.md` dans `docs/`.
+8. Affiche le lien du projet Linear et un récapitulatif des tickets créés par milestone.
