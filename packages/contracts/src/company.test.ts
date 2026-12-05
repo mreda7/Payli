@@ -214,7 +214,7 @@ describe('CompanySchema', () => {
   it('describes a company just created at sign-up, before onboarding', () => {
     const company = {
       id: '5f1c6f0e-3b9a-4c2e-9d6a-1e2f3a4b5c6d',
-      legalName: 'Acme',
+      legalName: null,
       siret: null,
       apeCode: null,
       addressLine1: null,
