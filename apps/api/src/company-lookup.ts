@@ -210,12 +210,16 @@ function toResults(rawResults: unknown[], query: LookupQuery): CompanyLookupResu
 /** A Map that keeps answers for `ttlMs` and drops the least recently used past `maxEntries`. */
 class LruCache<V> {
   readonly #entries = new Map<string, { value: V; expiresAt: number }>();
+  readonly ttlMs: number;
+  readonly maxEntries: number;
+  readonly now: () => number;
 
-  constructor(
-    private readonly ttlMs: number,
-    private readonly maxEntries: number,
-    private readonly now: () => number,
-  ) {}
+  // No parameter properties: Node runs this file with type stripping only.
+  constructor(ttlMs: number, maxEntries: number, now: () => number) {
+    this.ttlMs = ttlMs;
+    this.maxEntries = maxEntries;
+    this.now = now;
+  }
 
   get(key: string): V | undefined {
     const entry = this.#entries.get(key);
@@ -241,11 +245,13 @@ const WINDOW_MS = 60_000;
 /** Fixed one-minute window per user. */
 class RateLimiter {
   readonly #windows = new Map<string, { startedAt: number; count: number }>();
+  readonly max: number;
+  readonly now: () => number;
 
-  constructor(
-    private readonly max: number,
-    private readonly now: () => number,
-  ) {}
+  constructor(max: number, now: () => number) {
+    this.max = max;
+    this.now = now;
+  }
 
   /** Counts a request; false once the user is over the limit for the current minute. */
   allow(userId: string): boolean {
