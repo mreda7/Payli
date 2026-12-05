@@ -126,6 +126,27 @@ test('la connexion ramène à la page demandée', async ({ page }) => {
   await expect(page).toHaveURL('/?vue=paie');
 });
 
+// Full journey on one account, through the UI only. No onboarding yet (M1-US1-T4): a new
+// account lands on the dashboard, which is what the post-sign-up step asserts.
+test('parcours complet : inscription, déconnexion puis reconnexion', async ({ page }) => {
+  const account = newAccount('parcours@boulangerie-martin.fr');
+  await page.goto('/signup');
+  await fillSignUp(page, account);
+  await expect(dashboardHeading(page)).toBeVisible();
+  await expect(page).toHaveURL('/');
+
+  await page.getByRole('button', { name: fr.nav.signOut }).click();
+  await expect(page).toHaveURL('/login');
+  await page.goto('/');
+  await expect(page).toHaveURL('/login');
+
+  await fillLogin(page, account.email, account.password);
+  await expect(dashboardHeading(page)).toBeVisible();
+  await expect(page).toHaveURL('/');
+  await page.reload();
+  await expect(dashboardHeading(page)).toBeVisible();
+});
+
 test('la déconnexion ferme la session et protège à nouveau le tableau de bord', async ({
   page,
 }) => {
