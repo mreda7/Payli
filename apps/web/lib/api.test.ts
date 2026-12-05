@@ -1,12 +1,12 @@
 import { createApp } from '@payli/api';
-import { offlineAuth } from '@payli/api/testing';
+import { offlineAuth, offlineDb } from '@payli/api/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiClientError, createApiClient, unwrap } from './api.ts';
 
 /** Client typé branché directement sur l'app Hono, sans serveur HTTP. */
 function clientFor(pingDb: () => Promise<void>) {
-  const app = createApp({ auth: offlineAuth(), pingDb, healthTimeoutMs: 50 });
+  const app = createApp({ auth: offlineAuth(), db: offlineDb(), pingDb, healthTimeoutMs: 50 });
   return createApiClient('http://api.test', {
     fetch: (input: RequestInfo | URL, init?: RequestInit) => app.request(input, init),
   });

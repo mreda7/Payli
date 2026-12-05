@@ -1,7 +1,7 @@
 /**
  * Tenant isolation: a session only ever reaches its own company's data, whatever the client
- * sends. No business route reads tenant data yet, so a test route stands for them, written as
- * every tenant route must be: `requireAuth`, then a query filtered on the session's `companyId`.
+ * sends. A test route stands for the routes that take a resource id, written as every tenant
+ * route must be: `requireAuth`, then a query filtered on the session's `companyId`.
  * Another company's resource then answers 404, exactly as one that does not exist.
  */
 import { randomUUID } from 'node:crypto';
@@ -41,7 +41,7 @@ function createTenantApp({ auth, db }: TestDb) {
       return c.json(company, 200);
     });
   return new Hono()
-    .route('/', createApp({ auth, pingDb: () => Promise.resolve() }))
+    .route('/', createApp({ auth, db, pingDb: () => Promise.resolve() }))
     .route('/', scoped)
     .onError(errorHandler);
 }
