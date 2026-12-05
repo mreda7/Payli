@@ -15,7 +15,7 @@ L'objectif n'est pas seulement un bel écran : c'est un écran **indiscernable d
    - Si `$ARGUMENTS` est un identifiant Linear (ex. `BON-16`), utilise `get_issue` directement.
    - Si c'est un identifiant du PRD (ex. `[M0-US1-T1]`), retrouve l'issue avec `list_issues` (paramètre `query`). S'il y a zéro ou plusieurs résultats, arrête-toi et demande à l'utilisateur.
    - Note l'**identifiant officiel Linear**, l'**identifiant du PRD** et le **`gitBranchName`**.
-2. Lis en entier `docs/design-system.md`, `apps/web/app/globals.css` et la liste des fichiers de `apps/web/components/ui/`.
+2. Lis en entier `apps/web/AGENTS.md`, `docs/design-system.md`, `apps/web/app/globals.css` et la liste des fichiers de `apps/web/components/ui/`.
    - **Vérifie que le thème est bien versionné** : `git status --short docs/design-system.md apps/web/app/globals.css`. S'ils sont modifiés ou non suivis, le thème que tu vas envoyer à v0 n'existe pas sur `main`. Signale-le à l'utilisateur et demande s'il part dans la PR du ticket ou dans un ticket dédié, avant de générer.
    - Repère aussi les écrans existants qui contournent les tokens (ex. `bg-emerald-500`) : ils devront être alignés en même temps que le thème.
 3. Lis les contrats Zod du ticket dans `packages/contracts` : ils définissent la forme exacte des données de l'écran. S'ils n'existent pas encore, arrête-toi : ils doivent être écrits avant l'UI (règle *Contract-First* de `.claude/shared/common-rules.md`).
@@ -28,11 +28,12 @@ La requête a deux parties. Écris-les dans des fichiers du dossier scratchpad d
 
 **A. `systemPrompt` (identique d'un écran à l'autre, c'est lui qui garantit l'homogénéité)**, en concaténant :
 1. Ce préambule :
-   > You are generating a screen for Payli, a French payroll SaaS for very small businesses. Follow the attached design system strictly: it overrides your own stylistic preferences. Stack: Next.js App Router, React 19, TypeScript strict, Tailwind CSS v4, shadcn/ui **style `base-nova` built on Base UI (`@base-ui/react`), not Radix**: compose with the `render` prop, never `asChild`. Use only design tokens (`bg-primary`, `text-muted-foreground`, `text-success`…), never raw Tailwind colors or arbitrary values, never `dark:` classes. Icons from `lucide-react`. The app shell (sidebar, top header) already exists: render only the page content.
-2. Le contenu intégral de `docs/design-system.md`.
-3. Le bloc `:root { … }` et `@theme inline { … }` de `globals.css`, pour que l'aperçu v0 ait les vraies couleurs.
-4. La liste des composants disponibles dans `components/ui/`.
-5. Le code des écrans de référence de l'étape 1.4, s'il y en a, précédé de « Match the structure, spacing and patterns of these existing screens: ».
+   > You are generating a screen for Payli, a French payroll SaaS for very small businesses. Follow the attached design system strictly: it overrides your own stylistic preferences. Stack: Next.js App Router, React 19, TypeScript strict, Tailwind CSS v4, shadcn/ui **style `base-nova` built on Base UI (`@base-ui/react`), not Radix**. Use only design tokens (`bg-primary`, `text-muted-foreground`, `text-success`…), never raw Tailwind colors or arbitrary values, never `dark:` classes. Icons from `lucide-react`. The app shell (sidebar, top header) already exists: render only the page content.
+2. La section `## React / Next` de `apps/web/AGENTS.md`, extraite telle quelle du fichier (de son titre jusqu'au titre `##` suivant), précédée de « Code rules of the repository: ». Ne la recopie ni ne la résume dans ce skill : c'est le fichier qui fait foi, pour v0 comme pour les agents et CodeRabbit.
+3. Le contenu intégral de `docs/design-system.md`.
+4. Le bloc `:root { … }` et `@theme inline { … }` de `globals.css`, pour que l'aperçu v0 ait les vraies couleurs.
+5. La liste des composants disponibles dans `components/ui/`.
+6. Le code des écrans de référence de l'étape 1.4, s'il y en a, précédé de « Match the structure, spacing and patterns of these existing screens: ».
 
 **B. `message` (spécifique à l'écran)**, en anglais pour le modèle, textes d'interface en français :
 - **Composant à produire :** un composant de présentation pur `<FeatureName>View` dans `components/<feature>/<feature-name>-view.tsx`, sans `fetch`, sans état serveur, sans données en dur. Toutes les données, `isLoading`, `error` et callbacks (`onSubmit`, `onSearch`, `onRowClick`…) passent par une interface `<FeatureName>ViewProps` exportée, strictement typée, dont les types de données correspondent aux contrats Zod (colle les schémas Zod concernés et les types inférés).

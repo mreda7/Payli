@@ -23,7 +23,7 @@ Toute la plomberie GitHub passe par `.claude/scripts/coderabbit.sh` (JSON compac
 
 ### Étape 0 : Contexte (une fois)
 1. `.claude/scripts/coderabbit.sh state <pr>` : branche de tête, état de la PR, statut du check CodeRabbit. Si la PR est mergée ou fermée, arrête-toi. Si tu n'es pas sur sa branche, fais `git switch <headRefName>` (ou travaille dans son worktree) puis `git pull --ff-only`.
-2. Lis `CLAUDE.md` / `agents.md`, puis les `path_instructions` de `.coderabbit.yaml` : ce sont les règles que CodeRabbit applique, donc la grille pour juger ses commentaires.
+2. Lis `AGENTS.md` à la racine et celui des dossiers touchés par la PR (`apps/api/AGENTS.md`, `apps/web/AGENTS.md`), `.claude/shared/common-rules.md`, puis les `path_instructions` de `.coderabbit.yaml` : CodeRabbit lit ces fichiers comme directives de code, ils sont donc la grille pour juger ses commentaires.
 3. Lis la PR : `gh pr view <pr> --json title,body` et `gh pr diff <pr>`. Si le titre contient un identifiant Linear (ex. `BON-16`), lis l'issue via le MCP `linear` : ses critères d'acceptation délimitent le périmètre.
 4. Note le scope du titre de la PR (ex. `M0-US1-T1`) et l'identifiant Linear : ils servent aux commits de correction.
 
