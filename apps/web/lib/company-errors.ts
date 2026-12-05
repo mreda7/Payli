@@ -16,6 +16,9 @@ export type CompanyErrorKey =
   | 'idccFormat'
   | 'postalCodeFormat'
   | 'atMpRateRange'
+  | 'atMpRateFormat'
+  | 'siretTaken'
+  | 'invalid'
   | 'headcountInvalid'
   | 'firstPayrollDateInvalid'
   | 'firstPayrollDateNotMonthStart';
@@ -62,6 +65,11 @@ const FIELD_MESSAGES: Partial<Record<string, CompanyErrorKey>> = {
   'firstPayrollDate.custom': 'firstPayrollDateNotMonthStart',
 };
 
+/** Message key of a `CompanyInputSchema` issue, from its field and Zod code. */
+export function companyErrorKey(field: string, code: string): CompanyErrorKey | undefined {
+  return FIELD_MESSAGES[`${field}.${code}`];
+}
+
 const IssuesSchema = z.array(
   z.object({ path: z.array(z.union([z.string(), z.number()])), code: z.string() }),
 );
@@ -82,11 +90,17 @@ export function describeCompanyError(
       const key = issue.path.join('.');
       if (seen.has(key)) continue;
       seen.add(key);
-      const specific = FIELD_MESSAGES[`${key}.${issue.code}`];
+      const specific = companyErrorKey(key, issue.code);
       if (specific) fields[key] = tCompany(specific);
     }
   }
   // An issue on the whole body (`path: []`) is stored under "" and matches no input.
   const hasFieldError = Object.keys(fields).some((key) => key !== '');
   return hasFieldError ? { fields } : { message, fields };
+}
+
+/** A `PUT /company` 409 on the SIRET: it belongs to another company on Payli. */
+export function isSiretConflict(error: unknown): boolean {
+  if (!(error instanceof ApiClientError) || error.status !== 409) return false;
+  return z.object({ field: z.literal('siret') }).safeParse(error.details).success;
 }

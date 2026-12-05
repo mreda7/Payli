@@ -33,9 +33,15 @@ export function isSearchableQuery(query: string): boolean {
   return query.trim().length >= COMPANY_LOOKUP_QUERY_MIN_LENGTH;
 }
 
-/** `73282932000074` → `732 829 320 00074`. */
+/**
+ * SIRET input mask: keeps the first 14 digits and groups them 3-3-3-5, as typed so far.
+ * `73282932000074` → `732 829 320 00074`, `7328293` → `732 829 3`.
+ */
 export function formatSiret(siret: string): string {
-  return `${siret.slice(0, 3)} ${siret.slice(3, 6)} ${siret.slice(6, 9)} ${siret.slice(9)}`;
+  const digits = siret.replace(/\D/g, '').slice(0, 14);
+  return [digits.slice(0, 3), digits.slice(3, 6), digits.slice(6, 9), digits.slice(9)]
+    .filter((group) => group !== '')
+    .join(' ');
 }
 
 function fold(char: string): string {
@@ -94,7 +100,7 @@ function valuesFromResult(
   const [onlyIdcc] = result.idccList;
   return {
     legalName: result.legalName ?? '',
-    siret: result.siret,
+    siret: formatSiret(result.siret),
     apeCode: result.apeCode ?? '',
     addressLine1: result.addressLine1 ?? '',
     postalCode: result.postalCode ?? '',

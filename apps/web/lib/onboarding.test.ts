@@ -39,6 +39,14 @@ describe('formatSiret', () => {
   it('groups the digits 3-3-3-5', () => {
     expect(formatSiret('73282932000074')).toBe('732 829 320 00074');
   });
+
+  it('masks a SIRET being typed, pasted or over-long', () => {
+    expect(formatSiret('7328')).toBe('732 8');
+    expect(formatSiret('732829320')).toBe('732 829 320');
+    expect(formatSiret(' 732-829.320 00074 ')).toBe('732 829 320 00074');
+    expect(formatSiret('7328293200007499')).toBe('732 829 320 00074');
+    expect(formatSiret('abc')).toBe('');
+  });
 });
 
 describe('splitMatch', () => {
@@ -71,7 +79,7 @@ describe('prefillFromLookup', () => {
     expect(values).toEqual({
       ...EMPTY_ONBOARDING_VALUES,
       legalName: 'Boulangerie Martin',
-      siret: '73282932000074',
+      siret: '732 829 320 00074',
       apeCode: '1071C',
       addressLine1: '12 rue de la Paix',
       postalCode: '75002',
@@ -94,7 +102,7 @@ describe('prefillFromLookup', () => {
     };
     const { values, prefilled } = prefillFromLookup(typed, none, bakery);
     expect(values.legalName).toBe('Martin SARL');
-    expect(values.siret).toBe('73282932000074');
+    expect(values.siret).toBe('732 829 320 00074');
     expect(values.atMpRate).toBe('1,30');
     expect(values.firstPayrollDate).toBe('2027-01-01');
     expect(prefilled.has('legalName')).toBe(false);
@@ -114,7 +122,7 @@ describe('prefillFromLookup', () => {
       replace: true,
     });
     expect(values.legalName).toBe('Plomberie Durand');
-    expect(values.siret).toBe('55210055400013');
+    expect(values.siret).toBe('552 100 554 00013');
     expect(values.addressLine1).toBe('');
     expect(values.idcc).toBe('');
     expect(prefilled.has('addressLine1')).toBe(false);
