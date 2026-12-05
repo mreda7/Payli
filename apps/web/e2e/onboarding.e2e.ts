@@ -276,11 +276,13 @@ test('annuaire indisponible : saisie manuelle jusqu’au bout, relue après rech
 }) => {
   // Another SIRET than the earlier tests of this file: the database is reset per file.
   const email = 'manuel@boulangerie-martin.fr';
-  const draftStep = async () => {
-    const rows = await db<{ step: string }[]>`
-      select d.data->>'step' as step from company_onboarding_drafts d
+  const draftPayroll = async () => {
+    const rows = await db<{ step: string; firstPayrollDate: string }[]>`
+      select d.data->>'step' as step,
+        d.data->'values'->>'firstPayrollDate' as "firstPayrollDate"
+      from company_onboarding_drafts d
       join users u on u.company_id = d.company_id where u.email = ${email}`;
-    return rows[0]?.step ?? null;
+    return rows[0] ?? null;
   };
   await startOnboarding(page, email);
   await search(page).fill('indispo');
@@ -305,11 +307,16 @@ test('annuaire indisponible : saisie manuelle jusqu’au bout, relue après rech
   await page.getByLabel(text.form.city).fill('Lyon');
   await continueButton(page).click();
   await expect(page.getByText(counter(3))).toBeVisible();
-  await expect.poll(draftStep).toBe('payroll');
+  await page.getByLabel(text.form.atMpRate).fill('1,30');
+  await page.getByLabel(text.form.firstPayrollDate).fill('2027-01-01');
+  // Values typed within a step are saved after a debounce: wait for the payroll ones.
+  await expect.poll(draftPayroll).toEqual({ step: 'payroll', firstPayrollDate: '2027-01-01' });
 
   // A reload reopens the step reached, with every value typed so far.
   await page.reload();
   await expect(page.getByText(counter(3))).toBeVisible();
+  await expect(page.getByLabel(text.form.atMpRate)).toHaveValue('1,30');
+  await expect(page.getByLabel(text.form.firstPayrollDate)).toHaveValue('2027-01-01');
   await page.getByRole('button', { name: text.form.back }).click();
   await expect(page.getByLabel(text.form.addressLine1, { exact: true })).toHaveValue(
     '12 rue de la République',
@@ -319,7 +326,12 @@ test('annuaire indisponible : saisie manuelle jusqu’au bout, relue après rech
   await expect(page.getByLabel(text.form.legalName)).toHaveValue('Boulangerie Martin SARL');
   await expect(siret).toHaveValue('441 023 860 00014');
 
-  await reachSummary(page);
+  await continueButton(page).click();
+  await continueButton(page).click();
+  await continueButton(page).click();
+  await expect(page.getByRole('heading', { level: 1, name: text.summary.title })).toBeVisible();
+  await expect(page.getByText('1,30\u00a0%')).toBeVisible();
+  await expect(page.getByText('janvier 2027')).toBeVisible();
   await page.getByRole('button', { name: text.summary.submit }).click();
   await expect(page.getByRole('heading', { level: 1, name: text.success.title })).toBeVisible();
   const [company] = await db<{ siret: string; city: string; ape_code: string }[]>`
