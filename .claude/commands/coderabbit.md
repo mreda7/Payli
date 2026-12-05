@@ -39,13 +39,15 @@ Lance `.claude/scripts/coderabbit.sh wait <pr> 30` **en arrière-plan** (`run_in
 ---
 
 ### Étape 2 : Collecter
+Note d'abord la tête de la PR (`headRefOid` de `state`) : c'est la **tête collectée**. Les constats de cette étape ne valent que pour elle.
+
 1. `.claude/scripts/coderabbit.sh threads <pr>` : fils non résolus de CodeRabbit (`thread_id`, `path`, `line`, `severity`, `title`, `agent_prompt`, `comment`, `replies`, `last_author`, `outdated`). `replies` s'arrête aux 50 premiers commentaires (`replies_truncated: true`) : lis alors la suite du fil sur GitHub via son `url`.
 2. `.claude/scripts/coderabbit.sh review <pr>` : sections *Nitpick* et *Outside diff range* de la dernière revue (elles ne créent pas de fil).
 3. `.claude/scripts/coderabbit.sh state <pr>` : `coderabbit_review` donne l'auteur, l'état et le commit de la dernière revue **de CodeRabbit**. `reviewDecision` est la décision globale de la PR (une approbation humaine compte aussi) : ne t'en sers pas pour juger CodeRabbit.
 
 L'approbation ne compte que si elle couvre la **tête actuelle** : `approved_on_head` vaut `true` quand la dernière décision de CodeRabbit est `APPROVED` **et** que son check sur la tête actuelle est terminé avec succès. Ce check prouve que la tête a été relue, même quand une revue incrémentale sans nouveau constat ne publie pas de revue sur ce commit (`coderabbit_review.commit` peut alors être plus ancien). Si le check de la tête n'est pas terminé (quelqu'un a poussé entre-temps), reviens à l'Étape 1.
 
-S'il ne reste aucun fil et aucun élément à corriger dans les sections du point 2, et que `approved_on_head` est `true`, va à l'Étape 6 (succès). Sinon, passe à l'Étape 3 : les sections *Outside diff range* et *Nitpick* se trient comme les fils, même sur une PR déjà approuvée.
+S'il ne reste aucun fil et aucun élément à corriger dans les sections du point 2, que `approved_on_head` est `true` **et** que `headRefOid` est toujours la tête collectée, va à l'Étape 6 (succès). Si la tête a changé, reviens à l'Étape 1 et recollecte. Sinon, passe à l'Étape 3 : les sections *Outside diff range* et *Nitpick* se trient comme les fils, même sur une PR déjà approuvée.
 
 Un fil `outdated: true` dont tu as déjà traité le constat attend seulement que CodeRabbit le résolve : ne le retraite pas.
 
@@ -108,7 +110,7 @@ Reviens ensuite à l'Étape 1 (tour suivant). Si le tour n'a rien poussé, aucun
 
 ### Étape 6 : Conditions d'arrêt & compte rendu
 Arrête la boucle dès que l'une de ces conditions est vraie :
-- **Succès :** `approved_on_head` est `true` (dernière décision de `coderabbitai[bot]` = `APPROVED` et check CodeRabbit réussi sur la tête actuelle), aucun fil CodeRabbit n'est ouvert et les sections *Outside diff range* / *Nitpick* sont triées. Revérifie `state` juste avant le compte rendu.
+- **Succès :** `approved_on_head` est `true` (dernière décision de `coderabbitai[bot]` = `APPROVED` et check CodeRabbit réussi sur la tête actuelle), aucun fil CodeRabbit n'est ouvert et les sections *Outside diff range* / *Nitpick* sont triées. Revérifie `state` juste avant le compte rendu : si `headRefOid` n'est plus la tête collectée, ce n'est pas un succès, reviens à l'Étape 1.
 - **5 tours** atteints sans approbation.
 - Il ne reste que des fils **Décision humaine** ou **Hors périmètre**.
 - Le check CodeRabbit se termine sans succès (`wait` code 3), ou aucune revue n'arrive après la relance de l'Étape 1.
