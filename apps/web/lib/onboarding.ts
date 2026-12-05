@@ -2,24 +2,12 @@
  * Company onboarding (M1-US1): form values and prefill from a directory result
  * (`GET /company/lookup`). Pure functions, tested in `onboarding.test.ts`.
  */
-import { COMPANY_LOOKUP_QUERY_MIN_LENGTH, type CompanyLookupResult } from '@payli/contracts';
-
-/** The onboarding form as typed, before parsing with `CompanyInputSchema`. */
-export interface OnboardingFormValues {
-  legalName: string;
-  siret: string;
-  apeCode: string;
-  addressLine1: string;
-  addressLine2: string;
-  postalCode: string;
-  city: string;
-  idcc: string;
-  /** AT/MP rate typed in percent, such as "1,30". */
-  atMpRate: string;
-  /** First day of a month, "YYYY-MM-01". */
-  firstPayrollDate: string;
-}
-export type OnboardingField = keyof OnboardingFormValues;
+import {
+  COMPANY_LOOKUP_QUERY_MIN_LENGTH,
+  type CompanyLookupResult,
+  type OnboardingField,
+  type OnboardingFormValues,
+} from '@payli/contracts';
 
 export const EMPTY_ONBOARDING_VALUES: OnboardingFormValues = {
   legalName: '',

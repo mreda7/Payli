@@ -2,3 +2,4 @@
 export * from './auth.ts';
 export * from './company.ts';
 export * from './company-history.ts';
+export * from './company-onboarding-draft.ts';

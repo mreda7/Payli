@@ -1,6 +1,6 @@
 'use client';
 
-import type { CompanyLookupResult } from '@payli/contracts';
+import type { CompanyLookupResult, OnboardingField } from '@payli/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -22,7 +22,6 @@ import {
   LOOKUP_DEBOUNCE_MS,
   MAX_LOOKUP_SUGGESTIONS,
   prefillFromLookup,
-  type OnboardingField,
 } from '@/lib/onboarding';
 import { queryKeys } from '@/lib/query-keys';
 

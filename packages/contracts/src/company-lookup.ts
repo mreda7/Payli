@@ -9,6 +9,12 @@ import { z } from 'zod';
 export const COMPANY_LOOKUP_QUERY_MIN_LENGTH = 3;
 export const COMPANY_LOOKUP_QUERY_MAX_LENGTH = 100;
 
+/**
+ * Most collective agreements (IDCC) kept per establishment. Establishments rarely declare more
+ * than a few; the onboarding draft stores this list, so both contracts share the limit.
+ */
+export const MAX_IDCC_LIST = 20;
+
 /** `GET /company/lookup` query: a name, a SIREN (9 digits) or a SIRET (14 digits). */
 export const CompanyLookupQuerySchema = z.object({
   q: z.string().trim().min(COMPANY_LOOKUP_QUERY_MIN_LENGTH).max(COMPANY_LOOKUP_QUERY_MAX_LENGTH),
@@ -39,7 +45,7 @@ export const CompanyLookupResultSchema = z.object({
     .nullable(),
   city: z.string().min(1).nullable(),
   /** Collective agreements (IDCC, 4 digits) declared for the establishment; may be empty. */
-  idccList: z.array(z.string().regex(/^\d{4}$/)),
+  idccList: z.array(z.string().regex(/^\d{4}$/)).max(MAX_IDCC_LIST),
   isHeadOffice: z.boolean(),
   /** INSEE headcount range code (`tranche_effectif_salarie`, such as `11`), null if unknown. */
   employeeRange: z.string().min(1).nullable(),
