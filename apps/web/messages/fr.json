@@ -78,8 +78,43 @@
       "emailInvalid": "Saisis une adresse e-mail valide.",
       "passwordTooShort": "8 caractères minimum.",
       "passwordTooLong": "128 caractères maximum.",
-      "emailTaken": "Un compte existe déjà avec cet e-mail.",
-      "invalidCredentials": "E-mail ou mot de passe incorrect."
+      "invalidCredentials": "E-mail ou mot de passe incorrect.",
+      "emailNotVerified": "Ton adresse e-mail n'est pas encore confirmée. On vient de t'envoyer un nouveau lien : ouvre-le pour activer ton compte."
+    },
+    "checkEmail": {
+      "title": "Vérifie ta boîte mail",
+      "description": "On a envoyé un e-mail à <b>{email}</b>. Ouvre-le pour activer ton compte.",
+      "stepLink": "Clique sur le lien de l'e-mail : il est valable 1 heure.",
+      "stepSpam": "Rien reçu ? Regarde dans tes courriers indésirables, ou renvoie le lien.",
+      "resend": "Renvoyer le lien",
+      "resending": "Envoi…",
+      "resent": "Nouveau lien envoyé à <b>{email}</b>.",
+      "changeEmail": "Modifier l'adresse e-mail",
+      "alreadyConfirmed": "Adresse déjà confirmée ?",
+      "logIn": "Se connecter"
+    },
+    "verifyEmail": {
+      "metadataTitle": "Confirmation de l'adresse e-mail · Payli",
+      "verified": {
+        "title": "Adresse confirmée",
+        "description": "Ton compte est activé. Connecte-toi pour préparer ta première paie."
+      },
+      "expired": {
+        "title": "Lien expiré",
+        "description": "Ce lien n'est plus valable. Saisis ton e-mail pour en recevoir un nouveau."
+      },
+      "invalid": {
+        "title": "Lien invalide",
+        "description": "Ce lien est incomplet ou n'est pas valide. Saisis ton e-mail pour en recevoir un nouveau."
+      },
+      "email": "E-mail",
+      "emailPlaceholder": "camille@boulangerie-martin.fr",
+      "submit": "Recevoir un nouveau lien",
+      "submitting": "Envoi…",
+      "sent": "Si cette adresse attend une confirmation, un nouveau lien vient de lui être envoyé. Pense à regarder tes courriers indésirables.",
+      "logIn": "Se connecter",
+      "noAccount": "Pas encore de compte ?",
+      "signUp": "Créer un compte"
     }
   },
   "errors": {

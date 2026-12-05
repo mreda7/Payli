@@ -1,11 +1,18 @@
 'use server';
 
 /**
- * Sign-up, log-in and log-out, run on the Next server: the browser never calls the API directly.
- * The API (Better Auth) validates the body; its session cookie is set (or cleared) on the Next
- * response.
+ * Sign-up, email verification, log-in and log-out, run on the Next server: the browser never calls
+ * the API directly. The API (Better Auth) validates the body; its session cookie is set (or
+ * cleared) on the Next response. Sign-up and resend open no session: they answer the same
+ * whatever the address, and the link sent by email verifies it.
  */
-import type { ApiErrorCode, SignInBody, SignUpBody } from '@payli/contracts';
+import {
+  AuthErrorReason,
+  type ApiErrorCode,
+  type ResendVerificationBody,
+  type SignInBody,
+  type SignUpBody,
+} from '@payli/contracts';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
@@ -46,6 +53,27 @@ function authClient(headers: Record<string, string> = {}) {
 
 export async function signUp(body: SignUpBody): Promise<AuthActionResult> {
   return settle(await authClient().api.auth['sign-up'].email.$post({ json: body }));
+}
+
+export async function resendVerification(body: ResendVerificationBody): Promise<AuthActionResult> {
+  return settle(await authClient().api.auth['send-verification-email'].$post({ json: body }));
+}
+
+export type VerifyEmailResult = 'verified' | 'expired' | 'invalid';
+
+/**
+ * Verifies the token of the email link, for the `/verify-email` page. Another failure than a bad
+ * token (API down, 5xx) is thrown, for the error page.
+ */
+export async function verifyEmail(token: string): Promise<VerifyEmailResult> {
+  try {
+    await unwrap(await authClient().api.auth['verify-email'].$get({ query: { token } }));
+    return 'verified';
+  } catch (error) {
+    if (!(error instanceof ApiClientError) || error.status >= 500) throw error;
+    const reason = (error.details as { reason?: unknown } | undefined)?.reason;
+    return reason === AuthErrorReason.TOKEN_EXPIRED ? 'expired' : 'invalid';
+  }
 }
 
 export async function signIn(body: SignInBody): Promise<AuthActionResult> {

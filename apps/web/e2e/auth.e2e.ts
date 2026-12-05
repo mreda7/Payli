@@ -1,11 +1,15 @@
 import type { Page } from '@playwright/test';
 
 import fr from '../messages/fr.json' with { type: 'json' };
+import { emailsTo, verificationLink } from './email';
 import { expect, test } from './fixtures';
 
 const signUpText = fr.auth.signUp;
 const loginText = fr.auth.login;
+const checkEmailText = fr.auth.checkEmail;
+const verifyText = fr.auth.verifyEmail;
 const errors = fr.auth.errors;
+const SESSION_COOKIE = '__Secure-better-auth.session_token';
 
 // Each test opens its own account (unique email): no test depends on another one, even when
 // Playwright restarts the worker after a failure.
@@ -33,21 +37,28 @@ async function fillLogin(page: Page, email: string, password: string) {
   await page.getByRole('button', { name: loginText.submit }).click();
 }
 
-const dashboardHeading = (page: Page) =>
-  page.getByRole('heading', { level: 1, name: fr.home.title });
+const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
+const dashboardHeading = (page: Page) => heading(page, fr.home.title);
+const verifyLogIn = (page: Page) => page.getByRole('main').getByText(verifyText.logIn);
 
-/** Signs up through the page, then drops the session cookie: the account exists, logged out. */
-async function createAccount(page: Page, account: Account) {
+/** Signs up through the page: the "check your inbox" screen shows, no session is open. */
+async function signUpThroughPage(page: Page, account: Account) {
   await page.goto('/signup');
   await fillSignUp(page, account);
-  await expect(dashboardHeading(page)).toBeVisible();
-  await page.context().clearCookies();
+  await expect(heading(page, checkEmailText.title)).toBeVisible();
+}
+
+/** Signs up, then opens the link of the verification email: the account exists, logged out. */
+async function createAccount(page: Page, account: Account) {
+  await signUpThroughPage(page, account);
+  await page.goto(await verificationLink(account.email));
+  await expect(heading(page, verifyText.verified.title)).toBeVisible();
 }
 
 test('sans session, une page protégée redirige vers la connexion', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveURL('/login');
-  await expect(page.getByRole('heading', { level: 1, name: loginText.title })).toBeVisible();
+  await expect(heading(page, loginText.title)).toBeVisible();
 
   await page.goto('/salaries?statut=actif');
   await expect(page).toHaveURL('/login?next=%2Fsalaries%3Fstatut%3Dactif');
@@ -83,25 +94,74 @@ test('le mot de passe peut être affiché puis masqué', async ({ page }) => {
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('l’inscription ouvre la session et mène au tableau de bord', async ({ page }) => {
-  await page.goto('/signup');
-  await fillSignUp(page, newAccount('camille@boulangerie-martin.fr'));
+test('l’inscription n’ouvre pas de session et demande d’ouvrir le lien reçu', async ({ page }) => {
+  const account = newAccount('camille@boulangerie-martin.fr');
+  await signUpThroughPage(page, account);
 
-  await expect(dashboardHeading(page)).toBeVisible();
-  await expect(page).toHaveURL('/');
-  // The session survives a reload: the cookie is set on the web origin.
-  await page.reload();
+  await expect(page.getByText(account.email, { exact: true })).toBeVisible();
+  // A link has just been sent: the next one waits, the countdown is on the button.
+  await expect(page.getByRole('button', { name: checkEmailText.resend })).toBeDisabled();
+  expect((await page.context().cookies()).map((cookie) => cookie.name)).not.toContain(
+    SESSION_COOKIE,
+  );
+  expect(await verificationLink(account.email)).toMatch(/\/verify-email\?token=/);
+
+  // Back to the form to fix the address: the values are kept.
+  await page.getByRole('button', { name: checkEmailText.changeEmail }).click();
+  await expect(page.getByLabel(signUpText.email)).toHaveValue(account.email);
+  await expect(page.getByLabel(signUpText.companyName)).toHaveValue(account.companyName);
+});
+
+test('un e-mail déjà inscrit reçoit la même réponse, et son titulaire est prévenu', async ({
+  page,
+}) => {
+  const account = newAccount('doublon@boulangerie-martin.fr');
+  await createAccount(page, account);
+
+  await signUpThroughPage(page, { ...account, name: 'Camille Bis' });
+
+  // Same screen as for a new address; the second email warns the owner, without a link.
+  await expect(page.getByText(account.email, { exact: true })).toBeVisible();
+  await expect.poll(async () => (await emailsTo(account.email)).length).toBe(2);
+  const [, warning] = await emailsTo(account.email);
+  expect(warning?.subject).toBe("Tentative d'inscription avec ton adresse e-mail");
+  expect(warning?.text).not.toContain('/verify-email');
+});
+
+test('la connexion est refusée tant que l’adresse n’est pas confirmée', async ({ page }) => {
+  const account = newAccount('attente@boulangerie-martin.fr');
+  await signUpThroughPage(page, account);
+  await page.goto('/login');
+  await fillLogin(page, account.email, account.password);
+
+  // Scoped to the page content: Next's route announcer is an alert too.
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText(errors.emailNotVerified);
+  await expect(page).toHaveURL('/login');
+
+  // The refused log-in sent a new link: it confirms the address, then log-in works.
+  await page.goto(await verificationLink(account.email, 2));
+  await expect(heading(page, verifyText.verified.title)).toBeVisible();
+  await verifyLogIn(page).click();
+  await expect(page).toHaveURL('/login');
+  await fillLogin(page, account.email, account.password);
   await expect(dashboardHeading(page)).toBeVisible();
 });
 
-test('un e-mail déjà inscrit est signalé sous le champ e-mail', async ({ page }) => {
-  const account = newAccount('doublon@boulangerie-martin.fr');
-  await createAccount(page, account);
-  await page.goto('/signup');
-  await fillSignUp(page, { ...account, name: 'Camille Bis' });
+test('un lien invalide permet d’en recevoir un nouveau', async ({ page }) => {
+  const account = newAccount('lien@boulangerie-martin.fr');
+  await signUpThroughPage(page, account);
 
-  await expect(page.getByLabel(signUpText.email)).toHaveAccessibleDescription(errors.emailTaken);
-  await expect(page).toHaveURL('/signup');
+  await page.goto('/verify-email?token=lien-abime');
+  await expect(heading(page, verifyText.invalid.title)).toBeVisible();
+  await page.getByRole('button', { name: verifyText.submit }).click();
+  await expect(page.getByLabel(verifyText.email)).toHaveAccessibleDescription(errors.emailInvalid);
+
+  await page.getByLabel(verifyText.email).fill(account.email);
+  await page.getByRole('button', { name: verifyText.submit }).click();
+  await expect(page.getByRole('main').getByText(verifyText.sent)).toBeVisible();
+
+  await page.goto(await verificationLink(account.email, 2));
+  await expect(heading(page, verifyText.verified.title)).toBeVisible();
 });
 
 test('un mauvais mot de passe est refusé sans dire lequel des deux est faux', async ({ page }) => {
@@ -110,7 +170,6 @@ test('un mauvais mot de passe est refusé sans dire lequel des deux est faux', a
   await page.goto('/login');
   await fillLogin(page, account.email, 'mauvais-mot-de-passe');
 
-  // Scoped to the page content: Next's route announcer is an alert too.
   await expect(page.getByRole('main').getByRole('alert')).toHaveText(errors.invalidCredentials);
   await expect(page).toHaveURL('/login');
 });
@@ -126,12 +185,16 @@ test('la connexion ramène à la page demandée', async ({ page }) => {
   await expect(page).toHaveURL('/?vue=paie');
 });
 
-// Full journey on one account, through the UI only. No onboarding yet (M1-US1-T4): a new
-// account lands on the dashboard, which is what the post-sign-up step asserts.
-test('parcours complet : inscription, déconnexion puis reconnexion', async ({ page }) => {
+// Full journey on one account, through the UI and the email only. No onboarding yet
+// (M1-US1-T4): a confirmed account lands on the dashboard at log-in.
+test('parcours complet : inscription, confirmation, connexion, déconnexion puis reconnexion', async ({
+  page,
+}) => {
   const account = newAccount('parcours@boulangerie-martin.fr');
-  await page.goto('/signup');
-  await fillSignUp(page, account);
+  await createAccount(page, account);
+  await verifyLogIn(page).click();
+  await expect(page).toHaveURL('/login');
+  await fillLogin(page, account.email, account.password);
   await expect(dashboardHeading(page)).toBeVisible();
   await expect(page).toHaveURL('/');
 
@@ -150,19 +213,21 @@ test('parcours complet : inscription, déconnexion puis reconnexion', async ({ p
 test('la déconnexion ferme la session et protège à nouveau le tableau de bord', async ({
   page,
 }) => {
-  await page.goto('/signup');
-  await fillSignUp(page, newAccount('deconnexion@boulangerie-martin.fr'));
+  const account = newAccount('deconnexion@boulangerie-martin.fr');
+  await createAccount(page, account);
+  await page.goto('/login');
+  await fillLogin(page, account.email, account.password);
   await expect(dashboardHeading(page)).toBeVisible();
 
   const sessionCookie = (await page.context().cookies()).find(
-    (cookie) => cookie.name === '__Secure-better-auth.session_token',
+    (cookie) => cookie.name === SESSION_COOKIE,
   );
   expect(sessionCookie).toBeDefined();
 
   await page.getByRole('button', { name: fr.nav.signOut }).click();
   await expect(page).toHaveURL('/login');
   expect((await page.context().cookies()).map((cookie) => cookie.name)).not.toContain(
-    '__Secure-better-auth.session_token',
+    SESSION_COOKIE,
   );
 
   await page.goto('/');

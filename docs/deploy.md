@@ -49,6 +49,10 @@ For each project (`payli-preview`, `payli-production`):
    Containers** namespace (`fr-par`).
 2. Create an IAM application with full access to Serverless Containers and Container
    Registry **in this project only**, then an API key for it.
+3. In **Transactional Email** (`fr-par`), add the sending domain and verify it (SPF, DKIM,
+   MX records). Then create a second IAM application, with Transactional Email permissions only,
+   in this project only, and an API key for it: the API container receives this key, never the
+   deployment one.
 
 ### Neon
 
@@ -95,6 +99,9 @@ Plus, per environment or for the repository:
 | `NEON_PROJECT_ID`             | variable            | `preview`    | ID of `payli-preview`                         |
 | `DATABASE_URL`                | secret              | `production` | Direct connection string, `sslmode=verify-full` |
 | `BETTER_AUTH_SECRET`          | secret              | `preview` and `production` | Signs session cookies: `openssl rand -base64 32`, a different value per environment |
+| `SCW_TEM_SECRET_KEY`          | secret              | `preview` and `production` | Secret key of the Transactional Email API key of the project |
+| `SCW_TEM_PROJECT_ID`          | variable            | `preview` and `production` | Project ID where Transactional Email is set up |
+| `EMAIL_FROM`                  | variable            | `preview` and `production` | Sender address, on the domain verified in Transactional Email (e.g. `noreply@<domain>`) |
 | `SCW_DEFAULT_ORGANIZATION_ID` | variable            | repository   | Scaleway organization ID                      |
 | `SENTRY_DSN`                  | variable (optional) | repository   | EU DSN, as in `.env.example`                  |
 | `SENTRY_TRACES_SAMPLE_RATE`   | variable (optional) | repository   | From 0 to 1                                   |
@@ -106,6 +113,10 @@ release.
 `BETTER_AUTH_URL` is not a secret to set: `scripts/deploy/deploy.sh` gives the API its own public
 `https` URL. Without it, Better Auth infers `http://` behind Scaleway's proxy and refuses the web
 app's sign-up and log-in with a 403.
+
+`WEB_URL` is not set by hand either: `deploy.sh` gives the API the web app's URL, which the
+verification emails link to. On a first deployment, the API is updated once more after the web
+container is created.
 
 Set the secrets with `gh secret set NAME` (add `--env production` or `--env preview` for an
 environment), which reads the value without echoing it, and the variables with

@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { createApp } from './app.ts';
 import { requireAuth, type AuthEnv } from './auth.ts';
 import { ApiError, errorHandler } from './errors.ts';
-import { BASE, httpClient, sessionCookie, startTestDb, type TestDb } from './testing-db.ts';
+import { BASE, httpClient, startTestDb, type TestDb } from './testing-db.ts';
 import { validate } from './validation.ts';
 
 const CompanyResponseSchema = z.object({ id: z.uuid(), legalName: z.string() });
@@ -49,7 +49,7 @@ function createTenantApp({ auth, db }: TestDb) {
 beforeAll(async () => {
   testDb = await startTestDb();
   tenantApp = createTenantApp(testDb);
-  api = httpClient(tenantApp);
+  api = httpClient(tenantApp, testDb.outbox);
 });
 
 afterAll(async () => {
@@ -60,9 +60,9 @@ beforeEach(async () => {
   await testDb.reset();
 });
 
-/** Signs up a user with its own company: its session cookie and company id. */
+/** Signs up and verifies a user with its own company: its session cookie and company id. */
 async function tenant(email: string, companyName: string) {
-  const cookie = sessionCookie(await api.signUp({ email, companyName }));
+  const cookie = await api.signUpVerified({ email, companyName });
   const { companyId } = MeResponseSchema.parse(await (await api.get('/me', cookie)).json());
   return { cookie, companyId };
 }

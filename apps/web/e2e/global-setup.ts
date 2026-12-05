@@ -1,7 +1,9 @@
+import { rm } from 'node:fs/promises';
+
 import { migrateUp, migrationsFolder } from '@payli/db/testing';
 import postgres from 'postgres';
 
-import { E2E_DATABASE_NAME, E2E_DATABASE_URL } from './env';
+import { E2E_DATABASE_NAME, E2E_DATABASE_URL, EMAIL_OUTBOX_DIR } from './env';
 
 /** Marqueur posé sur la base à sa création : seule une base créée ici peut être vidée. */
 const MARKER = 'payli-e2e: base jetable créée par les tests E2E';
@@ -54,6 +56,9 @@ export default async function globalSetup() {
   }
 
   try {
+    // Once the lock is held: another run's emails are never deleted. Emails of a previous run
+    // would answer for this one's addresses.
+    await rm(EMAIL_OUTBOX_DIR, { recursive: true, force: true });
     await migrateUp(lock, migrationsFolder);
   } catch (error) {
     await lock.end();

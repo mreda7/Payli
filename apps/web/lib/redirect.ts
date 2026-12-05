@@ -1,7 +1,7 @@
 import type { Route } from 'next';
 
 /** Pages reachable without a session. */
-export const PUBLIC_PATHS = ['/login', '/signup'] as const;
+export const PUBLIC_PATHS = ['/login', '/signup', '/verify-email'] as const;
 
 const FALLBACK: Route = '/';
 
