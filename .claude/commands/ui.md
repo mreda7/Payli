@@ -18,7 +18,7 @@ L'objectif n'est pas seulement un bel écran : c'est un écran **indiscernable d
 2. Lis en entier `docs/design-system.md`, `apps/web/app/globals.css` et la liste des fichiers de `apps/web/components/ui/`.
    - **Vérifie que le thème est bien versionné** : `git status --short docs/design-system.md apps/web/app/globals.css`. S'ils sont modifiés ou non suivis, le thème que tu vas envoyer à v0 n'existe pas sur `main`. Signale-le à l'utilisateur et demande s'il part dans la PR du ticket ou dans un ticket dédié, avant de générer.
    - Repère aussi les écrans existants qui contournent les tokens (ex. `bg-emerald-500`) : ils devront être alignés en même temps que le thème.
-3. Lis les contrats Zod du ticket dans `packages/contracts` : ils définissent la forme exacte des données de l'écran. S'ils n'existent pas encore, arrête-toi : ils doivent être écrits avant l'UI (règle *Contract-First* de `/implement`).
+3. Lis les contrats Zod du ticket dans `packages/contracts` : ils définissent la forme exacte des données de l'écran. S'ils n'existent pas encore, arrête-toi : ils doivent être écrits avant l'UI (règle *Contract-First* de `.claude/shared/common-rules.md`).
 4. Repère **1 ou 2 écrans de référence** déjà intégrés dans `apps/web/components/` dont le pattern est le plus proche (liste, formulaire, parcours en étapes, détail). S'il n'y en a pas encore, l'écran que tu crées deviendra la référence : sois d'autant plus strict.
 
 ---
@@ -115,6 +115,6 @@ Mentionne en une ligne les écarts à la check-list qui subsistent, que tu corri
 
 ### Étape 6 : Faire vivre le design system & clôturer
 1. Si l'écran a introduit un pattern réutilisable absent de `docs/design-system.md` (nouveau type de composant, nouvel état, nouvelle règle d'affichage), ajoute-le au document **dans le même commit** : c'est ce qui garde les écrans suivants homogènes.
-2. Commite au format de `/implement` : Conventional Commits, scope = identifiant du PRD, pied `Refs <ID-LINEAR>`, en anglais, **sans aucune ligne d'attribution**. Ce commit est le seul de l'écran : appelé par `/implement` (MODE B ou C), c'est toi qui commites, et `/implement` ne refait pas de commit derrière toi.
+2. Commite au format des Règles communes (`.claude/shared/common-rules.md`) : Conventional Commits, scope = identifiant du PRD, pied `Refs <ID-LINEAR>`, en anglais, **sans aucune ligne d'attribution**. Ce commit est le seul de l'écran : appelé par `/implement` (MODE B ou C), c'est toi qui commites, et `/implement` ne refait pas de commit derrière toi.
 3. Indique l'URL du chat v0 validé (elle servira dans la description de la PR).
 4. Si tu as été appelé par `/implement`, rends-lui la main. Sinon, ne pousse rien : propose à l'utilisateur de lancer la livraison (push, PR, statut Linear) selon l'Étape 5 de `/implement`.

@@ -76,9 +76,9 @@ Règles de tri :
 ### Étape 4 : Corriger, vérifier, livrer le tour
 Si le tri ne demande **aucune modification de code** (tous les fils sont contestés, déjà corrigés ou laissés à l'utilisateur), saute cette étape : pas de commit ni de push. Va directement à l'Étape 5.
 
-1. Applique toutes les corrections du tour (Contract-First et règles de `/implement` toujours valables), puis relis ton `git diff` : chaque changement correspond à un commentaire.
-2. Vérifie : `pnpm typecheck && pnpm lint && pnpm test`, et `pnpm test:e2e` si `apps/web` a changé. Tout est au vert avant le commit.
-3. **Un seul commit par tour**, au format des Règles communes de `/implement`, en anglais :
+1. Applique toutes les corrections du tour (Règles communes de `.claude/shared/common-rules.md` toujours valables), puis relis ton `git diff` : chaque changement correspond à un commentaire.
+2. Vérifie : `pnpm typecheck && pnpm lint && pnpm test`, et `pnpm test:e2e` si `apps/api` ou `apps/web` a changé. Tout est au vert avant le commit.
+3. **Un seul commit par tour**, au format des Règles communes (`.claude/shared/common-rules.md`), en anglais :
    ```
    fix(<scope de la PR>): address CodeRabbit review (round <n>)
 
@@ -87,7 +87,7 @@ Si le tri ne demande **aucune modification de code** (tous les fils sont contest
    Refs <ID-LINEAR>
    ```
    Sans identifiant Linear (PR `chore` hors ticket), reprends le type et le scope du titre et omets `Refs`.
-4. `git push`, **une seule fois par tour** : chaque push déclenche une revue incrémentale, et plusieurs pushes rapprochés gaspillent le quota de revues.
+4. `git push`, **une seule fois par tour** : chaque push déclenche une revue incrémentale, et plusieurs pushes rapprochés gaspillent le quota de revues. Si `/ci` tourne en parallèle (appel par `/implement`) et qu'un échec CI de la tête collectée est déjà diagnostiqué, son commit `fix(…): fix failing CI (…)` peut partir dans ce même push, en commit séparé. Sinon, aucun commit CI ne s'intercale entre ta collecte et ton push (règle « Un seul écrivain » de `/ci`).
 
 ---
 

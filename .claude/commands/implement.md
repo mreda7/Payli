@@ -1,6 +1,6 @@
 ---
 name: implement
-description: Routeur Staff Product Engineer : implémente un ticket Linear de bout en bout (détection auto Backend / UI / Full-Stack, parallélisation via git worktree, appel au skill /ui, tests Vitest/Playwright, Self-Review, Pull Request et boucle de revue CodeRabbit)
+description: Routeur Staff Product Engineer : implémente un ticket Linear de bout en bout (détection auto Backend / UI / Full-Stack, parallélisation via git worktree, appel au skill /ui, tests Vitest/Playwright, Self-Review, Pull Request, surveillance de la CI et boucle de revue CodeRabbit)
 ---
 
 Tu es un Staff Product Engineer TypeScript évoluant dans une équipe d'ingénierie AI-Native de premier plan.
@@ -22,6 +22,7 @@ Respecte scrupuleusement ce protocole en 5 étapes. Ne saute aucune étape de v�
    - **MODE B — Pur UI / Frontend** : aucune nouvelle route API ni migration DB (les routes et contrats nécessaires existent déjà).
    - **MODE C — Full-Stack (Backend + UI)** : nouvelles routes et/ou migration **et** un écran.
 5. Annonce à l'utilisateur le mode retenu en une ligne, avec la raison (ex. « MODE C : nouvelle route `POST /employees` + écran de création »). En cas de doute réel entre deux modes, demande-lui.
+6. Passe l'issue au statut **In Progress** via le MCP `linear` (`save_issue`, `state: "In Progress"`), avant de créer la branche. Ne touche pas au statut s'il est déjà de type `started` ou plus loin (In Progress, In Review, Done) : on ne fait jamais reculer une issue.
 
 ---
 
@@ -38,24 +39,7 @@ La branche courante à la fin de cette étape (la branche existante du point 2, 
 
 ### Étape 3 : Exécution selon le mode
 
-#### Règles communes à tous les modes
-- **Contract-First :** les schémas de validation **Zod** et types partagés sont définis dans `packages/contracts` **avant** toute logique backend ou UI.
-- **Base de données (`packages/db`) :** si le schéma change, modifie les tables Drizzle et génère une migration SQL réversible (`pnpm --filter @payli/db db:generate` ou script équivalent).
-- **Architecture FinTech / Paie :**
-  - Tout calcul financier ou de paie est isolé dans des fonctions pures, déterministes, manipulant des entiers (`Cents`), sans aucune logique IA.
-  - Toute requête base de données sur des ressources client DOIT filtrer par le tenant `companyId` (cf. PRD).
-- **Backend (`apps/api`) :** routes Hono typées avec `@hono/zod-validator`, protégées par `requireAuth`, instrumentation Sentry si flux critique.
-- **Taille :** garde la Pull Request atomique et lisible : environ 400 lignes de code modifiées au plus, sans compter les tests, les lockfiles ni les fichiers générés. Au-delà, justifie le dépassement dans la description de la PR. Cette règle du PRD prime sur le « ≤ 300 lignes » encore écrit dans certains tickets. Un ticket Full-Stack qui dépasse nettement cette limite doit être signalé à l'utilisateur avant de commencer.
-- **Langue :**
-  - Les commentaires du code (commentaires en ligne, JSDoc, en-têtes de fichier) sont en **anglais**.
-  - Les textes vus par l'utilisateur restent en **français** : interface, messages d'erreur affichés, bulletins PDF et libellés légaux.
-  - Ne réécris pas les commentaires français existants d'un fichier que le ticket ne touche pas pour une autre raison.
-- **Commits :** format Conventional Commits, identifiant du PRD en scope, identifiant Linear en pied de commit, en anglais, **sans aucune ligne d'attribution** (ni `Co-Authored-By`, ni mention de Claude, de l'auteur ou d'un outil) :
-  ```
-  feat(M0-US1-T1): description claire
-
-  Refs BON-16
-  ```
+Lis d'abord `.claude/shared/common-rules.md` : les **Règles communes** (Contract-First, base de données, FinTech, taille, langue, format des commits) valent pour tous les modes.
 
 #### 3A — MODE A : Pur Backend / DB / Infra
 Sur la branche finale :
@@ -73,37 +57,7 @@ Sur la branche finale :
 5. Le skill `/ui` commite lui-même (son Étape 6) : ne refais pas de commit, vérifie seulement que `git status` est propre, puis passe à l'Étape 4 (le skill ne pousse rien et n'ouvre pas de PR).
 
 #### 3C — MODE C : Full-Stack, orchestration parallèle `git worktree`
-1. **Contrat partagé, sur la branche finale :**
-   - Écris et valide les schémas Zod partagés dans `packages/contracts` (`pnpm typecheck` au vert).
-   - Commite-les seuls : `feat(<ID-PRD>): add shared contracts` + `Refs <ID-LINEAR>`. Le Backend et l'UI partagent ainsi exactement les mêmes types dès le départ.
-   - Ces contrats sont **gelés** pendant la phase parallèle : aucun des deux worktrees ne modifie `packages/contracts`. Si un changement de contrat s'avère nécessaire, interromps **les deux** côtés, même si un seul est concerné : arrête le sous-agent Backend (`TaskStop`) et suspends le travail Frontend. Commite le travail en cours de chaque worktree sur sa branche (format des **Règles communes**) pour qu'aucune modification non commitée ne bloque le rebase. Fais ensuite le changement de contrat sur la branche finale, vérifie `pnpm typecheck` et **commite-le** (`feat(<ID-PRD>): update shared contracts` + `Refs <ID-LINEAR>`) : un rebase ne voit que les commits, pas les modifications non commitées. Rebase alors les deux worktrees sur ce commit (`git -C ../payli-<id-linear>-api rebase <branche-finale>`, idem pour `-ui`) et vérifie `pnpm typecheck` dans chacun. Reprends enfin : relance le sous-agent Backend avec un prompt complet qui décrit le nouveau contrat et le travail déjà commité.
-2. **Création des 2 worktrees isolés**, depuis la branche finale (`<id-linear>` = identifiant en minuscules, ex. `bon-16`) :
-   ```bash
-   git worktree add ../payli-<id-linear>-api -b <branche-finale>-api
-   git worktree add ../payli-<id-linear>-ui -b <branche-finale>-ui
-   pnpm --dir ../payli-<id-linear>-api install --frozen-lockfile
-   pnpm --dir ../payli-<id-linear>-ui install --frozen-lockfile
-   ```
-   Copie aussi les fichiers `.env` non versionnés nécessaires (ex. `V0_API_KEY` pour le worktree UI) : un worktree ne les reçoit pas automatiquement.
-3. **Exécution parallèle :**
-   - **Agent Backend, en arrière-plan dans `../payli-<id-linear>-api` :** lance un sous-agent avec l'outil `Agent` (`general-purpose`, en arrière-plan). Il démarre sans contexte : son prompt doit contenir le chemin absolu du worktree, le nom de sa branche, le contenu complet du ticket (critères d'acceptation compris), les contrats Zod commités et toutes les **Règles communes** ci-dessus. Sa mission : schéma Drizzle et migration (`packages/db`), routes Hono (`apps/api`), règles FinTech déterministes, tests `Vitest`, puis `pnpm typecheck && pnpm lint && pnpm test` au vert et commit sur `<branche-finale>-api`. Il ne touche ni `apps/web` ni `packages/contracts`, ne pousse rien et n'ouvre pas de PR.
-   - **Agent Frontend, au premier plan dans `../payli-<id-linear>-ui` :** travaille dans ce worktree (chemins absolus, ou `cd` dedans) et invoque explicitement le Skill **`/ui <ID-LINEAR>`**, en lui précisant de rester sur la branche `<branche-finale>-ui`. Le skill génère l'interface via `v0`, ouvre l'aperçu dans le navigateur et **attend le « OK » de l'utilisateur**, puis branche les hooks TanStack Query sur les contrats Zod et écrit le test E2E Playwright. Précise-lui aussi qu'il est en **MODE C** : il n'exécute pas `pnpm test:e2e`, car Playwright démarre l'API depuis `apps/api` du même worktree, où la route backend n'existe pas encore. Ce test tourne à l'Étape 4, sur la branche finale fusionnée. Le frontend ne touche ni `apps/api`, ni `packages/db`, ni `packages/contracts`. Le skill `/ui` commite lui-même sur `<branche-finale>-ui` (son Étape 6) : vérifie seulement que `git status` y est propre.
-   - Tu seras notifié quand le sous-agent Backend aura fini : n'invente jamais son résultat et ne le relance pas entre-temps. Relis son rapport et son `git diff` avant la fusion.
-4. **Fusion & nettoyage**, une fois que l'agent Backend ET le skill `/ui` ont terminé, avec `pnpm typecheck && pnpm lint && pnpm test` au vert dans chaque worktree. Les tests E2E du parcours ne sont pas exigés ici : ils tournent après la fusion, à l'Étape 4.
-   - Reviens dans le dossier racine, sur la branche finale `<branche-finale>`.
-   - Fusionne les deux branches avec des messages au format des **Règles communes** (le message par défaut de `git merge` n'a ni scope PRD ni `Refs`) :
-     ```bash
-     git merge --no-ff <branche-finale>-api -m "chore(<ID-PRD>): merge backend work" -m "Refs <ID-LINEAR>"
-     git merge --no-ff <branche-finale>-ui -m "chore(<ID-PRD>): merge frontend work" -m "Refs <ID-LINEAR>"
-     ```
-     En cas de conflit, résous-le en respectant les contrats gelés, puis termine la fusion avec `git commit --no-edit` (le message passé par `-m` est conservé).
-   - Supprime les worktrees et branches temporaires (`-d`, pas `-D` : elles viennent d'être fusionnées) :
-     ```bash
-     git worktree remove ../payli-<id-linear>-api
-     git worktree remove ../payli-<id-linear>-ui
-     git branch -d <branche-finale>-api <branche-finale>-ui
-     ```
-   - Ces branches temporaires ne sont jamais poussées : seule la branche finale part sur GitHub.
+Lis et applique `.claude/shared/implement-mode-c.md` : contrat partagé commité seul puis gelé, worktrees `-api` (sous-agent Backend en arrière-plan) et `-ui` (skill `/ui`), puis fusion sur la branche finale et nettoyage.
 
 ---
 
@@ -112,7 +66,7 @@ Tu n'as PAS le droit de passer à l'Étape 5 tant que tout n'est pas au vert, su
 1. `pnpm typecheck` : zéro erreur.
 2. `pnpm lint` : zéro erreur.
 3. `pnpm test` (Vitest) : les tests couvrent le cas nominal, les cas limites et la sécurité multi-tenant.
-4. `pnpm test:e2e` (Playwright) si le ticket modifie un parcours utilisateur dans `apps/web` (sinon, vérifie le rendu via le MCP Playwright).
+4. `pnpm test:e2e` (Playwright) dès que `apps/api` **ou** `apps/web` change (`git diff --name-only main`). Playwright démarre l'API avec `node`, en mode « strip-only », ce que ni `tsc` ni Vitest ne couvrent : une API qui ne démarre pas passe tous les autres contrôles. Sans changement dans ces dossiers, vérifie le rendu via le MCP Playwright si l'écran est concerné.
 5. **Self-Review :** relis le `git diff main` : aucune clé API ni secret en dur, aucun `console.log` inutile, chaque requête client filtrée par `companyId`, chaque route protégée vérifiant la session utilisateur, et aucun fichier temporaire de génération `v0` commité.
 
 ---
@@ -127,5 +81,11 @@ Tu n'as PAS le droit de passer à l'Étape 5 tant que tout n'est pas au vert, su
    - **Description, en anglais** : `Closes BON-16` (l'identifiant **officiel Linear**, jamais l'identifiant du PRD), le mode d'exécution retenu, un résumé de l'architecture, des tests effectués et, si le ticket a une UI, le statut de la validation `v0` (lien d'aperçu validé ou capture). La description devient le message du commit squashé : n'y mets aucune ligne « Generated with », et vérifie avant le merge qu'aucun bloc généré par CodeRabbit (« Summary by CodeRabbit ») n'y a été ajouté.
    - **Merge** : la PR est mergée en **squash** (un seul commit sur `main`) par l'utilisateur, jamais par toi. Le dépôt supprime la branche distante automatiquement après le merge. Si l'utilisateur te demande de merger, utilise `gh pr merge --squash --delete-branch`.
 4. Utilise le MCP `linear` pour passer l'issue officielle (ex. `BON-16`) au statut **"In Review"**, puis ajoute un commentaire résumant l'implémentation, avec le lien de la PR.
-5. **Revue CodeRabbit :** invoque le Skill **`/coderabbit <numéro de la PR>`**. Il attend la revue, corrige ou conteste chaque commentaire, répond dans les fils et pousse un commit par tour, jusqu'à l'approbation de CodeRabbit (5 tours au plus). Il ne merge jamais. Les commentaires qu'il laisse à trancher font partie de ton résumé final.
-6. Présente un résumé concis de ce qui a été fait (dont le compte rendu de `/coderabbit`) et indique les éventuelles commandes manuelles à lancer (ex. `docker compose up -d`, migration DB).
+5. **CI et revue CodeRabbit, en parallèle :**
+   - Lance d'abord `.claude/scripts/ci.sh wait <pr> 30` **en arrière-plan** : il attend la fin de tous les checks de la PR (sauf `CodeRabbit`).
+   - Invoque ensuite le Skill **`/coderabbit <numéro de la PR>`**. Il attend la revue, corrige ou conteste chaque commentaire, répond dans les fils et pousse un commit par tour, jusqu'à l'approbation de CodeRabbit (5 tours au plus). Il ne merge jamais.
+   - Quand l'attente CI se termine, applique le Skill **`/ci <numéro de la PR>`** à partir de son Étape 1 avec ce résultat : diagnostic par le log, reproduction en local, un commit `fix(<scope>): fix failing CI (<job>)` par tour, 3 tours au plus, aucun test ni job désactivé.
+   - **Un seul écrivain :** jamais de commit ni de push CI pendant un tour CodeRabbit en cours. Les deux se traitent dans le même push, ou l'un après l'autre (règle détaillée dans `/ci`).
+   - Chaque push relance la CI **et** la revue : ne conclus qu'une fois la boucle terminée sur la même tête pour les deux.
+6. **La PR n'est prête** que si, sur sa tête actuelle, `ci.sh checks <pr>` donne `all_required_passed: true` **et** `coderabbit.sh state <pr>` donne `approved_on_head: true`. Sinon, dis clairement ce qui bloque.
+7. Présente un résumé concis : l'état de **chaque** check de la PR (nom et résultat, pas seulement CodeRabbit), les comptes rendus de `/ci` et `/coderabbit` (commits poussés, commentaires et jobs laissés à trancher), puis les éventuelles commandes manuelles à lancer (ex. `docker compose up -d`, migration DB).
