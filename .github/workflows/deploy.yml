@@ -161,6 +161,9 @@ jobs:
           API_IMAGE: ${{ steps.images.outputs.api }}
           WEB_IMAGE: ${{ steps.images.outputs.web }}
           BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          SCW_TEM_SECRET_KEY: ${{ secrets.SCW_TEM_SECRET_KEY }}
+          SCW_TEM_PROJECT_ID: ${{ vars.SCW_TEM_PROJECT_ID }}
+          EMAIL_FROM: ${{ vars.EMAIL_FROM }}
           SENTRY_DSN: ${{ vars.SENTRY_DSN }}
           SENTRY_RELEASE: ${{ github.sha }}
           SENTRY_TRACES_SAMPLE_RATE: ${{ vars.SENTRY_TRACES_SAMPLE_RATE }}

@@ -8,12 +8,18 @@
 #   DATABASE_URL                Postgres URL of this environment
 #   BETTER_AUTH_SECRET          signs the API's session cookies (32 characters or more)
 #   SCW_CONTAINER_NAMESPACE_ID  Serverless Containers namespace
+#   SCW_TEM_SECRET_KEY          API key sending the emails (Transactional Email only)
+#   SCW_TEM_PROJECT_ID          Scaleway project of Transactional Email
+#   EMAIL_FROM                  sender address, on a domain verified in Transactional Email
 # Optional: NAME_SUFFIX (-pr-42 for a preview), SENTRY_DSN, SENTRY_RELEASE,
 #   SENTRY_TRACES_SAMPLE_RATE.
 # Writes api_url and web_url to $GITHUB_OUTPUT when it is set.
 set -euo pipefail
 
 BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:-}
+SCW_TEM_SECRET_KEY=${SCW_TEM_SECRET_KEY:-}
+SCW_TEM_PROJECT_ID=${SCW_TEM_PROJECT_ID:-}
+EMAIL_FROM=${EMAIL_FROM:-}
 
 # Public URL of an existing container, or nothing on its first deployment.
 # Called inside $(...), where set -e does not apply: every failure returns explicitly.
@@ -60,6 +66,11 @@ if (( ${#BETTER_AUTH_SECRET} < 32 )); then
   echo "BETTER_AUTH_SECRET must be set, with at least 32 characters: see docs/deploy.md" >&2
   exit 1
 fi
+# Same for email sending: without it, the API refuses to start (sign-up would be impossible).
+if [[ -z $SCW_TEM_SECRET_KEY || -z $SCW_TEM_PROJECT_ID || -z $EMAIL_FROM ]]; then
+  echo "SCW_TEM_SECRET_KEY, SCW_TEM_PROJECT_ID and EMAIL_FROM must be set: see docs/deploy.md" >&2
+  exit 1
+fi
 
 suffix=${NAME_SUFFIX:-}
 # Scaled to zero when idle: no traffic, no cost. The first request after a pause is slower.
@@ -75,7 +86,17 @@ common=(port=8080 min-scale=0 max-scale=1 privacy=public
 # for the API, 512 MB for the web app) once a release includes scaleway-cli#6965.
 api=(image="$API_IMAGE" memory-limit-bytes=1G
   secret-environment-variables.DATABASE_URL="$DATABASE_URL"
-  secret-environment-variables.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET")
+  secret-environment-variables.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET"
+  secret-environment-variables.SCW_TEM_SECRET_KEY="$SCW_TEM_SECRET_KEY"
+  environment-variables.SCW_TEM_PROJECT_ID="$SCW_TEM_PROJECT_ID"
+  environment-variables.EMAIL_FROM="$EMAIL_FROM")
+# The verification emails link to the web app, deployed after the API. On the web app's first
+# deployment its URL is not known yet: the API, which refuses to start without WEB_URL in
+# production, gets a placeholder (a fresh environment has no user to email), then is updated
+# once more with the real URL once the web container exists.
+first_web_url=$(endpoint_of "payli-web$suffix")
+api+=(environment-variables.WEB_URL="${first_web_url:-https://web-not-deployed-yet.invalid}")
+api_count=${#api[@]}
 # Better Auth must know its public https URL: behind Scaleway's proxy it would infer http://
 # from the request and refuse, as a cross-site request, the web app's https Origin (403).
 # The URL is only known once the container exists: a first deployment updates it once more.
@@ -94,6 +115,13 @@ web_url=$(upsert "payli-web$suffix" "${common[@]}" image="$WEB_IMAGE" \
   memory-limit-bytes=1G \
   environment-variables.API_URL="$api_url")
 check "$web_url"
+
+if [[ -z $first_web_url ]]; then
+  api[api_count - 1]=environment-variables.WEB_URL="$web_url"
+  api_url=$(upsert "payli-api$suffix" "${common[@]}" "${api[@]}" \
+    environment-variables.BETTER_AUTH_URL="$api_url")
+  check "$api_url/health"
+fi
 
 echo "API: $api_url"
 echo "Web: $web_url"

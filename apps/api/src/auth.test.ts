@@ -4,13 +4,21 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { ApiErrorBodySchema, MeResponseSchema, ValidationIssueSchema } from '@payli/contracts';
+import {
+  ApiErrorBodySchema,
+  MeResponseSchema,
+  SignUpResponseSchema,
+  ValidationIssueSchema,
+  VerifyEmailResponseSchema,
+} from '@payli/contracts';
 import { getIsolationScope } from '@sentry/hono/node';
 import type { Sql } from 'postgres';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { createApp } from './app.ts';
+import { createAuth } from './auth.ts';
+import { TEST_SECRET, WEB_URL } from './testing.ts';
 import {
   BASE,
   PASSWORD as password,
@@ -18,6 +26,8 @@ import {
   httpClient,
   sessionCookie,
   startTestDb,
+  verificationToken,
+  waitForEmail,
   type TestDb,
 } from './testing-db.ts';
 
@@ -30,7 +40,7 @@ beforeAll(async () => {
   testDb = await startTestDb();
   sql = testDb.sql;
   app = createApp({ auth: testDb.auth, pingDb: () => Promise.resolve() });
-  client = httpClient(app);
+  client = httpClient(app, testDb.outbox);
 });
 
 afterAll(async () => {
@@ -43,27 +53,47 @@ beforeEach(async () => {
 
 const post: ReturnType<typeof httpClient>['post'] = (...args) => client.post(...args);
 const signUp: ReturnType<typeof httpClient>['signUp'] = (...args) => client.signUp(...args);
+const signUpVerified: ReturnType<typeof httpClient>['signUpVerified'] = (...args) =>
+  client.signUpVerified(...args);
 const me = (cookie?: string) => client.get('/me', cookie);
+const emailTo = (to: string, count?: number) => waitForEmail(testDb.outbox, to, count);
+function noSessionCookie(res: Response) {
+  expect(res.headers.getSetCookie().join()).not.toContain(SESSION_COOKIE);
+}
 
 async function errorOf(res: Response) {
   return ApiErrorBodySchema.parse(await res.json()).error;
 }
 
 describe('sign-up', () => {
-  it('creates the user and its company, and opens a session in a secure cookie', async () => {
+  it('creates the user and its company, unverified, and opens no session', async () => {
     const res = await signUp({ email: 'Alice@Example.fr', companyName: '  Boulangerie Martin ' });
 
     expect(res.status).toBe(200);
-    const cookie = res.headers.getSetCookie().find((c) => c.startsWith(`${SESSION_COOKIE}=`));
-    expect(cookie).toMatch(/; HttpOnly/i);
-    expect(cookie).toMatch(/; Secure/i);
-    expect(cookie).toMatch(/; SameSite=Lax/i);
-    const [user] = await sql<{ email: string; company_id: string }[]>`
-      select email, company_id from users`;
+    expect(SignUpResponseSchema.parse(await res.json())).toEqual({
+      status: 'verification_email_sent',
+    });
+    noSessionCookie(res);
+    const [user] = await sql<{ email: string; company_id: string; email_verified: boolean }[]>`
+      select email, company_id, email_verified from users`;
     const [company] = await sql<{ id: string; legal_name: string }[]>`
       select id, legal_name from companies`;
-    expect(user).toEqual({ email: 'alice@example.fr', company_id: company?.id });
+    expect(user).toEqual({
+      email: 'alice@example.fr',
+      company_id: company?.id,
+      email_verified: false,
+    });
     expect(company?.legal_name).toBe('Boulangerie Martin');
+  });
+
+  it('sends a verification link to the web app, valid for 1 hour', async () => {
+    await signUp();
+
+    const message = await emailTo('alice@example.fr');
+    expect(message.subject).toBe('Confirme ton adresse e-mail Payli');
+    expect(message.text).toContain(`${WEB_URL}/verify-email?token=`);
+    expect(message.text).toContain('1 heure');
+    expect(verificationToken(message)).toBeTruthy();
   });
 
   it('refuses an invalid body with one issue per field, and creates nothing', async () => {
@@ -94,42 +124,192 @@ describe('sign-up', () => {
     await signUp();
     const [victim] = await sql<{ id: string }[]>`select id from companies`;
 
-    const res = await signUp({ email: 'mallory@example.fr', companyId: victim?.id });
+    const cookie = await signUpVerified({ email: 'mallory@example.fr', companyId: victim?.id });
 
-    expect(res.status).toBe(200);
-    const body = MeResponseSchema.parse(await (await me(sessionCookie(res))).json());
+    const body = MeResponseSchema.parse(await (await me(cookie)).json());
     expect(body.companyId).not.toBe(victim?.id);
   });
 
-  // KNOWN LIMIT (BON-98), not a contract: this answer tells whether an email has an account. Hiding it
-  // needs email verification at sign-up (no email sending in M0); until then, Better Auth's
-  // rate limit (3 sign-ups per 10 s and per IP, in production) slows enumeration down. When
-  // verification lands, this test must expect the same answer as for a new email.
-  it('refuses an email already used, in any case, and creates nothing', async () => {
-    await signUp();
+  // Enumeration protection: the answer for a taken email is the one for a new email.
+  it('answers an email already used, in any case, as a new one, and creates nothing', async () => {
+    const fresh = await signUp();
+    await emailTo('alice@example.fr');
 
-    const res = await signUp({ email: 'ALICE@example.fr' });
+    const taken = await signUp({ email: 'ALICE@example.fr', companyName: 'Autre SARL' });
 
-    expect(res.status).toBe(422);
-    expect(res.headers.getSetCookie().join()).not.toContain(SESSION_COOKIE);
-    expect((await errorOf(res)).code).toBe('VALIDATION_ERROR');
+    expect(taken.status).toBe(fresh.status);
+    expect(await taken.json()).toEqual(await fresh.json());
+    noSessionCookie(taken);
     const [counts] = await sql<{ users: number; companies: number }[]>`
       select (select count(*)::int from users) as users,
              (select count(*)::int from companies) as companies`;
     expect(counts).toEqual({ users: 1, companies: 1 });
   });
+
+  it("tells a taken email's owner about the attempt, without a verification link", async () => {
+    await signUp();
+    await emailTo('alice@example.fr');
+
+    await signUp({ email: 'ALICE@example.fr' });
+
+    const message = await emailTo('alice@example.fr', 2);
+    expect(message.subject).toBe("Tentative d'inscription avec ton adresse e-mail");
+    expect(message.text).toContain(`${WEB_URL}/login`);
+    expect(message.text).not.toContain('verify-email');
+    expect(verificationToken(message)).toBeUndefined();
+  });
+
+  it('still answers 200 when the email cannot be sent', async () => {
+    const failing = createAuth({
+      db: testDb.db,
+      secret: TEST_SECRET,
+      baseURL: BASE,
+      webUrl: WEB_URL,
+      emailSender: { send: () => Promise.reject(new Error('provider down')) },
+    });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const res = await httpClient(
+        createApp({ auth: failing, pingDb: () => Promise.resolve() }),
+      ).signUp();
+
+      expect(res.status).toBe(200);
+      await vi.waitFor(() => {
+        expect(errors).toHaveBeenCalledWith('Email not sent', expect.any(Error));
+      });
+    } finally {
+      errors.mockRestore();
+    }
+  });
+});
+
+describe('email verification', () => {
+  it('refuses sign-in before verification with 403 EMAIL_NOT_VERIFIED, and sends a new link', async () => {
+    await signUp();
+    await emailTo('alice@example.fr');
+
+    const res = await client.signIn('alice@example.fr');
+
+    expect(res.status).toBe(403);
+    expect((await errorOf(res)).details).toEqual({ reason: 'EMAIL_NOT_VERIFIED' });
+    noSessionCookie(res);
+    expect(verificationToken(await emailTo('alice@example.fr', 2))).toBeTruthy();
+  });
+
+  it('refuses a wrong password on an unverified account with 401, and sends nothing', async () => {
+    await signUp();
+    await emailTo('alice@example.fr');
+
+    const res = await client.signIn('alice@example.fr', 'wrong-password');
+
+    expect(res.status).toBe(401);
+    expect((await errorOf(res)).details).toEqual({ reason: 'INVALID_EMAIL_OR_PASSWORD' });
+    // The memory sender records synchronously, before Better Auth answers.
+    expect(testDb.outbox).toHaveLength(1);
+  });
+
+  it('verifies the email with a valid token, opening no session; sign-in then works', async () => {
+    await signUp();
+    const token = verificationToken(await emailTo('alice@example.fr')) ?? '';
+
+    const res = await client.verifyEmail(token);
+
+    expect(res.status).toBe(200);
+    expect(VerifyEmailResponseSchema.parse(await res.json())).toEqual({ status: 'verified' });
+    noSessionCookie(res);
+    const [user] = await sql<{ email_verified: boolean }[]>`select email_verified from users`;
+    expect(user?.email_verified).toBe(true);
+    expect((await client.signIn('alice@example.fr')).status).toBe(200);
+  });
+
+  it('answers 200 again when the email is verified twice', async () => {
+    await signUp();
+    const token = verificationToken(await emailTo('alice@example.fr')) ?? '';
+    await client.verifyEmail(token);
+
+    const res = await client.verifyEmail(token);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: 'verified' });
+  });
+
+  it('refuses an invalid token with 401 INVALID_TOKEN', async () => {
+    const res = await client.verifyEmail('not-a-token');
+
+    expect(res.status).toBe(401);
+    expect(await errorOf(res)).toMatchObject({
+      code: 'UNAUTHORIZED',
+      details: { reason: 'INVALID_TOKEN' },
+    });
+  });
+
+  it('refuses a missing token with 400 VALIDATION_ERROR', async () => {
+    const res = await client.get('/api/auth/verify-email');
+
+    expect(res.status).toBe(400);
+    expect((await errorOf(res)).code).toBe('VALIDATION_ERROR');
+  });
+});
+
+describe('resend verification', () => {
+  const resend = async (email: string) =>
+    await post('/api/auth/send-verification-email', { email });
+
+  it('answers alike for an unknown, a verified and an unverified email; only the last gets a link', async () => {
+    await signUpVerified({ email: 'bob@example.fr', companyName: 'Bob SARL' });
+    await signUp();
+    await emailTo('alice@example.fr');
+
+    // In parallel: Better Auth answers in 500 ms at least.
+    const responses = await Promise.all(
+      ['nobody@example.fr', 'bob@example.fr', 'alice@example.fr'].map(resend),
+    );
+
+    for (const res of responses) {
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ status: 'verification_email_sent' });
+      noSessionCookie(res);
+    }
+    const resent = await emailTo('alice@example.fr', 2);
+    expect(verificationToken(resent)).toBeTruthy();
+    expect(testDb.outbox.filter((m) => m.to === 'bob@example.fr')).toHaveLength(1);
+    expect(testDb.outbox.some((m) => m.to === 'nobody@example.fr')).toBe(false);
+  });
+
+  it('sends a link that verifies the account, after the first one; sign-in then works', async () => {
+    await signUp();
+    await emailTo('alice@example.fr');
+
+    expect((await resend('alice@example.fr')).status).toBe(200);
+
+    const token = verificationToken(await emailTo('alice@example.fr', 2)) ?? '';
+    expect((await client.verifyEmail(token)).status).toBe(200);
+    expect((await client.signIn('alice@example.fr')).status).toBe(200);
+  });
+
+  it('refuses an invalid email with 400 VALIDATION_ERROR, and sends nothing', async () => {
+    const res = await resend('not-an-email');
+
+    expect(res.status).toBe(400);
+    expect((await errorOf(res)).code).toBe('VALIDATION_ERROR');
+    expect(testDb.outbox).toHaveLength(0);
+  });
 });
 
 describe('sign-in and sign-out', () => {
-  it('signs in after sign-up: a new session, valid, for the same user and company', async () => {
-    const signUpCookie = sessionCookie(await signUp());
-    const signedUp = MeResponseSchema.parse(await (await me(signUpCookie)).json());
+  it('signs in after verification: a secure session cookie, for the same user and company', async () => {
+    const firstCookie = await signUpVerified();
+    const signedUp = MeResponseSchema.parse(await (await me(firstCookie)).json());
 
     const res = await client.signIn('alice@example.fr');
 
     expect(res.status).toBe(200);
+    const setCookie = res.headers.getSetCookie().find((c) => c.startsWith(`${SESSION_COOKIE}=`));
+    expect(setCookie).toMatch(/; HttpOnly/i);
+    expect(setCookie).toMatch(/; Secure/i);
+    expect(setCookie).toMatch(/; SameSite=Lax/i);
     const cookie = sessionCookie(res);
-    expect(cookie).not.toBe(signUpCookie);
+    expect(cookie).not.toBe(firstCookie);
     const meRes = await me(cookie);
     expect(meRes.status).toBe(200);
     expect(MeResponseSchema.parse(await meRes.json())).toEqual(signedUp);
@@ -140,7 +320,7 @@ describe('sign-in and sign-out', () => {
   });
 
   it('refuses a wrong password with 401 and Better Auth reason', async () => {
-    await signUp();
+    await signUpVerified();
 
     const res = await post('/api/auth/sign-in/email', {
       email: 'alice@example.fr',
@@ -155,7 +335,7 @@ describe('sign-in and sign-out', () => {
   });
 
   it('signs out: the session cookie is cleared and no longer accepted', async () => {
-    const cookie = sessionCookie(await signUp());
+    const cookie = await signUpVerified();
 
     const res = await post('/api/auth/sign-out', {}, { cookie });
 
@@ -199,8 +379,8 @@ describe('requireAuth', () => {
   });
 
   it('sets userId and companyId from the session, one company per user', async () => {
-    const alice = sessionCookie(await signUp());
-    const bob = sessionCookie(await signUp({ email: 'bob@example.fr', companyName: 'Bob SARL' }));
+    const alice = await signUpVerified();
+    const bob = await signUpVerified({ email: 'bob@example.fr', companyName: 'Bob SARL' });
 
     const aliceMe = MeResponseSchema.parse(await (await me(alice)).json());
     const bobMe = MeResponseSchema.parse(await (await me(bob)).json());
@@ -213,7 +393,7 @@ describe('requireAuth', () => {
   });
 
   it('tags Sentry events with the companyId', async () => {
-    const cookie = sessionCookie(await signUp());
+    const cookie = await signUpVerified();
 
     const { companyId } = MeResponseSchema.parse(await (await me(cookie)).json());
 
@@ -230,7 +410,7 @@ describe('auth routes', () => {
   });
 
   it('does not expose the Better Auth endpoints that have no schema here', async () => {
-    const cookie = sessionCookie(await signUp());
+    const cookie = await signUpVerified();
 
     const res = await post('/api/auth/update-user', { name: '' }, { cookie });
 
@@ -240,7 +420,7 @@ describe('auth routes', () => {
   });
 
   it('returns the current session from get-session', async () => {
-    const cookie = sessionCookie(await signUp());
+    const cookie = await signUpVerified();
 
     const res = await app.request(`${BASE}/api/auth/get-session`, { headers: { cookie } });
 
