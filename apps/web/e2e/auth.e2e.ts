@@ -23,13 +23,13 @@ async function fillSignUp(page: Page, values: Account) {
   await page.getByLabel(signUpText.name).fill(values.name);
   await page.getByLabel(signUpText.companyName).fill(values.companyName);
   await page.getByLabel(signUpText.email).fill(values.email);
-  await page.getByLabel(signUpText.password).fill(values.password);
+  await page.getByLabel(signUpText.password, { exact: true }).fill(values.password);
   await page.getByRole('button', { name: signUpText.submit }).click();
 }
 
 async function fillLogin(page: Page, email: string, password: string) {
   await page.getByLabel(loginText.email).fill(email);
-  await page.getByLabel(loginText.password).fill(password);
+  await page.getByLabel(loginText.password, { exact: true }).fill(password);
   await page.getByRole('button', { name: loginText.submit }).click();
 }
 
@@ -59,12 +59,28 @@ test('l’inscription affiche les erreurs champ par champ', async ({ page }) => 
 
   await expect(page.getByText(errors.required)).toHaveCount(2);
   await expect(page.getByText(errors.emailInvalid)).toBeVisible();
-  await expect(page.getByLabel(signUpText.password)).toHaveAccessibleDescription(
+  await expect(page.getByLabel(signUpText.password, { exact: true })).toHaveAccessibleDescription(
     errors.passwordTooShort,
   );
   await expect(page.getByLabel(signUpText.name)).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByLabel(signUpText.email)).toHaveAttribute('aria-required', 'true');
   await expect(page).toHaveURL('/signup');
+});
+
+test('le mot de passe peut être affiché puis masqué', async ({ page }) => {
+  await page.goto('/login');
+  const password = page.getByLabel(loginText.password, { exact: true });
+  const toggle = page.getByRole('button', { name: fr.auth.field.showPassword });
+  await password.fill('pain-au-levain-2026');
+  await expect(password).toHaveAttribute('type', 'password');
+
+  await toggle.click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+  await toggle.click();
+  await expect(password).toHaveAttribute('type', 'password');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('l’inscription ouvre la session et mène au tableau de bord', async ({ page }) => {

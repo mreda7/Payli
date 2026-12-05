@@ -69,6 +69,9 @@
       "noAccount": "Pas encore de compte ?",
       "signUp": "Créer un compte"
     },
+    "field": {
+      "showPassword": "Afficher le mot de passe"
+    },
     "errors": {
       "required": "Ce champ est obligatoire.",
       "emailInvalid": "Saisis une adresse e-mail valide.",
