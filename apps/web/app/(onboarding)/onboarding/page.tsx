@@ -13,12 +13,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function OnboardingPage() {
   const api = await createSessionApiClient();
-  // The server-side draft: the onboarding resumes where it was left, on any device.
-  const [company, draft] = await Promise.all([
-    api.company.$get().then(unwrap),
-    api.company['onboarding-draft'].$get().then(unwrap),
-  ]);
-  // A complete company has nothing left to fill in here.
+  // A complete company has nothing left to fill in here, whatever the draft endpoint answers.
+  const company = await unwrap(await api.company.$get());
   if (company.onboardingComplete) redirect('/');
+  // The server-side draft: the onboarding resumes where it was left, on any device.
+  const draft = await unwrap(await api.company['onboarding-draft'].$get());
   return <OnboardingContainer initialDraft={draft} />;
 }
