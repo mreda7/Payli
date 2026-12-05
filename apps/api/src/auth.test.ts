@@ -178,19 +178,23 @@ describe('requireAuth', () => {
   });
 
   // Guard for every route added later: only /health and the auth routes are public.
+  // Hono lists app.all() endpoints and app.use() middleware alike under method ALL; middleware
+  // paths end with a wildcard, so an ALL entry without one is an endpoint, probed per method.
   it('answers 401 without a session on every route outside the public ones', async () => {
     const isPublic = (path: string) => path === '/health' || path.startsWith('/api/auth/');
-    const routes = new Map(
+    const methods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+    const probes = new Set(
       app.routes
-        .filter((r) => r.method !== 'ALL' && !isPublic(r.path))
-        .map((r) => [`${r.method} ${r.path}`, r]),
+        .filter((r) => !isPublic(r.path) && !(r.method === 'ALL' && r.path.includes('*')))
+        .flatMap((r) => (r.method === 'ALL' ? methods : [r.method]).map((m) => `${m} ${r.path}`)),
     );
-    expect(routes.has('GET /me')).toBe(true);
+    expect(probes.has('GET /me')).toBe(true);
 
-    for (const { method, path } of routes.values()) {
+    for (const probe of probes) {
+      const [method, path = ''] = probe.split(' ');
       const url = `${BASE}${path.replace(/:\w+/g, randomUUID())}`;
       const res = await app.request(url, { method, headers: { origin: BASE } });
-      expect(res.status, `${method} ${path}`).toBe(401);
+      expect(res.status, probe).toBe(401);
     }
   });
 
