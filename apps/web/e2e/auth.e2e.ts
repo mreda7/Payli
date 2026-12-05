@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import fr from '../messages/fr.json' with { type: 'json' };
-import { expect, test } from './fixtures';
+import { completeCompany, expect, test } from './fixtures';
 
 const signUpText = fr.auth.signUp;
 const loginText = fr.auth.login;
@@ -36,11 +36,17 @@ async function fillLogin(page: Page, email: string, password: string) {
 const dashboardHeading = (page: Page) =>
   page.getByRole('heading', { level: 1, name: fr.home.title });
 
+/** The first screen of the onboarding, where a company without legal data always lands. */
+async function expectOnboarding(page: Page) {
+  await expect(page).toHaveURL('/onboarding');
+  await expect(page.getByRole('combobox', { name: fr.onboarding.search.label })).toBeVisible();
+}
+
 /** Signs up through the page, then drops the session cookie: the account exists, logged out. */
 async function createAccount(page: Page, account: Account) {
   await page.goto('/signup');
   await fillSignUp(page, account);
-  await expect(dashboardHeading(page)).toBeVisible();
+  await expectOnboarding(page);
   await page.context().clearCookies();
 }
 
@@ -83,15 +89,14 @@ test('le mot de passe peut être affiché puis masqué', async ({ page }) => {
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('l’inscription ouvre la session et mène au tableau de bord', async ({ page }) => {
+test('l’inscription ouvre la session et mène à l’onboarding', async ({ page }) => {
   await page.goto('/signup');
   await fillSignUp(page, newAccount('camille@boulangerie-martin.fr'));
 
-  await expect(dashboardHeading(page)).toBeVisible();
-  await expect(page).toHaveURL('/');
+  await expectOnboarding(page);
   // The session survives a reload: the cookie is set on the web origin.
   await page.reload();
-  await expect(dashboardHeading(page)).toBeVisible();
+  await expectOnboarding(page);
 });
 
 test('un e-mail déjà inscrit est signalé sous le champ e-mail', async ({ page }) => {
@@ -115,9 +120,10 @@ test('un mauvais mot de passe est refusé sans dire lequel des deux est faux', a
   await expect(page).toHaveURL('/login');
 });
 
-test('la connexion ramène à la page demandée', async ({ page }) => {
+test('la connexion ramène à la page demandée', async ({ page, db }) => {
   const account = newAccount('retour@boulangerie-martin.fr');
   await createAccount(page, account);
+  await completeCompany(db, account.email);
   await page.goto('/?vue=paie');
   await expect(page).toHaveURL('/login?next=%2F%3Fvue%3Dpaie');
   await fillLogin(page, account.email, account.password);
@@ -126,14 +132,13 @@ test('la connexion ramène à la page demandée', async ({ page }) => {
   await expect(page).toHaveURL('/?vue=paie');
 });
 
-// Full journey on one account, through the UI only. No onboarding yet (M1-US1-T4): a new
-// account lands on the dashboard, which is what the post-sign-up step asserts.
+// Full journey on one account, through the UI only. Its company is never completed: every
+// landing is the onboarding (the onboarding E2E covers the dashboard after it).
 test('parcours complet : inscription, déconnexion puis reconnexion', async ({ page }) => {
   const account = newAccount('parcours@boulangerie-martin.fr');
   await page.goto('/signup');
   await fillSignUp(page, account);
-  await expect(dashboardHeading(page)).toBeVisible();
-  await expect(page).toHaveURL('/');
+  await expectOnboarding(page);
 
   await page.getByRole('button', { name: fr.nav.signOut }).click();
   await expect(page).toHaveURL('/login');
@@ -141,10 +146,9 @@ test('parcours complet : inscription, déconnexion puis reconnexion', async ({ p
   await expect(page).toHaveURL('/login');
 
   await fillLogin(page, account.email, account.password);
-  await expect(dashboardHeading(page)).toBeVisible();
-  await expect(page).toHaveURL('/');
+  await expectOnboarding(page);
   await page.reload();
-  await expect(dashboardHeading(page)).toBeVisible();
+  await expectOnboarding(page);
 });
 
 test('la déconnexion ferme la session et protège à nouveau le tableau de bord', async ({
@@ -152,7 +156,7 @@ test('la déconnexion ferme la session et protège à nouveau le tableau de bord
 }) => {
   await page.goto('/signup');
   await fillSignUp(page, newAccount('deconnexion@boulangerie-martin.fr'));
-  await expect(dashboardHeading(page)).toBeVisible();
+  await expectOnboarding(page);
 
   const sessionCookie = (await page.context().cookies()).find(
     (cookie) => cookie.name === '__Secure-better-auth.session_token',

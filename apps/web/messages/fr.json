@@ -221,6 +221,22 @@
       "submitting": "Enregistrement…",
       "retry": "Réessayer",
       "privacy": "Tes données restent privées et ne servent qu'à calculer ta paie."
+    },
+    "success": {
+      "title": "Ta fiche entreprise est prête",
+      "description": "{legalName} est enregistrée. Prochaine étape : tes salariés, pour préparer ta première paie.",
+      "nextSteps": "Prochaines étapes",
+      "steps": {
+        "company": "Fiche entreprise",
+        "employees": "Ajoute tes salariés",
+        "payroll": "Lance ta première paie"
+      },
+      "status": {
+        "done": "Terminé",
+        "current": "Étape en cours",
+        "upcoming": "À venir"
+      },
+      "cta": "Ajoute ton premier salarié"
     }
   }
 }

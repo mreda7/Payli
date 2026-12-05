@@ -78,7 +78,8 @@ Pas de `font-bold`, pas de `text-4xl` et plus, pas de texte en majuscules hors m
 La bibliothèque est **shadcn/ui, style `base-nova`, bâti sur Base UI** (`@base-ui/react`), pas sur Radix.
 
 - Composition par la prop **`render`**, jamais `asChild` :
-  `<SidebarMenuButton render={<Link href="/" />}>`, `<Button render={<Link href="/salaries" />}>`.
+  `<SidebarMenuButton render={<Link href="/" />}>`.
+- **Lien à l'allure de bouton** (une action qui navigue) : `<Link href="/salaries" className={buttonVariants()}>`, pas `<Button render={<Link />}>`. Avec `nativeButton={false}`, le `Button` Base UI pose `role="button"` sur le lien, que les lecteurs d'écran annoncent alors comme un bouton.
 - Importe depuis `@/components/ui/<composant>`, `cn` depuis `@/lib/utils`, les icônes depuis `lucide-react` (taille par défaut, `size-4`).
 - Composants disponibles : voir `apps/web/components/ui/`. Un composant shadcn manquant s'ajoute avec `pnpm --filter @payli/web exec shadcn add <nom>` (il sera généré en `base-nova`). Ne modifie pas les fichiers de `components/ui/` pour un besoin d'écran.
 - **Boutons :** un seul `default` (primaire) par zone ; `outline` pour les actions secondaires ; `ghost` dans les tableaux et barres d'outils ; `destructive` pour supprimer. Libellé = verbe à l'infinitif (« Clôturer la paie »).
