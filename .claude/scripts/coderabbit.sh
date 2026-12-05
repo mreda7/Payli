@@ -47,8 +47,14 @@ case "$cmd" in
     sha=$(jq -r .headRefOid <<<"$info")
     # reviewDecision is the PR-level decision (a human approval counts too):
     # coderabbit_review says what CodeRabbit itself decided last, and on which commit.
+    # approved_on_head: CodeRabbit's latest decision is an approval AND its check run on
+    # the current head completed successfully. The check run proves the head was reviewed,
+    # including an incremental review that posts no new review on that commit.
     jq --argjson st "$(status_of "$sha")" --argjson rv "$(latest_review "$pr")" \
-      '. + {coderabbit: $st, coderabbit_review: ($rv | if . == null then null else del(.body) end)}' <<<"$info"
+      '. + {coderabbit: $st,
+            coderabbit_review: ($rv | if . == null then null else del(.body) end),
+            approved_on_head: (($rv.state // "") == "APPROVED"
+                               and $st.status == "completed" and $st.conclusion == "success")}' <<<"$info"
     ;;
 
   threads)
@@ -63,6 +69,7 @@ case "$cmd" in
               nodes {
                 id isResolved isOutdated path line originalLine
                 comments(first: 50) { nodes { author { login } body createdAt url } }
+                lastComment: comments(last: 1) { nodes { author { login } } }
               }
             }
           }
@@ -79,12 +86,14 @@ case "$cmd" in
             thread_id: .id,
             path, line: (.line // .originalLine),
             outdated: .isOutdated,
+            last_author: .lastComment.nodes[0].author.login,
             url: $c[0].url,
             severity: (($b | capture("alt=\"\"></picture> (?<s>[A-Za-z]+)\\*\\*") | .s) // "unknown"),
             title: (($b | capture("\n\\*\\*(?<t>[^*<][^\n]*?)\\*\\*\n") | .t) // null),
             agent_prompt: (($b | capture("ai-agent-prompt:start[\\s\\S]*?```\\n(?<p>[\\s\\S]*?)\\n```") | .p) // null),
             comment: ($b | strip),
-            replies: [ $c[1:][] | { author: .author.login, body: (.body | strip | .[0:1500]) } ]
+            replies: [ $c[1:][] | { author: .author.login, body: (.body | strip | .[0:1500]) } ],
+            replies_truncated: (($c | length) == 50)
           } ]'
     ;;
 
@@ -132,7 +141,7 @@ case "$cmd" in
     deadline=$(( $(date +%s) + timeout_min * 60 ))
     while :; do
       pending=$("$0" threads "$pr" | jq --arg bot "$BOT_GQL" \
-        '[.[] | select((.replies | length) > 0 and (.replies | last | .author) != $bot) | .thread_id]')
+        '[.[] | select(.last_author != $bot) | .thread_id]')
       if [[ "$(jq length <<<"$pending")" == "0" ]]; then
         echo '{"pending": []}'; exit 0
       fi
