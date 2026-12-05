@@ -59,6 +59,11 @@ export default tseslint.config(
           message: 'Base UI composes with the `render` prop, not `asChild`.',
         },
         {
+          // `no-restricted-imports` only checks static imports.
+          selector: 'ImportExpression[source.value=/^@radix-ui[/]/]',
+          message: 'Use Base UI (@base-ui/react).',
+        },
+        {
           selector: 'CallExpression[callee.property.name="toFixed"]',
           message: 'Amounts are Cents from the API: format them with formatCents (lib/format.ts).',
         },
