@@ -1,21 +1,22 @@
 /**
  * Errors of the log-in and sign-up forms. Built on `describeError`, with messages specific to
- * these forms: field-by-field validation, email already used, wrong credentials.
+ * these forms: field-by-field validation, wrong credentials, email not verified yet.
  */
+import { AuthErrorReason } from '@payli/contracts';
 import { z } from 'zod';
 
 import { ApiClientError } from './api';
 import { describeError, type ErrorTranslator } from './errors';
 
-export type AuthForm = 'signUp' | 'login';
+export type AuthForm = 'signUp' | 'login' | 'resend';
 
 export type AuthErrorKey =
   | 'required'
   | 'emailInvalid'
   | 'passwordTooShort'
   | 'passwordTooLong'
-  | 'emailTaken'
-  | 'invalidCredentials';
+  | 'invalidCredentials'
+  | 'emailNotVerified';
 
 /** Translator of the `auth.errors` namespace. */
 export type AuthErrorTranslator = (key: AuthErrorKey) => string;
@@ -40,6 +41,9 @@ const FIELD_MESSAGES: Record<AuthForm, Partial<Record<string, AuthErrorKey>>> = 
     // At log-in a password is only compared: an empty one is just missing.
     'password.too_small': 'required',
     'password.too_big': 'passwordTooLong',
+  },
+  resend: {
+    'email.invalid_format': 'emailInvalid',
   },
 };
 
@@ -67,9 +71,14 @@ export function describeAuthError(
   if (form === 'login' && error.status === 401) {
     return { message: tAuth('invalidCredentials'), fields: {} };
   }
+  // 403 only once the password is right: the API has just sent a new verification link.
   const reason = ReasonSchema.safeParse(error.details);
-  if (form === 'signUp' && reason.success && reason.data.reason.startsWith('USER_ALREADY_EXISTS')) {
-    return { fields: { email: tAuth('emailTaken') } };
+  if (
+    form === 'login' &&
+    reason.success &&
+    reason.data.reason === AuthErrorReason.EMAIL_NOT_VERIFIED
+  ) {
+    return { message: tAuth('emailNotVerified'), fields: {} };
   }
 
   const issues = z

@@ -20,6 +20,8 @@ export interface SignUpViewProps {
   fieldErrors?: Partial<Record<keyof SignUpBody, string>>;
   /** Link to the log-in page. */
   loginHref: Route;
+  /** Values to start from, e.g. when coming back to fix the address. */
+  defaultValues?: SignUpBody | undefined;
 }
 
 export function SignUpView({
@@ -28,14 +30,12 @@ export function SignUpView({
   error,
   fieldErrors,
   loginHref,
+  defaultValues,
 }: SignUpViewProps) {
   const t = useTranslations('auth.signUp');
-  const [values, setValues] = useState<SignUpBody>({
-    name: '',
-    companyName: '',
-    email: '',
-    password: '',
-  });
+  const [values, setValues] = useState<SignUpBody>(
+    defaultValues ?? { name: '', companyName: '', email: '', password: '' },
+  );
 
   const setField = (key: keyof SignUpBody) => (value: string) => {
     setValues((current) => ({ ...current, [key]: value }));

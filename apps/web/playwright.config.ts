@@ -2,7 +2,14 @@ import { fileURLToPath } from 'node:url';
 
 import { defineConfig, devices } from '@playwright/test';
 
-import { API_PORT, API_URL, E2E_DATABASE_URL, WEB_PORT, WEB_URL } from './e2e/env';
+import {
+  API_PORT,
+  API_URL,
+  E2E_DATABASE_URL,
+  EMAIL_OUTBOX_DIR,
+  WEB_PORT,
+  WEB_URL,
+} from './e2e/env';
 
 const isCI = Boolean(process.env['CI']);
 
@@ -38,6 +45,9 @@ export default defineConfig({
         // Test-only value: signs the session cookies of the E2E API.
         BETTER_AUTH_SECRET: 'e2e-secret-not-for-real-use-0123456789',
         BETTER_AUTH_URL: API_URL,
+        // Emails go to files (no SCW_TEM_SECRET_KEY) and link to the E2E web app.
+        EMAIL_OUTBOX_DIR,
+        WEB_URL,
       },
       reuseExistingServer: !isCI,
       gracefulShutdown: { signal: 'SIGTERM', timeout: 2_000 },
