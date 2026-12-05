@@ -93,7 +93,10 @@
       "atMpRateRange": "Le taux AT/MP doit être compris entre 0 % et 100 %.",
       "headcountInvalid": "L'effectif doit être un nombre entier positif.",
       "firstPayrollDateInvalid": "Date invalide.",
-      "firstPayrollDateNotMonthStart": "La première paie commence le 1er du mois."
+      "firstPayrollDateNotMonthStart": "La première paie commence le 1er du mois.",
+      "atMpRateFormat": "Saisis le taux en pourcentage, par exemple 1,30.",
+      "siretTaken": "Ce SIRET est déjà utilisé par une autre entreprise sur Payli.",
+      "invalid": "Valeur invalide."
     }
   },
   "errors": {
@@ -158,6 +161,7 @@
       "identity": "Identité",
       "address": "Adresse",
       "payroll": "Paie",
+      "summary": "Récapitulatif",
       "done": "(terminé)",
       "counter": "Étape {current} sur {total}"
     },
@@ -207,6 +211,16 @@
       "fallbackName": "cette entreprise",
       "keep": "Garder mes informations",
       "confirm": "Remplacer"
+    },
+    "summary": {
+      "title": "Vérifie ta fiche entreprise",
+      "description": "Ces informations apparaîtront sur tes bulletins de paie. Tu pourras les modifier plus tard.",
+      "edit": "Modifier",
+      "notProvided": "Non renseigné",
+      "submit": "Enregistrer ma fiche",
+      "submitting": "Enregistrement…",
+      "retry": "Réessayer",
+      "privacy": "Tes données restent privées et ne servent qu'à calculer ta paie."
     }
   }
 }

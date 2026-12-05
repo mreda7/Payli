@@ -1,19 +1,17 @@
 'use client';
 
-import type { CompanyLookupResult, OnboardingField, OnboardingFormValues } from '@payli/contracts';
-import {
-  BadgeCheck,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Info,
-  Search,
-  ShieldCheck,
-} from 'lucide-react';
+import type {
+  CompanyLookupResult,
+  OnboardingField,
+  OnboardingFormValues,
+  OnboardingStep as DraftStep,
+} from '@payli/contracts';
+import { BadgeCheck, ChevronLeft, ChevronRight, Info, Search, ShieldCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useId, type ReactNode, type SubmitEvent } from 'react';
 
 import { CompanySearch, type CompanySearchStatus } from '@/components/onboarding/company-search';
+import { OnboardingStepper } from '@/components/onboarding/onboarding-stepper';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   AlertDialog,
@@ -34,7 +32,8 @@ import { cn } from '@/lib/utils';
 
 export type { CompanySearchStatus };
 
-export type OnboardingStep = 'search' | 'identity' | 'address' | 'payroll';
+/** Steps of this view; the summary has its own view. */
+export type OnboardingStep = Exclude<DraftStep, 'summary'>;
 type FormStepKey = Exclude<OnboardingStep, 'search'>;
 
 export interface OnboardingViewProps {
@@ -60,66 +59,18 @@ export interface OnboardingViewProps {
   pendingReplacement: CompanyLookupResult | null;
   onConfirmReplacement: () => void;
   onCancelReplacement: () => void;
+  /** Errors by field, already translated: shown under the field, in place of its help. */
+  errors: Partial<Record<OnboardingField, string>>;
+  onFieldBlur: (field: OnboardingField) => void;
+  /** Field to focus when the step opens (an error found after leaving it, such as a used SIRET). */
+  focusField?: OnboardingField | undefined;
   onBack: () => void;
-  onContinue: () => void;
+  /** Validates the step and goes on; returns the first invalid field, which gets the focus. */
+  onContinue: () => OnboardingField | null;
   onBackToSearch: () => void;
 }
 
-const FORM_STEPS: readonly FormStepKey[] = ['identity', 'address', 'payroll'];
-
-function Stepper({ currentIndex }: { currentIndex: number }) {
-  const t = useTranslations('onboarding.steps');
-  return (
-    <div className="flex flex-col gap-2">
-      <ol className="flex items-center gap-2" aria-label={t('progress')}>
-        {FORM_STEPS.map((key, index) => {
-          const isDone = index < currentIndex;
-          const isCurrent = index === currentIndex;
-          const isLast = index === FORM_STEPS.length - 1;
-          return (
-            <li
-              key={key}
-              className={cn('flex items-center gap-2', !isLast && 'flex-1')}
-              aria-current={isCurrent ? 'step' : undefined}
-            >
-              <span
-                className={cn(
-                  'flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums',
-                  isDone || isCurrent
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'bg-background text-muted-foreground',
-                  isCurrent && 'ring-3 ring-primary/20',
-                )}
-              >
-                {isDone ? <Check className="size-4" aria-hidden="true" /> : index + 1}
-              </span>
-              <span
-                className={cn(
-                  'sr-only text-sm sm:not-sr-only',
-                  isCurrent ? 'font-semibold text-foreground' : 'text-muted-foreground',
-                )}
-              >
-                {t(key)}
-                {isDone ? <span className="sr-only"> {t('done')}</span> : null}
-              </span>
-              {isLast ? null : (
-                <span
-                  className={cn('h-px flex-1', isDone ? 'bg-primary' : 'bg-border')}
-                  aria-hidden="true"
-                />
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      <p className="text-xs text-muted-foreground">
-        {t('counter', { current: currentIndex + 1, total: FORM_STEPS.length })}
-      </p>
-    </div>
-  );
-}
-
-function PrefilledMark() {
+export function PrefilledMark() {
   const t = useTranslations('onboarding.form');
   return (
     <span className="flex items-center gap-1 text-xs text-primary">
@@ -134,6 +85,7 @@ interface FieldShellProps {
   label: string;
   labelSuffix?: string | undefined;
   help?: string | undefined;
+  error?: string | undefined;
   isPrefilled: boolean;
   className?: string | undefined;
   children: ReactNode;
@@ -144,6 +96,7 @@ function FieldShell({
   label,
   labelSuffix,
   help,
+  error,
   isPrefilled,
   className,
   children,
@@ -160,7 +113,11 @@ function FieldShell({
         {isPrefilled ? <PrefilledMark /> : null}
       </div>
       {children}
-      {help ? (
+      {error ? (
+        <p id={`${id}-error`} className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : help ? (
         <p id={`${id}-help`} className="text-xs text-muted-foreground">
           {help}
         </p>
@@ -180,10 +137,14 @@ interface TextFieldProps {
   autoComplete: string;
   enterKeyHint: 'next' | 'done';
   suffix?: string;
+  maxLength?: number;
   className?: string;
   values: OnboardingFormValues;
   prefilledFields: ReadonlySet<OnboardingField>;
+  errors: Partial<Record<OnboardingField, string>>;
+  focusField?: OnboardingField | undefined;
   onFieldChange: (field: OnboardingField, value: string) => void;
+  onFieldBlur: (field: OnboardingField) => void;
 }
 
 function TextField({
@@ -197,19 +158,25 @@ function TextField({
   autoComplete,
   enterKeyHint,
   suffix,
+  maxLength,
   className,
   values,
   prefilledFields,
+  errors,
+  focusField,
   onFieldChange,
+  onFieldBlur,
 }: TextFieldProps) {
   const id = useId();
   const value = values[field];
+  const error = errors[field];
   return (
     <FieldShell
       id={id}
       label={label}
       labelSuffix={labelSuffix}
       help={help}
+      error={error}
       isPrefilled={prefilledFields.has(field) && value !== ''}
       className={className}
     >
@@ -222,11 +189,18 @@ function TextField({
           autoComplete={autoComplete}
           enterKeyHint={enterKeyHint}
           placeholder={placeholder}
-          aria-describedby={help ? `${id}-help` : undefined}
+          maxLength={maxLength}
+          // The step opens on the field to fix (no other field takes the focus on mount).
+          autoFocus={focusField === field}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : help ? `${id}-help` : undefined}
           className={cn('h-11 sm:h-9', suffix && 'pr-8')}
           value={value}
           onChange={(event) => {
             onFieldChange(field, event.target.value);
+          }}
+          onBlur={() => {
+            onFieldBlur(field);
           }}
         />
         {suffix ? (
@@ -325,17 +299,21 @@ function FormStep({
   prefilledFields,
   idccChoices,
   isPartial,
+  errors,
+  onFieldBlur,
+  focusField,
   onBack,
   onContinue,
   onBackToSearch,
 }: OnboardingViewProps & { step: FormStepKey }) {
   const t = useTranslations('onboarding');
-  const currentIndex = FORM_STEPS.indexOf(step);
-  const fieldProps = { values, prefilledFields, onFieldChange };
+  const fieldProps = { values, prefilledFields, errors, focusField, onFieldChange, onFieldBlur };
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    onContinue();
+    const invalid = onContinue();
+    const input = invalid ? event.currentTarget.elements.namedItem(invalid) : null;
+    if (input instanceof HTMLElement) input.focus();
   }
 
   return (
@@ -346,7 +324,7 @@ function FormStep({
           {t('form.changeCompany')}
         </Button>
       ) : null}
-      <Stepper currentIndex={currentIndex} />
+      <OnboardingStepper current={step} />
       <Card className="gap-6 rounded-lg border p-6 shadow-none ring-0">
         {isPartial ? (
           <Alert className="border-info/20 bg-info/10 text-info">
@@ -378,6 +356,7 @@ function FormStep({
                   autoComplete="off"
                   enterKeyHint="next"
                   placeholder="732 829 320 00074"
+                  maxLength={17}
                   help={t('form.siretHelp')}
                 />
                 <TextField

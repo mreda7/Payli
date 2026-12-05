@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import fr from '../messages/fr.json';
 import { ApiClientError } from './api';
 import { validationError } from './auth-errors';
-import { describeCompanyError } from './company-errors';
+import { describeCompanyError, isSiretConflict } from './company-errors';
 
 const tErrors = createTranslator({ locale: 'fr', messages: fr, namespace: 'errors' });
 const tCompany = createTranslator({ locale: 'fr', messages: fr, namespace: 'company.errors' });
@@ -93,5 +93,18 @@ describe('describeCompanyError', () => {
       message: fr.errors.codes.SERVICE_UNAVAILABLE,
       fields: {},
     });
+  });
+});
+
+describe('isSiretConflict', () => {
+  it('recognizes the 409 of PUT /company on the SIRET only', () => {
+    const conflict = (details: unknown) => new ApiClientError(409, 'CONFLICT', 'conflict', details);
+    expect(isSiretConflict(conflict({ field: 'siret' }))).toBe(true);
+    expect(isSiretConflict(conflict({ field: 'legalName' }))).toBe(false);
+    expect(isSiretConflict(conflict(undefined))).toBe(false);
+    expect(
+      isSiretConflict(new ApiClientError(400, 'VALIDATION_ERROR', 'x', { field: 'siret' })),
+    ).toBe(false);
+    expect(isSiretConflict(new Error('network'))).toBe(false);
   });
 });
