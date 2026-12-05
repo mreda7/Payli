@@ -106,6 +106,7 @@
       "CONFLICT": "Cet élément existe déjà ou a été modifié entre-temps.",
       "TOO_MANY_REQUESTS": "Trop de tentatives. Réessaie dans quelques instants.",
       "SERVICE_UNAVAILABLE": "Le service est momentanément indisponible. Réessaie dans un instant.",
+      "LOOKUP_UNAVAILABLE": "La recherche d'entreprises est momentanément indisponible. Tu peux saisir les informations à la main.",
       "INTERNAL_ERROR": "Une erreur inattendue est survenue. Réessaie dans un instant."
     },
     "validation": {

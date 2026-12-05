@@ -5,9 +5,14 @@
  * Once a payroll campaign of the company is closed, every `PUT` first writes the company as it
  * was to `company_history`, in the same transaction, so a closed payslip can still be traced to
  * the legal data it used.
+ *
+ * `GET /company/lookup?q=…` searches the public company directory to prefill onboarding (see
+ * `company-lookup.ts`).
  */
 import {
   CompanyInputSchema,
+  CompanyLookupQuerySchema,
+  type CompanyLookupResponse,
   rateFromPercent,
   rateToPercent,
   type Company,
@@ -19,6 +24,7 @@ import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { Hono } from 'hono';
 
 import { requireAuth, type Auth, type AuthEnv } from './auth.ts';
+import { createCompanyLookup, type CompanyLookup } from './company-lookup.ts';
 import { ApiError } from './errors.ts';
 import { validate } from './validation.ts';
 
@@ -39,6 +45,8 @@ export interface CompanyDeps {
   db: Database;
   /** Decides whether a `PUT` is recorded in `company_history`. Defaults to `noClosedCampaign`. */
   hasClosedCampaign?: HasClosedCampaign | undefined;
+  /** Searches the public company directory. Defaults to `createCompanyLookup()`. */
+  companyLookup?: CompanyLookup | undefined;
 }
 
 /** Legal fields that must all be filled before payroll can start. */
@@ -94,7 +102,12 @@ function companyNotFound(): never {
   throw new Error('Session company not found');
 }
 
-export function companyRoutes({ auth, db, hasClosedCampaign = noClosedCampaign }: CompanyDeps) {
+export function companyRoutes({
+  auth,
+  db,
+  hasClosedCampaign = noClosedCampaign,
+  companyLookup = createCompanyLookup(),
+}: CompanyDeps) {
   return new Hono<AuthEnv>()
     .use(requireAuth(auth))
     .get('/', async (c) => {
@@ -104,6 +117,10 @@ export function companyRoutes({ auth, db, hasClosedCampaign = noClosedCampaign }
         .where(eq(companies.id, c.get('companyId')));
       if (!row) companyNotFound();
       return c.json(toCompany(row), 200);
+    })
+    .get('/lookup', validate('query', CompanyLookupQuerySchema), async (c) => {
+      const results = await companyLookup.search(c.get('userId'), c.req.valid('query').q);
+      return c.json({ results } satisfies CompanyLookupResponse, 200);
     })
     .put('/', validate('json', CompanyInputSchema), async (c) => {
       const companyId = c.get('companyId');
