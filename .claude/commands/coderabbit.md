@@ -39,7 +39,7 @@ Lance `.claude/scripts/coderabbit.sh wait <pr> 30` **en arrière-plan** (`run_in
 ---
 
 ### Étape 2 : Collecter
-Note d'abord la tête de la PR (`headRefOid` de `state`) : c'est la **tête collectée**. Les constats de cette étape ne valent que pour elle.
+Lance d'abord `.claude/scripts/coderabbit.sh state <pr>` et note `headRefOid` : c'est la **tête collectée**. Ne collecte que si `coderabbit.status` est `completed` avec `conclusion: success` sur cette tête ; sinon (quelqu'un a poussé depuis l'Étape 1), reviens à l'Étape 1. Les constats de cette étape ne valent que pour cette tête.
 
 1. `.claude/scripts/coderabbit.sh threads <pr>` : fils non résolus de CodeRabbit (`thread_id`, `path`, `line`, `severity`, `title`, `agent_prompt`, `comment`, `replies`, `last_author`, `outdated`). `replies` s'arrête aux 50 premiers commentaires (`replies_truncated: true`) : lis alors la suite du fil sur GitHub via son `url`.
 2. `.claude/scripts/coderabbit.sh review <pr>` : sections *Nitpick* et *Outside diff range* de la dernière revue (elles ne créent pas de fil).
