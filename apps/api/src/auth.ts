@@ -3,11 +3,12 @@
  * httpOnly, Secure, SameSite=Lax cookie.
  *
  * Routes, under `/api/auth`: `POST /sign-up/email`, `POST /send-verification-email`,
- * `GET /verify-email`, `POST /sign-in/email`, `POST /sign-out` and `GET /get-session`. Only these reach Better Auth, each with a validated body or none at all;
- * its other endpoints (update-user, change-password…) answer 404 until a ticket exposes them
- * with their own schema. Sign-up also creates the user's company, named after `companyName`, and
- * opens no session: the user verifies their email (link sent to the web app), then signs in.
- * Errors leave in the API format (`{ error: { code, message, details: { reason } } }`), `reason` being Better Auth's code.
+ * `GET /verify-email`, `POST /sign-in/email`, `POST /sign-out` and `GET /get-session`. Only these
+ * reach Better Auth, each with a validated body or none at all; its other endpoints (update-user,
+ * change-password…) answer 404 until a ticket exposes them with their own schema. Sign-up also
+ * creates the user's company, named after `companyName`, and opens no session: the user verifies
+ * their email (link sent to the web app), then signs in. Errors leave in the API format
+ * (`{ error: { code, message, details: { reason } } }`), `reason` being Better Auth's code.
  *
  * Business routes use `requireAuth`: 401 without a valid session, otherwise `userId` and
  * `companyId` in the Hono context. Every query on tenant data filters on that `companyId`.

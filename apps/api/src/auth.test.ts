@@ -251,6 +251,51 @@ describe('email verification', () => {
   });
 });
 
+describe('resend verification', () => {
+  const resend = async (email: string) =>
+    await post('/api/auth/send-verification-email', { email });
+
+  it('answers alike for an unknown, a verified and an unverified email; only the last gets a link', async () => {
+    await signUpVerified({ email: 'bob@example.fr', companyName: 'Bob SARL' });
+    await signUp();
+    await emailTo('alice@example.fr');
+
+    // In parallel: Better Auth answers in 500 ms at least.
+    const responses = await Promise.all(
+      ['nobody@example.fr', 'bob@example.fr', 'alice@example.fr'].map(resend),
+    );
+
+    for (const res of responses) {
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ status: 'verification_email_sent' });
+      noSessionCookie(res);
+    }
+    const resent = await emailTo('alice@example.fr', 2);
+    expect(verificationToken(resent)).toBeTruthy();
+    expect(testDb.outbox.filter((m) => m.to === 'bob@example.fr')).toHaveLength(1);
+    expect(testDb.outbox.some((m) => m.to === 'nobody@example.fr')).toBe(false);
+  });
+
+  it('sends a link that verifies the account, after the first one; sign-in then works', async () => {
+    await signUp();
+    await emailTo('alice@example.fr');
+
+    expect((await resend('alice@example.fr')).status).toBe(200);
+
+    const token = verificationToken(await emailTo('alice@example.fr', 2)) ?? '';
+    expect((await client.verifyEmail(token)).status).toBe(200);
+    expect((await client.signIn('alice@example.fr')).status).toBe(200);
+  });
+
+  it('refuses an invalid email with 400 VALIDATION_ERROR, and sends nothing', async () => {
+    const res = await resend('not-an-email');
+
+    expect(res.status).toBe(400);
+    expect((await errorOf(res)).code).toBe('VALIDATION_ERROR');
+    expect(testDb.outbox).toHaveLength(0);
+  });
+});
+
 describe('sign-in and sign-out', () => {
   it('signs in after verification: a secure session cookie, for the same user and company', async () => {
     const firstCookie = await signUpVerified();
