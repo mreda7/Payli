@@ -18,7 +18,7 @@ Décisions prises le 2026-12-07.
 
 - Un ticket contient ses critères d'acceptation testables et ses tests. Plus de tickets « Tests : … » séparés.
 - L'agent écrit les tests, vérifie qu'ils échouent, puis implémente sans les modifier.
-- Exception : un ticket E2E par user story, placé **en premier**. Il sert de spec exécutable et échoue tant que la user story n'est pas livrée.
+- Exception : un ticket E2E par user story, placé **en premier**. Il sert de spec exécutable. Le test est fusionné **en attente** (désactivé), ce qui garde la CI verte. Le dernier ticket de la user story l'active ; à partir de là, il doit passer.
 
 **Pourquoi :** un agent sans test ne sait pas quand il a fini, et un test écrit après décrit le code tel qu'il est, pas tel qu'il devrait être. Ticket : BON-167.
 
@@ -31,7 +31,7 @@ Décisions prises le 2026-12-07.
 
 ### D3. L'unité de travail est la user story, avec des points de contrôle
 
-`/implement-us <US>` enchaîne les tickets d'une user story, une PR par ticket (PR empilées), CI et revue au vert avant le ticket suivant.
+`/implement-us <US>` enchaîne les tickets d'une user story, une PR par ticket (PR empilées), CI et revue au vert avant le ticket suivant. L'E2E de la user story reste en attente pendant ces tickets (D1) : il ne bloque pas la CI d'un ticket intermédiaire et n'est exigé qu'au dernier ticket, puis à l'arrêt 5.
 
 Arrêts obligatoires pour validation humaine :
 
@@ -65,7 +65,7 @@ Tickets : BON-168, BON-170.
 ### D6. Lire en parallèle, écrire en série
 
 - `/review` lance en parallèle les relecteurs utiles selon les fichiers modifiés.
-- Un agrégateur supprime les doublons et garde seulement les constats prouvés (reproduction ou test qui échoue).
+- Un agrégateur supprime les doublons et garde seulement les constats prouvés. Trois preuves sont acceptées : une reproduction, un test qui échoue, ou un raisonnement sur le code qui cite `fichier:ligne` et montre le défaut (ex. une requête sans filtre `companyId`). Un constat sans aucune de ces preuves est écarté.
 - Un seul agent corrige, en une passe, puis revue de ce qui a changé : 3 tours au maximum.
 
 **Pourquoi :** les relectures sont indépendantes ; les corrections en parallèle entrent en conflit ; sans agrégateur, plusieurs relecteurs produisent surtout du bruit. Ticket : BON-171.
