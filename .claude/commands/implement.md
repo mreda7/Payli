@@ -19,7 +19,7 @@ Respecte scrupuleusement ce protocole en 5 étapes. Ne saute aucune étape de v�
 3. Si le ticket utilise des librairies externes (Drizzle, Hono, Next.js, Better-Auth, TanStack Query, Playwright, Sentry), interroge le MCP `context7` pour utiliser les APIs et syntaxes exactes à jour. En MODE D, seulement si le ticket utilise un outil externe (action GitHub, CLI, API d'un service).
 4. Analyse le périmètre du ticket et choisis **un seul** des 4 modes d'exécution. Commence par les dossiers : un ticket qui ne modifie aucun fichier dans `apps/` ni `packages/` est en **MODE D**, quoi qu'en disent les définitions A à C ; les modes A à C ne s'appliquent qu'à un ticket qui modifie un fichier de ces dossiers.
    - **MODE A — Pur Backend / DB** : aucun écran utilisateur.
-   - **MODE B — Pur UI / Frontend** : aucune nouvelle route API ni migration DB (les routes et contrats nécessaires existent déjà).
+   - **MODE B — Pur UI / Frontend** : aucune nouvelle route API ni migration DB (les routes et contrats nécessaires existent déjà). Le ticket E2E d'une user story (`[M{n}-US{k}-T1]`, label `tests`) est aussi en MODE B : voir 3B, point 0.
    - **MODE C — Full-Stack (Backend + UI)** : nouvelles routes et/ou migration **et** un écran.
    - **MODE D — Outillage** : le ticket ne modifie **aucun fichier dans `apps/` ni `packages/`** : commandes et scripts de `.claude/`, `docs/`, les `AGENTS.md`, `.coderabbit.yaml`, `.github/workflows/` (déploiement compris), configurations racine (`package.json`, ESLint, Prettier, Turbo, `docker-compose.yml`). Indice : ticket du jalon « Outillage — Workflow agentique », ou sans identifiant du PRD ; l'indice ne l'emporte jamais sur la règle des dossiers.
 
@@ -42,25 +42,29 @@ La branche courante à la fin de cette étape (la branche existante du point 2, 
 
 ### Étape 3 : Exécution selon le mode
 
-Les règles de code sont celles des `AGENTS.md` lus à l'Étape 1.2. Lis aussi `.claude/shared/common-rules.md` : les **Règles de livraison** (taille de la PR, format des commits, pushes) valent pour tous les modes.
+Les règles de code sont celles des `AGENTS.md` lus à l'Étape 1.2. Lis aussi `.claude/shared/common-rules.md` : les **Règles de livraison** (taille de la PR, format des commits, tests d'abord, tests verrouillés, pushes) valent pour tous les modes.
+
+**Tests d'abord (modes A, B et C) :** avant tout code d'implémentation, traduis chaque critère d'acceptation et chaque entrée « Tests attendus » du ticket en tests (un critère qu'un test ne peut pas exprimer, comme un job CI ou `check-reversible`, reste vérifié par cet outil), lance-les, vérifie qu'ils **échouent** pour la bonne raison : la fonctionnalité manque (route, table ou fonction pas encore écrite), pas une faute dans le test lui-même, puis commite-les seuls, avec la configuration et les fixtures dont ils ont besoin (`test(<ID-PRD>): add failing tests`). Note le hash de ce commit, noté `<commit-tests>` : l'implémentation fait passer ces tests sans les modifier (règle « Tests d'abord » des **Règles de livraison**). Un test qui ne compile pas encore parce qu'un contrat manque attend le commit des contrats : commite alors contrats puis tests, dans cet ordre, avant le reste. Si le ticket est le dernier de sa user story, ce commit retire aussi le `test.fixme` de l'E2E de la user story, qui doit alors échouer lui aussi.
 
 #### 3A — MODE A : Pur Backend / DB
 Sur la branche finale :
 1. Définis les schémas Zod dans `packages/contracts`.
-2. Écris la migration Drizzle (`packages/db`) puis les routes Hono (`apps/api`).
-3. Écris les tests unitaires et d'intégration `Vitest` : cas nominal, cas limites (arrondis, montants nuls) et sécurité multi-tenant (une `company` ne voit jamais les données d'une autre).
+2. **Tests d'abord :** écris les tests unitaires et d'intégration `Vitest` (cas nominal, cas limites comme les arrondis et les montants nuls, sécurité multi-tenant : une `company` ne voit jamais les données d'une autre), vérifie qu'ils échouent et commite-les seuls.
+3. Écris la migration Drizzle (`packages/db`) puis les routes Hono (`apps/api`), jusqu'à ce que ces tests passent sans les avoir modifiés.
 4. Commite, puis passe à l'Étape 4.
 
 #### 3B — MODE B : Pur UI / Frontend
 Sur la branche finale :
+0. **Ticket E2E de user story** (`[M{n}-US{k}-T1]`, label `tests`, seulement `apps/web/e2e/`) : il ne livre que le test, sans `/ui`. Écris le test E2E Playwright de toute la user story à partir de ses critères d'acceptation (fixtures de `apps/web/e2e/fixtures.ts`), lance-le et vérifie qu'il échoue parce que la fonctionnalité manque, puis déclare-le en attente avec `test.fixme(title, body)` et vérifie que `pnpm test:e2e` passe (le test apparaît comme ignoré). Commite (`test(<ID-PRD>): add pending user story E2E test`), puis passe à l'Étape 4.
 1. Vérifie que les contrats Zod et les routes API dont l'écran a besoin existent bien. S'il en manque, le ticket n'est pas en MODE B : reviens à l'Étape 1.4.
-2. Invoque le Skill **`/ui <ID-LINEAR>`** (ex. `/ui BON-16`). Précise-lui de **rester sur la branche courante** : l'étape « crée/bascule sur la branche » du skill est déjà faite.
-3. Le skill génère l'interface via `v0`, ouvre l'aperçu dans le navigateur et **attend le « OK » de l'utilisateur** : respecte ce point d'arrêt, ne le contourne jamais.
-4. Après le « OK », le skill installe le composant de présentation, crée le conteneur TanStack Query branché sur les contrats Zod et écrit le test E2E Playwright.
-5. Le skill `/ui` commite lui-même (son Étape 6) : ne refais pas de commit, vérifie seulement que `git status` est propre, puis passe à l'Étape 4 (le skill ne pousse rien et n'ouvre pas de PR).
+2. **Tests d'abord :** écris le test E2E Playwright du parcours du ticket (et les tests `Vitest` des helpers de `lib/` qu'il prévoit), vérifie qu'il échoue et commite-le seul.
+3. Invoque le Skill **`/ui <ID-LINEAR>`** (ex. `/ui BON-16`). Précise-lui de **rester sur la branche courante** (l'étape « crée/bascule sur la branche » du skill est déjà faite) et que le test E2E du parcours existe déjà : il le fait passer sans le modifier.
+4. Le skill génère l'interface via `v0`, ouvre l'aperçu dans le navigateur et **attend le « OK » de l'utilisateur** : respecte ce point d'arrêt, ne le contourne jamais.
+5. Après le « OK », le skill installe le composant de présentation, crée le conteneur TanStack Query branché sur les contrats Zod et fait passer le test E2E Playwright.
+6. Le skill `/ui` commite lui-même (son Étape 6) : ne refais pas de commit, vérifie seulement que `git status` est propre, puis passe à l'Étape 4 (le skill ne pousse rien et n'ouvre pas de PR).
 
 #### 3C — MODE C : Full-Stack, orchestration parallèle `git worktree`
-Lis et applique `.claude/shared/implement-mode-c.md` : contrat partagé commité seul puis gelé, worktrees `-api` (sous-agent Backend en arrière-plan) et `-ui` (skill `/ui`), puis fusion sur la branche finale et nettoyage.
+Lis et applique `.claude/shared/implement-mode-c.md` : contrat partagé commité seul puis gelé, test E2E commité avant les worktrees, worktrees `-api` (sous-agent Backend en arrière-plan) et `-ui` (skill `/ui`), puis fusion sur la branche finale et nettoyage.
 
 #### 3D — MODE D : Outillage
 Lis et applique `.claude/shared/implement-mode-d.md` : lecture des fichiers et de la décision appliquée, plan validé par l'utilisateur avant d'écrire, vérification adaptée (essai à blanc d'une commande sur un ticket déjà livré), commit au format des **Règles de livraison**.
@@ -73,7 +77,7 @@ Tu n'as PAS le droit de passer à l'Étape 5 tant que tout n'est pas au vert, su
 2. `pnpm lint` : zéro erreur.
 3. `pnpm test` (Vitest) : les tests couvrent le cas nominal, les cas limites et la sécurité multi-tenant.
 4. `pnpm test:e2e` (Playwright) dès que `apps/api` **ou** `apps/web` change (`git diff --no-renames --name-only main` : un fichier déplacé hors de ces dossiers compte aussi). Playwright démarre l'API avec `node`, en mode « strip-only », ce que ni `tsc` ni Vitest ne couvrent : une API qui ne démarre pas passe tous les autres contrôles. Sans changement dans ces dossiers, vérifie le rendu via le MCP Playwright si l'écran est concerné.
-5. **Self-Review :** relis le `git diff main` : aucune clé API ni secret en dur, aucun `console.log` inutile, chaque requête client filtrée par `companyId`, chaque route protégée vérifiant la session utilisateur, et aucun fichier temporaire de génération `v0` commité.
+5. **Self-Review :** relis le `git diff main` : aucune clé API ni secret en dur, aucun `console.log` inutile, chaque requête client filtrée par `companyId`, chaque route protégée vérifiant la session utilisateur, et aucun fichier temporaire de génération `v0` commité. Tests d'abord (modes A, B et C, hors ticket E2E de user story) : `git diff <commit-tests> HEAD -- <fichiers de test de ce commit>` ne montre que des ajouts, aucune ligne modifiée ni supprimée, hors correction validée par l'utilisateur et notée dans la PR ; en MODE C, vérifie chaque commit de tests (E2E sur la branche finale, `Vitest` venu de la branche `-api`). Tests verrouillés : `git diff main` ne touche ni l'E2E d'une user story, ni les cas de référence de paie, sauf le retrait du `test.fixme` au dernier ticket de la user story.
 6. **MODE D :** les points 1 à 3 s'appliquent (un workflow ou un script peut les casser), plus `pnpm format:check`. Le point 4 suit sa règle (pas d'E2E sans changement dans `apps/`). La Self-Review vérifie en plus qu'aucune règle n'est recopiée d'un autre fichier et que chaque chemin ou commande cité existe.
 
 ---
