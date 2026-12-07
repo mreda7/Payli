@@ -1,6 +1,6 @@
 # Payli — Design System
 
-> Source de vérité unique de l'interface. Le skill `/ui` envoie ce fichier à v0 à chaque génération, et chaque écran importé doit le respecter.
+> Source de vérité unique de l'interface. L'agent `ui-builder` (skill `/ui`) le lit avant chaque écran, et chaque écran doit le respecter.
 > Les valeurs des tokens vivent dans `apps/web/app/globals.css` : ce document décrit **comment** les utiliser, jamais d'autres valeurs.
 
 ## 1. Principes
