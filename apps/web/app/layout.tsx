@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Geist } from 'next/font/google';
+import { Geist, Geist_Mono } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
@@ -10,6 +10,8 @@ import { cn } from '@/lib/utils';
 import './globals.css';
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-sans' });
+// Keyboard shortcuts (⌘K, esc, [) are set in Geist Mono, as on the mockups.
+const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-mono' });
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('metadata');
@@ -20,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const locale = await getLocale();
   return (
-    <html lang={locale} className={cn('font-sans', geist.variable)}>
+    <html lang={locale} className={cn('font-sans', geist.variable, geistMono.variable)}>
       <body>
         <NextIntlClientProvider>
           <Providers>{children}</Providers>
