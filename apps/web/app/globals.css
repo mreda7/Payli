@@ -4,9 +4,37 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Type scale and motion of the v0 mockups: 28 px titles, 32 px key figures,
+   13 px labels (`text-md`, between xs and sm: a t-shirt name, so `cn` keeps it as a size),
+   11 px shortcuts (`text-2xs`), tight headings, and one easing curve for every transition. */
+@theme {
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 1.15;
+  --text-3xl: 2rem;
+  --text-3xl--line-height: 1.1;
+  --text-md: 0.8125rem;
+  --text-md--line-height: 1.25rem;
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1.125rem;
+  --tracking-tight: -0.035em;
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 @theme inline {
+  --color-primary-hover: var(--primary-hover);
+  /* Primary button: a light top edge and a hairline of its own colour, no drop shadow. */
+  --shadow-primary:
+    inset 0 1px 0 oklch(1 0 0 / 18%),
+    0 0 0 1px color-mix(in oklch, var(--primary) 60%, transparent),
+    0 1px 2px color-mix(in oklch, var(--primary) 20%, transparent);
+  /* Cards: hairline, light top edge and a faint accent glow from above, no drop shadow. */
+  --shadow-card: var(--card-glow);
+  /* Fields and secondary buttons: a one-pixel lift. */
+  --shadow-control: 0 1px 1px oklch(0.18 0.01 285 / 3%);
   --font-heading: var(--font-sans);
   --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -51,78 +79,89 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  /* Palette from the v0 mockups: neutral greys with a violet hue, one accent. */
+  --background: oklch(0.974 0.003 286.4);
+  --foreground: oklch(0.18 0.01 285.3);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.18 0.01 285.3);
+  --card-glow:
+    inset 0 1px 0 oklch(1 0 0), inset 0 24px 48px -32px oklch(0.599 0.23 286.2 / 8%),
+    0 1px 2px oklch(0.18 0.01 285.3 / 3%);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.488 0.217 264);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --success: oklch(0.527 0.137 150);
+  --popover-foreground: oklch(0.18 0.01 285.3);
+  /* #5B3FE0: white labels at 6.5:1 and small accent text stay AA, tinted backgrounds included. */
+  --primary: oklch(0.505 0.229 282.4);
+  --primary-foreground: oklch(1 0 0);
+  /* Hover lightens the fill, as on the mockups (#5B3FE0 → #6A4EEC). */
+  --primary-hover: oklch(0.545 0.23 284);
+  --secondary: oklch(0.956 0.004 286.3);
+  --secondary-foreground: oklch(0.18 0.01 285.3);
+  --muted: oklch(0.956 0.004 286.3);
+  --muted-foreground: oklch(0.518 0.017 285.8);
+  --accent: oklch(0.956 0.004 286.3);
+  --accent-foreground: oklch(0.18 0.01 285.3);
+  --destructive: oklch(0.569 0.194 25.9);
+  --success: oklch(0.53 0.12 157.2);
   --warning: oklch(0.55 0.15 60);
   --info: oklch(0.546 0.17 250);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.488 0.217 264);
-  --chart-1: oklch(0.488 0.217 264);
+  --border: oklch(0.18 0.01 285.3 / 8%);
+  --input: oklch(0.18 0.01 285.3 / 14%);
+  --ring: oklch(0.599 0.23 286.2);
+  --chart-1: oklch(0.599 0.23 286.2);
   --chart-2: oklch(0.6 0.15 200);
   --chart-3: oklch(0.65 0.15 160);
   --chart-4: oklch(0.72 0.15 80);
   --chart-5: oklch(0.6 0.18 330);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.488 0.217 264);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.488 0.217 264);
+  --sidebar: oklch(0.974 0.003 286.4);
+  --sidebar-foreground: oklch(0.18 0.01 285.3);
+  --sidebar-primary: oklch(0.505 0.229 282.4);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.18 0.01 285.3 / 5%);
+  --sidebar-accent-foreground: oklch(0.18 0.01 285.3);
+  --sidebar-border: oklch(0.18 0.01 285.3 / 8%);
+  --sidebar-ring: oklch(0.599 0.23 286.2);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.62 0.19 264);
-  --primary-foreground: oklch(0.145 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --success: oklch(0.72 0.15 150);
+  --background: oklch(0.152 0.009 285.3);
+  --foreground: oklch(0.947 0.004 286.3);
+  --card: oklch(0.194 0.01 285.4);
+  --card-foreground: oklch(0.947 0.004 286.3);
+  --card-glow:
+    inset 0 1px 0 oklch(1 0 0 / 4%), inset 0 24px 48px -32px oklch(0.599 0.23 286.2 / 14%);
+  --popover: oklch(0.194 0.01 285.4);
+  --popover-foreground: oklch(0.947 0.004 286.3);
+  /* #A893FF with dark labels: #6F4FF2 would only reach 3.8:1 as text on this background. */
+  --primary: oklch(0.727 0.154 291);
+  --primary-foreground: oklch(0.152 0.009 285.3);
+  --primary-hover: oklch(0.78 0.13 291);
+  --secondary: oklch(0.229 0.012 285.5);
+  --secondary-foreground: oklch(0.947 0.004 286.3);
+  --muted: oklch(0.229 0.012 285.5);
+  --muted-foreground: oklch(0.636 0.013 286);
+  --accent: oklch(0.229 0.012 285.5);
+  --accent-foreground: oklch(0.947 0.004 286.3);
+  --destructive: oklch(0.712 0.181 22.8);
+  --success: oklch(0.779 0.165 157.3);
   --warning: oklch(0.8 0.15 75);
   --info: oklch(0.72 0.13 250);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.62 0.19 264);
-  --chart-1: oklch(0.62 0.19 264);
+  --border: oklch(1 0 0 / 7%);
+  --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.599 0.23 286.2);
+  --chart-1: oklch(0.599 0.23 286.2);
   --chart-2: oklch(0.7 0.13 200);
   --chart-3: oklch(0.72 0.14 160);
   --chart-4: oklch(0.8 0.14 80);
   --chart-5: oklch(0.7 0.16 330);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.62 0.19 264);
-  --sidebar-primary-foreground: oklch(0.145 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar: oklch(0.171 0.01 285.3);
+  --sidebar-foreground: oklch(0.947 0.004 286.3);
+  --sidebar-primary: oklch(0.727 0.154 291);
+  --sidebar-primary-foreground: oklch(0.152 0.009 285.3);
+  --sidebar-accent: oklch(1 0 0 / 5%);
+  --sidebar-accent-foreground: oklch(0.947 0.004 286.3);
+  --sidebar-border: oklch(1 0 0 / 7%);
+  --sidebar-ring: oklch(0.599 0.23 286.2);
 }
 
 @layer base {
@@ -130,9 +169,23 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background text-sm text-foreground antialiased;
+    /* Geist stylistic alternates used by the mockups. */
+    font-feature-settings:
+      'ss01' 1,
+      'cv11' 1;
   }
   html {
     @apply font-sans;
+  }
+  /* Hand cursor on everything that acts, as on the mockups (Tailwind resets buttons to the
+     arrow). */
+  button:not(:disabled),
+  select:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='checkbox']:not([aria-disabled='true']),
+  [role='option']:not([aria-disabled='true']),
+  label:has([role='checkbox']) {
+    cursor: pointer;
   }
 }

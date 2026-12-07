@@ -150,7 +150,7 @@ export function CompanySearch({
           // The only field of the screen: the user can type right away.
           autoFocus
           placeholder={t('placeholder')}
-          className="h-12 bg-background pl-10 text-base sm:h-11"
+          className="h-12 bg-card pl-10 text-base sm:h-11"
           value={query}
           onChange={(event) => {
             setIsOpen(true);

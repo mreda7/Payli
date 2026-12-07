@@ -63,3 +63,5 @@ Thumbs.db
 next-env.d.ts
 *.tsbuildinfo
 
+# Maquettes v0 locales : référence visuelle, jamais versionnées (docs/design-system.md en garde l'intention)
+docs/maquettes/

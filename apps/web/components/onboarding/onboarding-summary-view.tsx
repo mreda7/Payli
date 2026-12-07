@@ -74,7 +74,7 @@ function SummarySectionBlock({
 
   return (
     <section aria-labelledby={headingId} className="overflow-hidden rounded-lg border">
-      <div className="flex items-center justify-between gap-3 border-b bg-muted/50 px-4 py-2">
+      <div className="flex items-center justify-between gap-3 border-b bg-muted/50 px-4 py-2.5">
         <div className="flex items-center gap-3">
           <span
             className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"
@@ -143,9 +143,13 @@ export function OnboardingSummaryView({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-8">
       <OnboardingStepper current="summary" />
-      <Card className="gap-6 rounded-lg border p-6 shadow-none ring-0">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight text-balance">{t('title')}</h1>
+        <p className="text-sm text-pretty text-muted-foreground">{t('description')}</p>
+      </div>
+      <Card className="gap-6 rounded-lg border p-6 shadow-card ring-0">
         {error ? (
           <Alert variant="destructive">
             <AlertCircle aria-hidden="true" />
@@ -165,11 +169,6 @@ export function OnboardingSummaryView({
           </Alert>
         ) : null}
 
-        <div className="flex flex-col gap-1">
-          <h1 className="text-base font-semibold">{t('title')}</h1>
-          <p className="text-sm text-muted-foreground">{t('description')}</p>
-        </div>
-
         <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
           <div className="flex flex-col gap-4">
             {SECTIONS.map((section) => (
@@ -188,7 +187,7 @@ export function OnboardingSummaryView({
             <Button
               type="button"
               variant="outline"
-              className="h-11 sm:h-8"
+              className="h-11 sm:h-10"
               disabled={isSubmitting}
               onClick={onBack}
             >
@@ -197,7 +196,7 @@ export function OnboardingSummaryView({
             </Button>
             <Button
               type="submit"
-              className="h-11 sm:h-8"
+              className="h-11 sm:h-10"
               disabled={isSubmitting}
               aria-busy={isSubmitting}
             >

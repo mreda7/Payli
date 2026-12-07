@@ -28,7 +28,7 @@ export function OnboardingSuccessView({ legalName, nextHref }: OnboardingSuccess
   const t = useTranslations('onboarding.success');
 
   return (
-    <Card className="items-center gap-6 rounded-lg border p-6 shadow-none ring-0 sm:px-10 sm:py-10">
+    <Card className="items-center gap-6 rounded-lg border p-6 shadow-card ring-0 sm:px-10 sm:py-10">
       <div className="flex flex-col items-center gap-4 text-center">
         <span
           className="flex size-12 items-center justify-center rounded-full bg-success/10 text-success"
@@ -103,7 +103,7 @@ export function OnboardingSuccessView({ legalName, nextHref }: OnboardingSuccess
       <Link
         href={nextHref}
         replace
-        className={cn(buttonVariants(), 'h-11 w-full sm:h-8 sm:w-auto')}
+        className={cn(buttonVariants(), 'h-11 w-full sm:h-10 sm:w-auto')}
       >
         <UserPlus aria-hidden="true" />
         {t('cta')}
