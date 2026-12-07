@@ -57,7 +57,7 @@ Tickets : BON-168, BON-170.
 ### D5. Indépendant de l'agent utilisé
 
 - Règles et grilles dans des fichiers neutres (`AGENTS.md`, `docs/agents/`). Les fichiers propres à un outil (`.claude/agents/`, `CLAUDE.md`) sont des adaptateurs minces qui y renvoient.
-- Skills au format `SKILL.md`, intégrations par MCP (Linear, v0).
+- Skills au format `SKILL.md`, intégrations par MCP (Linear).
 - Orchestration par scripts et CI en mode non interactif.
 
 **Pourquoi :** pouvoir changer d'agent ou en combiner plusieurs sans réécrire le workflow. Ticket : BON-169.
@@ -106,6 +106,14 @@ Tickets : BON-166, BON-175.
 - Mesure hebdomadaire : délai entre In Progress et merge, interventions humaines par user story, constats CodeRabbit valides par PR, reprises dans les 7 jours. Une mesure de départ est prise avant la mise en place des relecteurs.
 
 Tickets : BON-179, BON-180, BON-181.
+
+### D12. Les écrans sont écrits par un agent UI dédié, pas générés par v0
+
+- `/ui` confie l'écran à un agent dédié (consignes neutres : `docs/agents/build-ui.md` ; adaptateur Claude : `.claude/agents/ui-builder.md`). Il écrit directement dans le dépôt la vue, le conteneur, les textes et le test E2E, à partir de `docs/design-system.md` et des écrans déjà intégrés.
+- v0 ne génère plus d'écran. Il reste possible d'y explorer une direction visuelle ; ce qui en est retenu entre dans `docs/design-system.md` avant de servir : les maquettes elles-mêmes ne sont pas versionnées.
+- Le point d'arrêt humain reste : l'utilisateur valide l'écran intégré, sur des captures Playwright (clair et sombre, desktop et mobile) ou avec `pnpm dev`, avant le commit.
+
+**Pourquoi :** le code v0 devait être réimporté et corrigé à chaque écran (tokens, Base UI, textes, conteneur), et ses écarts au design system revenaient d'un écran à l'autre. Un agent qui travaille dans le dépôt voit les composants, les écrans voisins et les tests, et ses écarts sont attrapés par `tsc`, ESLint et Playwright avant la validation. Une seule direction artistique, écrite dans le design system, garde les écrans homogènes.
 
 ## Ordre de mise en place
 
