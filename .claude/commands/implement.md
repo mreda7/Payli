@@ -19,7 +19,7 @@ Respecte scrupuleusement ce protocole en 5 étapes. Ne saute aucune étape de v�
 3. Si le ticket utilise des librairies externes (Drizzle, Hono, Next.js, Better-Auth, TanStack Query, Playwright, Sentry), interroge le MCP `context7` pour utiliser les APIs et syntaxes exactes à jour. En MODE D, seulement si le ticket utilise un outil externe (action GitHub, CLI, API d'un service).
 4. Analyse le périmètre du ticket et choisis **un seul** des 4 modes d'exécution. Commence par les dossiers : un ticket qui ne modifie aucun fichier dans `apps/` ni `packages/` est en **MODE D**, quoi qu'en disent les définitions A à C ; les modes A à C ne s'appliquent qu'à un ticket qui modifie un fichier de ces dossiers.
    - **MODE A — Pur Backend / DB** : aucun écran utilisateur.
-   - **MODE B — Pur UI / Frontend** : aucune nouvelle route API ni migration DB (les routes et contrats nécessaires existent déjà). Le ticket E2E d'une user story (label `tests`, il ne livre que le test E2E de la user story, quel que soit son numéro `T{i}`) est aussi en MODE B : voir 3B, point 0.
+   - **MODE B — Pur UI / Frontend** : aucune nouvelle route API ni migration DB (les routes et contrats nécessaires existent déjà). Le ticket E2E d'une user story (`[M{n}-US{k}-T1]`, label `tests`) est aussi en MODE B : voir 3B, point 0.
    - **MODE C — Full-Stack (Backend + UI)** : nouvelles routes et/ou migration **et** un écran.
    - **MODE D — Outillage** : le ticket ne modifie **aucun fichier dans `apps/` ni `packages/`** : commandes et scripts de `.claude/`, `docs/`, les `AGENTS.md`, `.coderabbit.yaml`, `.github/workflows/` (déploiement compris), configurations racine (`package.json`, ESLint, Prettier, Turbo, `docker-compose.yml`). Indice : ticket du jalon « Outillage — Workflow agentique », ou sans identifiant du PRD ; l'indice ne l'emporte jamais sur la règle des dossiers.
 
@@ -48,14 +48,14 @@ Les règles de code sont celles des `AGENTS.md` lus à l'Étape 1.2. Lis aussi `
 
 #### 3A — MODE A : Pur Backend / DB
 Sur la branche finale :
-1. **Tests d'abord :** écris les tests unitaires et d'intégration `Vitest` (cas nominal, cas limites comme les arrondis et les montants nuls, sécurité multi-tenant : une `company` ne voit jamais les données d'une autre), vérifie qu'ils échouent et commite-les seuls.
+1. **Tests d'abord :** écris les tests unitaires et d'intégration `Vitest` (cas nominal, cas limites comme les arrondis et les montants nuls, sécurité multi-tenant : une `company` ne voit jamais les données d'une autre), vérifie que ceux d'un comportement absent échouent et commite-les seuls.
 2. Définis les schémas Zod dans `packages/contracts`.
 3. Écris la migration Drizzle (`packages/db`) puis les routes Hono (`apps/api`), jusqu'à ce que ces tests passent sans les avoir modifiés.
 4. Commite, puis passe à l'Étape 4.
 
 #### 3B — MODE B : Pur UI / Frontend
 Sur la branche finale :
-0. **Ticket E2E de user story** (label `tests`, seulement `apps/web/e2e/`, quel que soit son numéro `T{i}`) : il ne livre que le test, sans `/ui`. Écris le test E2E Playwright de toute la user story à partir de ses critères d'acceptation (fixtures de `apps/web/e2e/fixtures.ts`) et lance-le. S'il échoue parce que la fonctionnalité manque, déclare-le en attente avec `test.fixme(title, body)` et vérifie que `pnpm test:e2e` passe (le test apparaît comme ignoré). S'il passe déjà (user story existante dont le parcours est livré), laisse-le actif, sans le modifier pour le faire échouer, et note-le dans la description de la PR. Commite (`test(<ID-PRD>): add user story E2E test`), puis passe à l'Étape 4.
+0. **Ticket E2E de user story** (`[M{n}-US{k}-T1]`, label `tests`, seulement `apps/web/e2e/`) : il ne livre que le test, sans `/ui`. Écris le test E2E Playwright de toute la user story à partir de ses critères d'acceptation (fixtures de `apps/web/e2e/fixtures.ts`), lance-le et vérifie qu'il échoue parce que la fonctionnalité manque, puis déclare-le en attente avec `test.fixme(title, body)` et vérifie que `pnpm test:e2e` passe (le test apparaît comme ignoré). Commite (`test(<ID-PRD>): add pending user story E2E test`), puis passe à l'Étape 4.
 1. Vérifie que les contrats Zod et les routes API dont l'écran a besoin existent bien. S'il en manque, le ticket n'est pas en MODE B : reviens à l'Étape 1.4.
 2. **Tests d'abord :** écris le test E2E Playwright du parcours du ticket (et les tests `Vitest` des helpers de `lib/` qu'il prévoit), vérifie qu'il échoue et commite-le seul.
 3. Invoque le Skill **`/ui <ID-LINEAR>`** (ex. `/ui BON-16`). Précise-lui de **rester sur la branche courante** (l'étape « crée/bascule sur la branche » du skill est déjà faite) et que le test E2E du parcours existe déjà : il le fait passer sans le modifier.
