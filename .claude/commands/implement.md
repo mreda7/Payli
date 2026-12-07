@@ -1,5 +1,5 @@
 ---
-description: Routeur Staff Product Engineer : implémente un ticket Linear de bout en bout (détection auto Backend / UI / Full-Stack, parallélisation via git worktree, appel au skill /ui, tests Vitest/Playwright, Self-Review, Pull Request, surveillance de la CI et boucle de revue CodeRabbit)
+description: Routeur Staff Product Engineer : implémente un ticket Linear de bout en bout (détection auto Backend / UI / Full-Stack / Outillage, parallélisation via git worktree, appel au skill /ui, tests Vitest/Playwright, Self-Review, Pull Request, surveillance de la CI et boucle de revue CodeRabbit)
 disable-model-invocation: true
 ---
 
@@ -16,11 +16,14 @@ Respecte scrupuleusement ce protocole en 5 étapes. Ne saute aucune étape de v�
    - Si c'est un identifiant du PRD (ex. `[M0-US1-T1]`), retrouve l'issue avec `list_issues` (paramètre `query`) : son titre commence par cet identifiant. S'il y a zéro ou plusieurs résultats, arrête-toi et demande à l'utilisateur.
    - Note **l'identifiant officiel Linear** (ex. `BON-16`, et sa forme minuscule `bon-16`), **l'identifiant du PRD** (ex. `M0-US1-T1`) et le **`gitBranchName`**. Ce sont eux, et non `$ARGUMENTS`, qui servent pour les branches, les worktrees, les commits, la PR et la mise à jour du statut.
 2. Lis `AGENTS.md` à la racine (stack, commandes, carte des packages), puis le `AGENTS.md` de chaque dossier que le ticket touche : `apps/api/AGENTS.md` pour une route, `apps/web/AGENTS.md` pour un écran. Ne recopie pas ces règles ailleurs : renvoie vers ces fichiers.
-3. Si le ticket utilise des librairies externes (Drizzle, Hono, Next.js, Better-Auth, TanStack Query, Playwright, Sentry), interroge le MCP `context7` pour utiliser les APIs et syntaxes exactes à jour.
-4. Analyse le périmètre du ticket et choisis **un seul** des 3 modes d'exécution :
-   - **MODE A — Pur Backend / DB / Infra** : aucun écran utilisateur.
+3. Si le ticket utilise des librairies externes (Drizzle, Hono, Next.js, Better-Auth, TanStack Query, Playwright, Sentry), interroge le MCP `context7` pour utiliser les APIs et syntaxes exactes à jour. En MODE D, seulement si le ticket utilise un outil externe (action GitHub, CLI, API d'un service).
+4. Analyse le périmètre du ticket et choisis **un seul** des 4 modes d'exécution :
+   - **MODE A — Pur Backend / DB** : aucun écran utilisateur.
    - **MODE B — Pur UI / Frontend** : aucune nouvelle route API ni migration DB (les routes et contrats nécessaires existent déjà).
    - **MODE C — Full-Stack (Backend + UI)** : nouvelles routes et/ou migration **et** un écran.
+   - **MODE D — Outillage** : le ticket ne modifie **aucun fichier dans `apps/` ni `packages/`** : commandes et scripts de `.claude/`, `docs/`, les `AGENTS.md`, `.coderabbit.yaml`, `.github/workflows/` (déploiement compris), configurations racine (`package.json`, ESLint, Prettier, Turbo, `docker-compose.yml`). Indice : ticket du jalon « Outillage — Workflow agentique », ou sans identifiant du PRD ; l'indice ne l'emporte jamais sur la règle des dossiers.
+
+   Un ticket qui modifie à la fois `apps/` ou `packages/` **et** de l'outillage ne relève d'aucun mode : arrête-toi et propose à l'utilisateur de le découper (un ticket produit, un ticket MODE D bloqué par le premier).
 5. Annonce à l'utilisateur le mode retenu en une ligne, avec la raison (ex. « MODE C : nouvelle route `POST /employees` + écran de création »). En cas de doute réel entre deux modes, demande-lui.
 6. Passe l'issue au statut **In Progress** via le MCP `linear` (`save_issue`, `state: "In Progress"`), avant de créer la branche. Ne touche pas au statut s'il est déjà de type `started` ou plus loin (In Progress, In Review, Done) : on ne fait jamais reculer une issue.
 
@@ -41,7 +44,7 @@ La branche courante à la fin de cette étape (la branche existante du point 2, 
 
 Les règles de code sont celles des `AGENTS.md` lus à l'Étape 1.2. Lis aussi `.claude/shared/common-rules.md` : les **Règles de livraison** (taille de la PR, format des commits, pushes) valent pour tous les modes.
 
-#### 3A — MODE A : Pur Backend / DB / Infra
+#### 3A — MODE A : Pur Backend / DB
 Sur la branche finale :
 1. Définis les schémas Zod dans `packages/contracts`.
 2. Écris la migration Drizzle (`packages/db`) puis les routes Hono (`apps/api`).
@@ -59,6 +62,9 @@ Sur la branche finale :
 #### 3C — MODE C : Full-Stack, orchestration parallèle `git worktree`
 Lis et applique `.claude/shared/implement-mode-c.md` : contrat partagé commité seul puis gelé, worktrees `-api` (sous-agent Backend en arrière-plan) et `-ui` (skill `/ui`), puis fusion sur la branche finale et nettoyage.
 
+#### 3D — MODE D : Outillage
+Lis et applique `.claude/shared/implement-mode-d.md` : lecture des fichiers et de la décision appliquée, plan validé par l'utilisateur avant d'écrire, vérification adaptée (essai à blanc d'une commande sur un ticket déjà livré), commit au format des **Règles de livraison**.
+
 ---
 
 ### Étape 4 : Boucle de Vérification Globale & Self-Review (BLOQUANT)
@@ -68,6 +74,7 @@ Tu n'as PAS le droit de passer à l'Étape 5 tant que tout n'est pas au vert, su
 3. `pnpm test` (Vitest) : les tests couvrent le cas nominal, les cas limites et la sécurité multi-tenant.
 4. `pnpm test:e2e` (Playwright) dès que `apps/api` **ou** `apps/web` change (`git diff --no-renames --name-only main` : un fichier déplacé hors de ces dossiers compte aussi). Playwright démarre l'API avec `node`, en mode « strip-only », ce que ni `tsc` ni Vitest ne couvrent : une API qui ne démarre pas passe tous les autres contrôles. Sans changement dans ces dossiers, vérifie le rendu via le MCP Playwright si l'écran est concerné.
 5. **Self-Review :** relis le `git diff main` : aucune clé API ni secret en dur, aucun `console.log` inutile, chaque requête client filtrée par `companyId`, chaque route protégée vérifiant la session utilisateur, et aucun fichier temporaire de génération `v0` commité.
+6. **MODE D :** les points 1 à 3 s'appliquent (un workflow ou un script peut les casser), plus `pnpm format:check`. Le point 4 suit sa règle (pas d'E2E sans changement dans `apps/`). La Self-Review vérifie en plus qu'aucune règle n'est recopiée d'un autre fichier et que chaque chemin ou commande cité existe.
 
 ---
 
@@ -77,7 +84,7 @@ Tu n'as PAS le droit de passer à l'Étape 5 tant que tout n'est pas au vert, su
 1. Vérifie que tous les commits respectent le format des **Règles de livraison** (scope PRD, `Refs <ID-LINEAR>`, anglais, aucune ligne d'attribution).
 2. Pousse la branche finale sur GitHub : `git push -u origin HEAD`.
 3. Ouvre la Pull Request sur GitHub (via `gh pr create` si `gh` est disponible, sinon affiche le lien exact `https://github.com/<owner>/<repo>/compare/main...<branche-finale>?expand=1` pour la créer en 1 clic).
-   - **Titre = futur message du commit squashé**, au format Conventional Commits avec l'identifiant Linear : `feat(M0-US1-T1): description claire (BON-16)`.
+   - **Titre = futur message du commit squashé**, au format Conventional Commits avec l'identifiant Linear : `feat(M0-US1-T1): description claire (BON-16)`. En MODE D, le scope est descriptif (`feat(implement): …`, `docs(tooling): …`), comme le prévoient les **Règles de livraison**.
    - **Description, en anglais** : `Closes BON-16` (l'identifiant **officiel Linear**, jamais l'identifiant du PRD), le mode d'exécution retenu, un résumé de l'architecture, des tests effectués et, si le ticket a une UI, le statut de la validation `v0` (lien d'aperçu validé ou capture). La description devient le message du commit squashé : n'y mets aucune ligne « Generated with », et vérifie avant le merge qu'aucun bloc généré par CodeRabbit (« Summary by CodeRabbit ») n'y a été ajouté.
    - **Merge** : la PR est mergée en **squash** (un seul commit sur `main`) par l'utilisateur, jamais par toi. Le dépôt supprime la branche distante automatiquement après le merge. Si l'utilisateur te demande de merger, utilise `gh pr merge --squash --delete-branch`.
 4. Utilise le MCP `linear` pour passer l'issue officielle (ex. `BON-16`) au statut **"In Review"**, puis ajoute un commentaire résumant l'implémentation, avec le lien de la PR.

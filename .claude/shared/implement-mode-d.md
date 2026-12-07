@@ -1,0 +1,26 @@
+# `/implement` — MODE D : Outillage
+
+À lire seulement quand `/implement` a retenu le MODE D. Les notations (`<branche-finale>`, `<ID-LINEAR>`) sont celles de `/implement`. Les décisions que l'outillage applique sont dans `docs/outillage-agentique.md`, les **Règles de livraison** dans `.claude/shared/common-rules.md`.
+
+Un changement d'outillage agit sur tous les tickets suivants : le plan est validé par l'utilisateur avant d'écrire, et la PR n'est jamais fusionnée sans sa relecture.
+
+1. **Lire**, sur la branche finale :
+   - chaque fichier existant que le ticket modifie, en entier ; pour un nouveau fichier, un fichier existant du même type comme modèle (ex. `.claude/scripts/ci.sh` pour un script) ;
+   - la décision de `docs/outillage-agentique.md` que le ticket applique ;
+   - les commandes qui appellent ces fichiers ou qu'ils appellent (ex. `/implement` appelle `/ui`, `/ci` et `/coderabbit`).
+2. **Plan, puis arrêt obligatoire.** Présente à l'utilisateur :
+   - les fichiers créés ou modifiés, et le changement prévu dans chacun ;
+   - l'effet attendu sur le workflow (ce qui se passera autrement au prochain ticket) ;
+   - la méthode de vérification (point 4).
+
+   **Attends son « OK »** avant d'écrire quoi que ce soit, comme au point d'arrêt de `/ui`. S'il demande des changements, présente le plan corrigé et attends de nouveau.
+3. **Écrire**, avec ces règles :
+   - une règle n'existe qu'à un endroit : renvoie vers le fichier qui la porte (`AGENTS.md`, `common-rules.md`, `docs/outillage-agentique.md`…) au lieu de la recopier ;
+   - si le changement contredit `docs/outillage-agentique.md`, modifie d'abord le document, dans la même PR ;
+   - garde la langue de chaque fichier : commandes et docs en français, `AGENTS.md`, commentaires de code et `.coderabbit.yaml` en anglais.
+4. **Vérifier**, selon ce qui change :
+   - **commande ou fichier partagé de `.claude/`** : essai à blanc sur un ticket déjà livré. Lance un sous-agent avec l'outil `Agent` (`general-purpose`) : son prompt contient le contenu de la nouvelle version, l'identifiant du ticket et la consigne de **ne rien écrire** (ni branche, ni statut Linear, ni commit, ni PR) et de décrire ce qu'il ferait, étape par étape, jusqu'au premier point d'arrêt. Compare avec ce qui a réellement été fait pour ce ticket (`gh pr view`, historique git) et note les écarts dans la description de la PR. Un ticket d'outillage encore ouvert peut aussi servir d'essai, dans les mêmes conditions ;
+   - **script shell** : `bash -n <script>`, puis ses sous-commandes en lecture seule sur une PR existante ;
+   - **workflow GitHub Actions** : la vérification réelle est la CI de la PR elle-même (Étape 5 de `/implement`) ; décris dans la PR les cas que le changement doit couvrir et le résultat observé ;
+   - **toujours** : chaque chemin, commande ou script cité dans les fichiers modifiés existe.
+5. **Commit** sur la branche finale, au format des **Règles de livraison** pour un ticket sans identifiant du PRD : type `feat`, `fix`, `docs` ou `chore`, scope descriptif (`implement`, `ci`, `tooling`…), `Refs <ID-LINEAR>` en pied. Passe ensuite à l'Étape 4 de `/implement`.
