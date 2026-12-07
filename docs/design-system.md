@@ -57,6 +57,7 @@ N'utilise **que** les classes adossées aux tokens. Aucune couleur brute (`bg-em
 | Graphiques | `chart-1` … `chart-5` |
 
 - **Rayons :** `rounded-lg` (10 px) pour les cartes ; `rounded-md` (8 px) pour les champs et boutons, déjà portés par les composants ; `rounded-full` pour les pastilles et avatars. Rien d'autre.
+- **Raccourcis clavier :** `Kbd` en Geist Mono 11 px (`text-2xs`), contour fin sans fond, comme sur les maquettes.
 - **Curseur :** main sur tout ce qui agit (boutons, options, cases), flèche sur ce qui est désactivé ; réglé une fois dans `globals.css`.
 - **Survol et mouvement :** une seule courbe pour toutes les transitions, 150 ms `cubic-bezier(0.16, 1, 0.3, 1)` (défaut du thème). Bouton primaire : liseré clair en haut (`shadow-primary`), son fond s'éclaircit au survol (`bg-primary-hover`). Bouton secondaire et champ : bordure qui fonce au survol. Bouton fantôme : fond `foreground/5`.
 - **Ombres :** aucune ombre portée sur les cartes ; elles ont leur bordure et la lueur intérieure `shadow-card`. `shadow-sm` est réservé aux éléments flottants (popover, menu, dialog), déjà géré par les composants.
@@ -79,7 +80,7 @@ Pas de `font-bold`, pas de `text-4xl` et plus, pas de texte en majuscules hors m
 
 ## 4. Mise en page
 
-- La coque (sidebar + en-tête avec `SidebarTrigger`) est fournie par `app/(app)/layout.tsx`, qui exige une session. Un écran rend **uniquement** le contenu de `<main>` : ne regénère jamais de sidebar, de header global ni de logo.
+- La coque (sidebar + en-tête avec `SidebarTrigger`) est fournie par `app/(app)/layout.tsx`, qui exige une session. Un écran rend **uniquement** le contenu de `<main>` : ne regénère jamais de sidebar, de header global ni de logo. Menu latéral `AppSidebar` (`components/app-shell/`) : entreprise en haut, pages principales puis section « Espace de travail », page active en `text-foreground` avec icône `text-primary`, page pas encore livrée désactivée avec « Bientôt » ; il se réduit en icônes avec `[`. En-tête `AppHeader` collant (`bg-background/80` + flou) : fil d'Ariane entreprise / page, barre de recherche qui ouvre le menu de commandes (aussi sur ⌘K / Ctrl+K), notifications en `Popover`, bouton « Lancer la paie ». Les pages et actions viennent d'une seule liste, `components/app-shell/nav-items.ts`.
 - **Pages hors coque** : la connexion et l'inscription vivent dans `app/(auth)/`, dont le layout rend `AuthShell` (`components/auth/auth-shell.tsx`) ; voir le pattern « Authentification » au § 7. L'onboarding vit dans `app/(onboarding)/` : session exigée, mais pas de sidebar. Son layout rend `OnboardingShell` (`components/onboarding/onboarding-shell.tsx`) : barre avec le nom « Payli » et « Se déconnecter », une colonne centrée `max-w-2xl`, pied de page.
 - **Structure d'une page :**
   ```tsx

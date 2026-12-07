@@ -9,7 +9,8 @@
     "employees": "Salariés",
     "company": "Entreprise",
     "soon": "Bientôt",
-    "signOut": "Se déconnecter"
+    "signOut": "Se déconnecter",
+    "settings": "Paramètres"
   },
   "apiStatus": {
     "connected": "API connectée",
@@ -248,6 +249,55 @@
         "upcoming": "À venir"
       },
       "cta": "Ajoute ton premier salarié"
+    }
+  },
+  "shell": {
+    "sidebar": {
+      "product": "Payli",
+      "workspace": "Espace de travail",
+      "collapse": "Réduire le menu",
+      "expand": "Agrandir le menu",
+      "label": "Menu principal"
+    },
+    "header": {
+      "product": "Payli",
+      "breadcrumb": "Fil d'Ariane",
+      "search": "Rechercher une page, une action…",
+      "runPayroll": "Lancer la paie",
+      "comingSoon": "Bientôt disponible",
+      "notifications": {
+        "label": "Notifications",
+        "title": "Notifications",
+        "empty": "Aucune notification pour l’instant",
+        "emptyHint": "Les échéances DSN et les paies à valider apparaîtront ici."
+      }
+    },
+    "commands": {
+      "title": "Menu de commandes",
+      "placeholder": "Tape une commande ou cherche une page…",
+      "groups": {
+        "pages": "Pages",
+        "actions": "Actions"
+      },
+      "actions": {
+        "runPayroll": "Lancer la paie",
+        "addEmployee": "Ajouter un salarié"
+      },
+      "keywords": {
+        "dashboard": "accueil synthèse",
+        "payroll": "bulletins mois",
+        "employees": "équipe personnel",
+        "company": "siret raison sociale",
+        "settings": "compte préférences",
+        "runPayroll": "bulletins calcul",
+        "addEmployee": "embauche nouveau"
+      },
+      "empty": "Aucun résultat pour « {query} »",
+      "soon": "Bientôt",
+      "hints": {
+        "navigate": "naviguer",
+        "open": "ouvrir"
+      }
     }
   }
 }
