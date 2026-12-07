@@ -22,6 +22,7 @@ async function fillSignUp(page: Page, values: Account) {
   await page.getByLabel(signUpText.name).fill(values.name);
   await page.getByLabel(signUpText.email).fill(values.email);
   await page.getByLabel(signUpText.password, { exact: true }).fill(values.password);
+  await page.getByRole('checkbox', { name: signUpText.terms }).check();
   await page.getByRole('button', { name: signUpText.submit }).click();
 }
 
@@ -74,6 +75,7 @@ test('après l’inscription, Retour ne repasse pas par les pages de connexion',
 
 test('l’inscription affiche les erreurs champ par champ', async ({ page }) => {
   await page.goto('/signup');
+  await page.getByRole('checkbox', { name: signUpText.terms }).check();
   await page.getByRole('button', { name: signUpText.submit }).click();
 
   await expect(page.getByText(errors.required)).toHaveCount(1);
@@ -83,6 +85,20 @@ test('l’inscription affiche les erreurs champ par champ', async ({ page }) => 
   );
   await expect(page.getByLabel(signUpText.name)).toHaveAttribute('aria-invalid', 'true');
   await expect(page.getByLabel(signUpText.email)).toHaveAttribute('aria-required', 'true');
+  await expect(page).toHaveURL('/signup');
+});
+
+test('l’inscription demande d’accepter les conditions', async ({ page }) => {
+  const account = newAccount('conditions@boulangerie-martin.fr');
+  await page.goto('/signup');
+  await page.getByLabel(signUpText.name).fill(account.name);
+  await page.getByLabel(signUpText.email).fill(account.email);
+  await page.getByLabel(signUpText.password, { exact: true }).fill(account.password);
+  await page.getByRole('button', { name: signUpText.submit }).click();
+
+  const terms = page.getByRole('checkbox', { name: signUpText.terms });
+  await expect(terms).toHaveAccessibleDescription(signUpText.termsRequired);
+  await expect(terms).toHaveAttribute('aria-invalid', 'true');
   await expect(page).toHaveURL('/signup');
 });
 

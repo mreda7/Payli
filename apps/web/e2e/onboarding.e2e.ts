@@ -14,6 +14,7 @@ async function startOnboarding(page: Page, email: string) {
   await page.getByLabel(fr.auth.signUp.name).fill('Camille Martin');
   await page.getByLabel(fr.auth.signUp.email).fill(email);
   await page.getByLabel(fr.auth.signUp.password, { exact: true }).fill('pain-au-levain-2026');
+  await page.getByRole('checkbox', { name: fr.auth.signUp.terms }).check();
   await page.getByRole('button', { name: fr.auth.signUp.submit }).click();
   await expect(page).toHaveURL('/onboarding');
 }
