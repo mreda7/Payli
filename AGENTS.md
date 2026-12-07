@@ -41,3 +41,5 @@ pnpm db:generate # Drizzle migration after a schema change; write its .down.sql 
   Sentry.
 - Where a tool can check a rule (`tsc`, ESLint, a test), the tool enforces it, not this file.
 - Delivery rules (PR size, commit format, pushes) are in `.claude/shared/common-rules.md`.
+- Workflow decisions (tests first, reviewers, human checkpoints, risk-based approval) are in
+  `docs/outillage-agentique.md`: change that document by PR before the skills that apply it.
