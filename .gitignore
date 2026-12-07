@@ -63,3 +63,5 @@ Thumbs.db
 next-env.d.ts
 *.tsbuildinfo
 
+# Local HTML mockups: visual references for the UI agent, never committed
+docs/maquettes/
