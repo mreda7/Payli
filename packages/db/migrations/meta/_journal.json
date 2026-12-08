@@ -43,6 +43,13 @@
       "when": 1796757723940,
       "tag": "0005_rate_sets",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796759989904,
+      "tag": "0006_rate_sets_2026",
+      "breakpoints": true
     }
   ]
 }

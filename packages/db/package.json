@@ -22,6 +22,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "0.6.1",
     "@electric-sql/pglite-socket": "0.3.1",
+    "@payli/contracts": "workspace:*",
     "@types/node": "26.6.11",
     "better-auth": "1.7.29",
     "drizzle-kit": "0.31.11",
