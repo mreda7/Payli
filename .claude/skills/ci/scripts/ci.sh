@@ -12,12 +12,16 @@
 #   ci.sh rerun      <run_id>               rerun the failed jobs of a run (infra errors only)
 #
 # The "CodeRabbit" check is listed by `checks` but ignored by `wait`: /coderabbit owns it.
+# The informative checks (INFO_CHECKS: the UI/UX review of the preview and the E2E proofs
+# comment, both non-blocking by decision D8) are listed too, never required, never waited
+# for: they finish minutes after the blocking checks.
 # "skipping" checks (Preview / Production on a PR, or after a failed dependency) never
 # count as failures.
 set -euo pipefail
 
 cmd="${1:-}"; shift || true
 REVIEW_CHECK="CodeRabbit"
+INFO_CHECKS='["UI/UX review (preview)", "E2E proofs comment"]'
 
 # `gh pr checks` as a JSON array. It exits 8 while some checks are pending and 1 when
 # some failed: both still print the JSON, so the exit code alone is not an error. An
@@ -40,19 +44,22 @@ gh_checks() {
 
 # All checks on the PR head.
 # required: the branch has no required checks (private repo on GitHub Free), so every
-# check counts as required unless branch protection lists some.
+# check counts as required unless branch protection lists some. An informative check never
+# does.
 checks_json() {
   local pr="$1" all req
   all=$(gh_checks "$pr" --json name,bucket,state,workflow,link) || return 1
   req=$(gh_checks "$pr" --required --json name) || return 1
-  jq --argjson req "$req" --arg review "$REVIEW_CHECK" '
+  jq --argjson req "$req" --arg review "$REVIEW_CHECK" --argjson info "$INFO_CHECKS" '
     ($req | map(.name)) as $names
     | map({name, workflow, bucket, state, link,
            run_id: ((.link | capture("/actions/runs/(?<r>[0-9]+)") | .r) // null),
            job_id: ((.link | capture("/job/(?<j>[0-9]+)") | .j) // null),
-           required: (if ($names | length) == 0 then .bucket != "skipping"
+           required: (if (.name | IN($info[])) then false
+                      elif ($names | length) == 0 then .bucket != "skipping"
                       else (.name | IN($names[])) end),
-           owner: (if .name == $review then "coderabbit" else "ci" end)})' <<<"$all"
+           owner: (if .name == $review then "coderabbit"
+                   elif (.name | IN($info[])) then "info" else "ci" end)})' <<<"$all"
 }
 
 # {head, checks} for one and the same commit: the head is read before and after the
@@ -79,6 +86,7 @@ summary() {
        failed: [.[] | select(.owner == "ci" and (.bucket == "fail" or .bucket == "cancel"))
                 | {name, run_id, job_id}],
        pending: [.[] | select(.owner == "ci" and .bucket == "pending") | .name],
+       informative: [.[] | select(.owner == "info") | {name, bucket}],
        # An empty or CodeRabbit-only list proves nothing about CI: never a success.
        all_required_passed: (any(.[]; .owner == "ci" and .bucket != "skipping")
                              and ([.[] | select(.required)] | all(.bucket == "pass")))}'
