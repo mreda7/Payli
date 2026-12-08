@@ -128,7 +128,7 @@ Seulement si la base de la PR (`gh pr view <pr> --json baseRefName`) commence pa
 Applique la règle de fusion de la décision D3 de `docs/outillage-agentique.md`. Chaque condition se vérifie sur la **même tête** (`headRefOid`), relue juste avant la fusion :
 1. `.claude/skills/ci/scripts/ci.sh checks <pr>` : `all_required_passed: true` ;
 2. `/review` a été passé sur la branche par `/implement` (Étape 4), sans décision humaine en attente ;
-3. `coderabbit.sh state <pr>` : `approved_on_head: true` ; **ou** 3 tours comptés (Étape 1) sans approbation, et `coderabbit.sh threads <pr>` ne contient aucun fil `Critical` ou `Major` (ni `unknown` non vérifié à la main).
+3. `coderabbit.sh state <pr>` : `approved_on_head: true` ; **ou** 3 tours comptés (Étape 1) sans approbation, le check CodeRabbit de cette tête terminé avec succès (`coderabbit.status`), et `coderabbit.sh threads <pr>` ne contient aucun fil `Critical` ou `Major` (ni `unknown` non vérifié à la main). Une correction poussée au 3e tour crée une tête que CodeRabbit n'a pas encore relue : attends sa revue (Étape 1) et collecte ses fils (Étape 2), sans nouvelle correction, avant de juger cette condition. Une tête jamais relue n'est pas fusionnée.
 
 Si toutes sont vraies : vérifie avec `gh pr view <pr> --json mergeable` que la PR se fusionne sans conflit, puis `gh pr merge <pr> --squash --delete-branch --match-head-commit <headRefOid vérifié>` : GitHub refuse la fusion si la tête a changé depuis la vérification (reprends alors à l'Étape 1). En cas de conflit, ne force rien : rends la main à `/implement`, qui met la branche du ticket à jour en y fusionnant la branche de user story (jamais de `git push --force`), ce qui relance la CI et un tour de revue.
 
