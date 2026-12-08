@@ -10,7 +10,7 @@ Décisions prises le 2026-12-07.
 
 - **Le dépôt est la source de vérité.** Règles, grilles de revue et décisions vivent dans le dépôt, lisibles par n'importe quel agent. Linear suit l'avancement et renvoie ici.
 - **Un outil contrôle ce qu'il peut contrôler.** Tout ce qu'une CI, un hook ou un test peut vérifier n'est pas laissé à un prompt.
-- **L'humain intervient là où une erreur coûte cher**, pas à chaque étape : spec, contrats, paie, sécurité, outillage.
+- **L'humain intervient là où une erreur coûte cher**, pas à chaque étape : le plan et la validation finale d'une user story, les cas de référence de paie, l'outillage.
 
 ## Décisions
 
@@ -31,17 +31,21 @@ Décisions prises le 2026-12-07.
 
 ### D3. L'unité de travail est la user story, avec des points de contrôle
 
-`/implement-us <US>` enchaîne les tickets d'une user story, une PR par ticket (PR empilées), CI et revue au vert avant le ticket suivant. L'E2E de la user story reste en attente pendant ces tickets (D1) : il ne bloque pas la CI d'un ticket intermédiaire et n'est exigé qu'au dernier ticket, puis à l'arrêt 5.
+`/implement-us <US>` livre une user story sur sa propre branche, créée depuis `main` :
+
+- **Une PR par ticket, vers la branche de user story**, jamais vers `main`.
+- **Un contexte vierge par ticket :** chaque ticket est traité par un sous-agent neuf ; l'orchestrateur ne garde que le résumé de chaque ticket (PR, commits, constats ouverts).
+- **En parallèle si possible :** les tickets sans relation « bloqué par » entre eux et qui ne touchent pas les mêmes fichiers tournent en même temps, chacun dans son worktree. Les tickets de contrats et de migration restent en série.
+- **Fusion par l'agent :** une PR de ticket est fusionnée (squash) dans la branche de user story quand la CI est verte, que `/review` est passé et que CodeRabbit a approuvé la tête de la PR, ou après 3 tours CodeRabbit sans approbation s'il ne reste aucun commentaire Critical ou Major ouvert (sinon, arrêt 2). Les commentaires CodeRabbit restés ouverts sont reportés dans la PR finale.
+- L'E2E de la user story reste en attente pendant ces tickets (D1) : il ne bloque pas la CI d'un ticket intermédiaire et n'est exigé qu'au dernier ticket, puis à l'arrêt 3.
 
 Arrêts obligatoires pour validation humaine :
 
 1. le plan de la user story, au départ ;
-2. après un ticket de contrats (`packages/contracts`) ou de migration ;
-3. sur tout ticket qui touche le calcul de paie ;
-4. en cas d'ambiguïté dans la spec, de CI rouge après 3 tentatives, ou de test verrouillé à modifier ;
-5. à la fin : E2E vert et aperçu déployé, avant la fusion.
+2. en cas d'ambiguïté dans la spec, de CI rouge après 3 tentatives, de commentaire CodeRabbit Critical ou Major encore ouvert après 3 tours, ou de test verrouillé à modifier ;
+3. à la fin : la PR de la branche de user story vers `main`, avec E2E vert, aperçu déployé, captures des écrans et commentaires CodeRabbit restés ouverts. Seul l'humain la fusionne.
 
-**Pourquoi :** lancer chaque ticket à la main fait de l'humain le goulot d'étranglement ; livrer toute une user story sans contrôle laisse une erreur de contrat se propager. Ticket : BON-174.
+**Pourquoi :** lancer chaque ticket à la main fait de l'humain le goulot d'étranglement. Fusionner les tickets dans une branche de user story garde des PR petites et relues, sans rien envoyer en production avant la validation finale : un défaut de contrat ou de migration laissé par un ticket se voit dans la PR finale. Ticket : BON-174.
 
 ### D4. Des relecteurs spécialisés par instructions, pas par modèle
 
@@ -83,18 +87,19 @@ Paie, `packages/db`, auth et filtre `companyId` sont aussi relus par un autre mo
 
 Tickets : BON-176, BON-177.
 
-### D9. Validation humaine selon le risque
+### D9. Validation humaine à la fin de la user story
 
-- **Fusion sans relecture humaine possible :** docs, tests seuls, UI à faible risque, une fois CI et revues au vert.
-- **Validation humaine obligatoire :** moteur de paie et cas de référence, `packages/db`, auth, tenant, `.claude/` et `.github/workflows/`.
+- **Rien n'atteint `main` sans un humain :** chaque push sur `main` part en production. L'humain valide une user story entière, sur sa PR finale (D3, arrêt 3).
+- **Les tickets d'une user story se fusionnent sans relecture humaine,** dans la branche de user story, aux conditions de D3. Les zones critiques (paie, `packages/db`, auth, filtre `companyId`) sont couvertes par `/review` et la revue croisée (D7), puis relues par l'humain dans la PR finale.
+- **Exceptions :** l'outillage (D10) et les cas de référence de paie, validés avant l'implémentation (D2).
 - CodeRabbit reste le dernier filet. Son utilité est réévaluée avec les mesures (D11).
 
-Ticket : BON-178.
+**Pourquoi :** l'humain apporte le plus sur une user story complète, testable sur l'aperçu, et le moins sur chaque petit diff déjà relu par trois contrôles. Une politique Claude Approvals a été écartée : elle ne lit ni la CI ni CodeRabbit, et sur ce dépôt (un seul compte avec accès en écriture, sans protection de branche) elle ne pourrait ni exiger un second relecteur ni bloquer une fusion. Ticket : BON-178.
 
 ### D10. L'outillage a son propre mode, et se livre en série
 
 - `/implement` a un MODE D « Outillage » : plan validé par un humain avant d'écrire, essai à blanc d'un changement de skill sur un ticket déjà livré.
-- Les tickets d'outillage se traitent un par un (ils touchent les mêmes fichiers) et ne sont jamais fusionnés automatiquement.
+- Les tickets d'outillage se traitent un par un (ils touchent les mêmes fichiers) et ne sont jamais fusionnés automatiquement : leur PR va directement vers `main`, et seul l'humain la fusionne.
 - `/steward` peut remplacer `/ci` et `/coderabbit` : à évaluer sur 3 PR.
 
 Tickets : BON-166, BON-175.
@@ -111,7 +116,7 @@ Tickets : BON-179, BON-180, BON-181.
 
 - `/ui` confie l'écran à un agent dédié (consignes neutres : `docs/agents/build-ui.md` ; adaptateur Claude : `.claude/agents/ui-builder.md`). Il écrit directement dans le dépôt la vue, le conteneur, les textes et le test E2E, à partir de `docs/design-system.md` et des écrans déjà intégrés.
 - v0 ne génère plus d'écran. Il reste possible d'y explorer une direction visuelle ; ce qui en est retenu entre dans `docs/design-system.md` avant de servir : les maquettes elles-mêmes ne sont pas versionnées.
-- Le point d'arrêt humain reste : l'utilisateur valide l'écran intégré, sur des captures Playwright (clair et sombre, desktop et mobile) ou avec `pnpm dev`, avant le commit.
+- L'utilisateur valide l'écran intégré, sur des captures Playwright (clair et sombre, desktop et mobile) ou avec `pnpm dev`. Lancé seul, `/ui` attend cette validation avant le commit ; dans `/implement-us`, elle se fait sur la PR finale de la user story (D3, arrêt 3), avec l'aperçu déployé.
 
 **Pourquoi :** le code v0 devait être réimporté et corrigé à chaque écran (tokens, Base UI, textes, conteneur), et ses écarts au design system revenaient d'un écran à l'autre. Un agent qui travaille dans le dépôt voit les composants, les écrans voisins et les tests, et ses écarts sont attrapés par `tsc`, ESLint et Playwright avant la validation. Une seule direction artistique, écrite dans le design system, garde les écrans homogènes.
 
@@ -120,6 +125,6 @@ Tickets : BON-179, BON-180, BON-181.
 1. Phase 0 : BON-166 (MODE D), puis BON-167. BON-181 dès que possible, pour la mesure de départ.
 2. Phase 1 : BON-168, BON-169.
 3. Phases 2 et 3, en parallèle : BON-170, BON-171 ; BON-172, BON-173. BON-172 avant le premier ticket de calcul de M3.
-4. Phase 4 : BON-174, BON-175.
-5. Phase 5 : BON-176, BON-177, BON-178.
+4. Phase 4 : BON-178, puis BON-174 ; BON-175.
+5. Phase 5 : BON-176, BON-177.
 6. Phase 6 : BON-179, BON-180.
