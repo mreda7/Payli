@@ -282,7 +282,7 @@ PRD dédié : [prd-copilot-validated.md](./prd-copilot-validated.md) (validé le
 
 ## Annexe — Paramètres 2026 vérifiés (2026-12-03)
 
-> Vérifiés sur des sources secondaires concordantes (legisocial, DREETS, éditeurs de paie). Ils doivent être confirmés sur les textes officiels avant la mise en production. **Plusieurs paramètres changent en cours d'année** : le référentiel contient quatre `rate_sets` pour 2026 (01/01, 01/05, 01/06 et 01/12).
+> Vérifiés sur des sources secondaires concordantes (legisocial, DREETS, éditeurs de paie). Ils doivent être confirmés sur les textes officiels avant la mise en production. **Plusieurs paramètres changent en cours d'année** : le référentiel contient quatre `rate_sets` pour 2026 (01/01, 01/05, 01/06 et 01/12). Mise à jour du 2026-12-08, validée par l'humain : SMIC au 01/12/2026 et plafond du FNAL.
 
 | Paramètre | Valeur | Période |
 |---|---|---|
@@ -293,7 +293,7 @@ PRD dédié : [prd-copilot-validated.md](./prd-copilot-validated.md) (validé le
 | PMSS | 4 005 € | 2026 |
 | Maladie (patronal) | 13 % (taux réduit de 7 % supprimé) | 2026 |
 | Allocations familiales (patronal) | 5,25 % (taux réduit de 3,45 % supprimé) | 2026 |
-| FNAL (patronal) | 0,10 % sur la rémunération plafonnée à 1 PMSS (moins de 50 salariés) ; 0,50 % sans plafond à partir de 50 salariés | 2026 |
+| FNAL (patronal) | 0,10 % sur la rémunération plafonnée à 1 PMSS (moins de 50 salariés) ; 0,50 % sans plafond à partir de 50 salariés (urssaf.fr, page FNAL ; validé le 2026-12-08) | 2026 |
 | RGDU ✅ officiel | Tmin 0,0200, Tdelta 0,3781 (FNAL 0,10 %) / 0,3821 (FNAL 0,50 %), P = 1,75, sortie à 3 SMIC, SMIC de référence gelé à 12,02 € (décret 2026-509) | 2026 |
 | AGIRC-ARRCO (taux appelés) | T1 7,87 %, T2 21,59 % (inchangés) | 2026 |
 | CEG | T1 2,15 % (0,86 % sal. / 1,29 % pat.), T2 2,70 % (1,08 % / 1,62 %) | 2026 |
