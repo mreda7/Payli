@@ -172,7 +172,8 @@ export type PasNeutralBracket = z.infer<typeof PasNeutralBracketSchema>;
 
 /**
  * Within each zone, the brackets start at 0, follow each other without gap or overlap and end
- * with an open bracket: every taxable pay falls in exactly one.
+ * with an open bracket: every taxable pay falls in exactly one. The mainland grid is required;
+ * the overseas zones are optional (the 2026 reference holds mainland only).
  */
 function checkBracketsContiguous(brackets: PasNeutralBracket[], context: z.RefinementCtx): void {
   for (const zone of PasZoneSchema.options) {
@@ -190,7 +191,9 @@ function checkBracketsContiguous(brackets: PasNeutralBracket[], context: z.Refin
       }
       expectedLower = bracket.upperBound;
     }
-    if (inZone.length > 0 && expectedLower !== null) {
+    if (zone === 'mainland' && inZone.length === 0) {
+      context.addIssue({ code: 'custom', message: 'The mainland PAS grid is required' });
+    } else if (inZone.length > 0 && expectedLower !== null) {
       context.addIssue({
         code: 'custom',
         message: `The last PAS bracket of ${zone} must be open`,
@@ -212,6 +215,11 @@ export const RateSetSchema = z
       .refine(
         (rates) => new Set(rates.map((rate) => rate.code)).size === rates.length,
         'Each contribution code appears once',
+      )
+      // Codes are known and unique: as many as the contract lists means every one is present.
+      .refine(
+        (rates) => rates.length === ContributionCodeSchema.options.length,
+        'Every contribution code the engine expects is required',
       ),
     constants: RateSetConstantsSchema,
     pasNeutralGrid: z.array(PasNeutralBracketSchema).superRefine(checkBracketsContiguous),

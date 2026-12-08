@@ -6,6 +6,7 @@
 import {
   CONSTANT_UNITS,
   ConstantCodeSchema,
+  ContributionCodeSchema,
   RateSetSchema,
   cents,
   factorFromDecimal,
@@ -71,6 +72,19 @@ function constantValue(row: ConstantRow): number {
   return unit === 'rate' ? rateFromPercent(decimal) : factorFromDecimal(decimal);
 }
 
+/**
+ * Contributions in the order the contract lists their codes: stable whatever the database
+ * collation, which sorts `agirc_arrco_T1` differently from one locale to another. Unknown codes
+ * go last, and the contract then refuses them.
+ */
+function byContractOrder(a: { code: string }, b: { code: string }): number {
+  const position = (code: string) => {
+    const index = (ContributionCodeSchema.options as readonly string[]).indexOf(code);
+    return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+  };
+  return position(a.code) - position(b.code);
+}
+
 export function createRateSetRepository(db: Database): RateSetRepository {
   return {
     async getRateSet(date) {
@@ -91,7 +105,7 @@ export function createRateSetRepository(db: Database): RateSetRepository {
       }
 
       const [rateRows, constantRows, bracketRows] = await Promise.all([
-        db.select().from(rates).where(eq(rates.rateSetId, set.id)).orderBy(asc(rates.code)),
+        db.select().from(rates).where(eq(rates.rateSetId, set.id)),
         db.select().from(constants).where(eq(constants.rateSetId, set.id)),
         db
           .select()
@@ -106,7 +120,7 @@ export function createRateSetRepository(db: Database): RateSetRepository {
         label: set.label,
         validFrom: set.validFrom,
         validTo: set.validTo,
-        contributions: rateRows.map((row) => ({
+        contributions: rateRows.sort(byContractOrder).map((row) => ({
           code: row.code,
           label: row.label,
           baseKind: row.baseKind,
