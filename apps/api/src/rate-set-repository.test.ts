@@ -4,6 +4,7 @@
  */
 import {
   CONSTANT_UNITS,
+  ContributionCodeSchema,
   PasZoneSchema,
   RateBaseKindSchema,
   RateConditionSchema,
@@ -53,6 +54,11 @@ const CONSTANT_ROWS: Record<
   csg_base_abatement_pmss_ceiling: { unit: 'factor', value_decimal: '4' },
 };
 
+/** Every contribution code but the two the fixture spells out: the contract requires all of them. */
+const OTHER_CODES = ContributionCodeSchema.options.filter(
+  (code) => code !== 'vieillesse_plafonnee' && code !== 'apec',
+);
+
 async function insertRateSet(
   label: string,
   validFrom: string,
@@ -100,6 +106,16 @@ async function insertRateSet(
       ceiling_multiplier: '4.0000',
       condition: 'cadre',
     },
+    ...OTHER_CODES.map((code) => ({
+      rate_set_id: row.id,
+      code,
+      label: `Cotisation ${code}`,
+      base_kind: 'brut',
+      employee_rate: '0.1000',
+      employer_rate: '1.0000',
+      ceiling_multiplier: null,
+      condition: 'always',
+    })),
   ])}`;
   await sql`insert into pas_neutral_grid ${sql([
     {
@@ -199,26 +215,40 @@ describe('getRateSet', () => {
       label: '2026 — janvier à mai',
       validFrom: '2026-01-01',
       validTo: '2026-05-31',
-      contributions: [
-        {
-          code: 'apec',
-          label: 'APEC',
+      // In the order of the contract's codes, whatever the database collation.
+      contributions: ContributionCodeSchema.options.map((code) => {
+        if (code === 'apec') {
+          return {
+            code: 'apec',
+            label: 'APEC',
+            baseKind: 'brut',
+            employeeRate: rateFromPercent('0.024'),
+            employerRate: rateFromPercent('0.036'),
+            ceilingMultiplier: 40_000,
+            condition: 'cadre',
+          };
+        }
+        if (code === 'vieillesse_plafonnee') {
+          return {
+            code: 'vieillesse_plafonnee',
+            label: 'Sécurité sociale plafonnée',
+            baseKind: 'T1',
+            employeeRate: rateFromPercent('6.9'),
+            employerRate: rateFromPercent('8.55'),
+            ceilingMultiplier: null,
+            condition: 'always',
+          };
+        }
+        return {
+          code,
+          label: `Cotisation ${code}`,
           baseKind: 'brut',
-          employeeRate: rateFromPercent('0.024'),
-          employerRate: rateFromPercent('0.036'),
-          ceilingMultiplier: 40_000,
-          condition: 'cadre',
-        },
-        {
-          code: 'vieillesse_plafonnee',
-          label: 'Sécurité sociale plafonnée',
-          baseKind: 'T1',
-          employeeRate: rateFromPercent('6.9'),
-          employerRate: rateFromPercent('8.55'),
+          employeeRate: rateFromPercent('0.1'),
+          employerRate: rateFromPercent('1'),
           ceilingMultiplier: null,
           condition: 'always',
-        },
-      ],
+        };
+      }),
       constants: {
         smic_hourly: 1202,
         pmss: 400_500,

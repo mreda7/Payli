@@ -26,6 +26,19 @@ const validConstants = {
   csg_base_abatement_pmss_ceiling: 40_000,
 };
 
+/** Every contribution code but the two the fixture spells out: the contract requires all of them. */
+const otherContributions = ContributionCodeSchema.options
+  .filter((code) => code !== 'vieillesse_plafonnee' && code !== 'apec')
+  .map((code) => ({
+    code,
+    label: `Cotisation ${code}`,
+    baseKind: 'brut',
+    employeeRate: 1000,
+    employerRate: 10_000,
+    ceilingMultiplier: null,
+    condition: 'always',
+  }));
+
 const validRateSet = {
   id: '0b6f1e3c-8f43-4c5e-9d0a-0d6d2f6c1a11',
   label: '2026 — janvier à mai',
@@ -50,6 +63,7 @@ const validRateSet = {
       ceilingMultiplier: 40_000,
       condition: 'cadre',
     },
+    ...otherContributions,
   ],
   constants: validConstants,
   pasNeutralGrid: [
@@ -259,5 +273,31 @@ describe('RateSetSchema', () => {
     expect(RateSetSchema.safeParse(withContribution(1, { ceilingMultiplier: 0 })).success).toBe(
       false,
     );
+  });
+
+  it('refuses a set missing a contribution code', () => {
+    const missing = {
+      ...validRateSet,
+      contributions: validRateSet.contributions.filter(({ code }) => code !== 'crds'),
+    };
+    expect(RateSetSchema.safeParse(missing).success).toBe(false);
+  });
+
+  it('accepts a PAS grid with the mainland zone only', () => {
+    expect(validRateSet.pasNeutralGrid.every(({ zone }) => zone === 'mainland')).toBe(true);
+    expect(RateSetSchema.safeParse(validRateSet).success).toBe(true);
+  });
+
+  it('refuses a PAS grid without the mainland zone', () => {
+    const pasNeutralGrid = [{ zone: 'guyane_mayotte', lowerBound: 0, upperBound: null, rate: 0 }];
+    expect(RateSetSchema.safeParse({ ...validRateSet, pasNeutralGrid }).success).toBe(false);
+  });
+
+  it('refuses an overseas zone that is present but not contiguous', () => {
+    const pasNeutralGrid = [
+      ...validRateSet.pasNeutralGrid,
+      { zone: 'guyane_mayotte', lowerBound: 0, upperBound: 100_000, rate: 0 },
+    ];
+    expect(RateSetSchema.safeParse({ ...validRateSet, pasNeutralGrid }).success).toBe(false);
   });
 });
