@@ -51,7 +51,7 @@ response=$(jq -n --arg q "$query" --arg id "$id" '{query: $q, variables: {id: $i
   curl --fail --silent --show-error --max-time 30 -H @"$headers" --data @- \
     https://api.linear.app/graphql)
 rm -f "$headers"
-jq -er '.data.issue | "# \(.identifier) \(.title)\n\n\(.description // "")"' \
+jq -er '.data.issue // error("not found") | "# \(.identifier) \(.title)\n\n\(.description // "")"' \
   <<<"$response" >"$out/ticket.md" || {
   echo "::error::Linear issue $id not found"
   exit 1

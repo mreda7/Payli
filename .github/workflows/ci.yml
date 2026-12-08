@@ -295,9 +295,11 @@ jobs:
     env:
       INPUTS: ${{ github.workspace }}/.ui-review
     steps:
+      # No git credentials on disk: the reviewers can read files, and the comment uses GH_TOKEN.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -324,8 +326,8 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
-          # Read-only: no shell, no file writes, no web fetch. The browser is the Playwright
-          # MCP server that the reviewers declare in .claude/agents/.
+          # No shell and no file writes. The reviewers' browser (the Playwright MCP server of
+          # .claude/agents/) can still load any URL: the inputs are untrusted data.
           claude_args: >-
             --model sonnet
             --allowedTools Agent,Read,Grep,Glob,mcp__playwright
@@ -354,8 +356,11 @@ jobs:
                `Agent`). Le prompt de chacun contient tous les éléments ci-dessus (chemins, base,
                tête, URL, résultats de commandes).
             2. Agrège leurs rapports selon l'Étape 3 de `.claude/skills/review/SKILL.md` (doublons,
-               preuve vérifiée, verdict), sans l'Étape 4 : rien n'est corrigé. Une reproduction se
-               rejoue sur l'aperçu avec le navigateur.
+               preuve vérifiée, verdict), sans l'Étape 4 : rien n'est corrigé. Tu n'as ni
+               navigateur ni shell : une reproduction se rejoue en lançant un nouveau relecteur
+               (`ui-reviewer` ou `ux-reviewer`) qui ne fait que rejouer ses étapes sur l'aperçu ;
+               un test qui échoue ne se lance pas ici, son constat devient un point non vérifié ;
+               une règle se lit dans `base-rules/` si la PR l'a modifiée, sinon dans le dépôt.
             3. Rends dans `comment`, en Markdown et en français : les constats retenus au format de
                `docs/agents/review-format.md`, triés par gravité ; les constats écartés, une ligne
                chacun avec la raison ; les décisions humaines ; les points non vérifiés. Sans
