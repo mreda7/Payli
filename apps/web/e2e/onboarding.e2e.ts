@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 
 import fr from '../messages/fr.json' with { type: 'json' };
 import { expect, test } from './fixtures';
+import { captureProof } from './proof';
 
 // The API searches `e2e/directory-stub.ts`: "martin" finds two companies, "indispo" answers 503.
 const text = fr.onboarding;
@@ -59,6 +60,7 @@ const counter = (current: number) =>
 test('la recherche propose les entreprises de l’annuaire, au clavier', async ({ page }) => {
   await startOnboarding(page, 'recherche@boulangerie-martin.fr');
   await expect(search(page)).toBeFocused();
+  await captureProof(page, 'onboarding', 'Onboarding: company search');
 
   await search(page).fill('martin');
   const options = page.getByRole('option');

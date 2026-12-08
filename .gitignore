@@ -43,6 +43,7 @@ build/
 coverage/
 playwright-report/
 test-results/
+e2e-proof/
 .promptfoo/
 
 # Paramètres locaux personnels de Claude Code / Cursor

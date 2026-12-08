@@ -60,7 +60,7 @@ export function LoginView({
       {t('forgotPassword')}
     </Link>
   ) : (
-    <span className="cursor-not-allowed text-sm text-muted-foreground/60" title={t('comingSoon')}>
+    <span className="cursor-not-allowed text-sm text-muted-foreground" title={t('comingSoon')}>
       {t('forgotPassword')}
     </span>
   );
