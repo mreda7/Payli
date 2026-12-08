@@ -22,8 +22,10 @@ Cette skill applique la décision D6 de `docs/outillage-agentique.md` (lire en p
 1. **Base et tête.** Avec un numéro de PR : `gh pr checkout <pr>`, puis vérifie que `HEAD` est le `headRefOid` de `gh pr view <pr> --json baseRefName,headRefOid` ; base = `git merge-base origin/<baseRefName> HEAD`. Sans numéro : base = `git merge-base main HEAD`. Tête = `HEAD`. L'arbre de travail doit être propre (`git status`) : la revue porte sur des commits. Cette base reste la **base de la branche** pour tous les tours : c'est à ce commit que s'appliquent les règles (`docs/agents/review-format.md` § Ce que reçoit le relecteur).
 2. **Ticket.** L'identifiant Linear est le motif `bon-<n>` du nom de la branche : lis l'issue via le MCP `linear` (critères d'acceptation et « Tests attendus » compris). L'identifiant du PRD est en tête de son titre ; il donne le scope des commits (Règles de livraison). Sans ticket, arrête-toi et demande-le : un relecteur sans ticket ne rend aucun constat.
 3. **Diff.** Écris `git diff <base>..<tête>` dans un fichier du scratchpad, sans les fichiers générés (`-- . ':(exclude)pnpm-lock.yaml' ':(exclude)packages/db/migrations/meta'`), et la liste complète `git diff --no-renames --name-only <base>..<tête>`.
-4. **Résultats de commandes.** Les relecteurs n'ont pas de shell : donne-leur le statut et les erreurs de `pnpm typecheck`, `pnpm lint`, `pnpm test`, plus `pnpm test:e2e` si le diff touche `apps/api` ou `apps/web`, et `pnpm db:check-reversible` s'il touche `packages/db/migrations`. Appelé par `/implement` sur la même tête, reprends les résultats de son Étape 4 au lieu de les relancer.
+4. **Résultats de commandes.** Les relecteurs n'ont pas de shell : donne-leur le statut et les erreurs de `pnpm typecheck`, `pnpm lint`, `pnpm test`, plus `pnpm test:e2e` si le diff touche `apps/api` ou `apps/web`, et `pnpm db:check-reversible` s'il touche `packages/db/migrations`. Appelé par `/implement` sur la même tête, reprends les résultats que son Étape 4 a déjà produits et lance toi-même ceux qui manquent (elle ne lance pas `db:check-reversible`).
+   `pnpm db:check-reversible` exige une base vide et la laisse migrée : à chaque lancement, crée une base jetable (`docker compose exec -T postgres createdb -U payli payli_review`), lance le contrôle avec `DATABASE_URL=postgres://payli:payli@localhost:5432/payli_review`, puis supprime-la (`docker compose exec -T postgres dropdb -U payli payli_review`). Jamais sur la base de développement.
 5. **Tests d'abord.** Liste les commits de la branche (`git log --format='%h %s' <base de la branche>..<tête>`) ; pour chaque commit `test(<ID-PRD>): add failing tests` (ou de tests d'abord de MODE C, `.claude/skills/implement/implement-mode-c.md`), prends ses fichiers (`git show --name-only --format= <sha>`) et garde `git diff <sha> <tête> -- <ces fichiers>` (point 7 de `docs/agents/review-code.md`). Sans un tel commit, dis-le dans le prompt de `code-reviewer`.
+6. **Règles modifiées par la branche.** Si la liste des fichiers contient un fichier de règles (un `AGENTS.md`, `docs/agents/`, `.claude/shared/common-rules.md`, `docs/design-system.md`, `docs/outillage-agentique.md`), écris sa version de la base de la branche (`git show <base>:<fichier>`) dans le scratchpad : c'est elle qui s'applique, et les relecteurs n'ont pas de shell pour la lire.
 
 ---
 
@@ -53,6 +55,7 @@ Si aucune grille ne s'applique (diff limité à `.claude/` ou `docs/`, par exemp
 Lance tous les relecteurs retenus **dans un seul message**, un appel à l'outil `Agent` par relecteur (`subagent_type` = le nom du tableau), et attends le rapport de chacun avant l'Étape 3. Chaque relecteur démarre sans contexte ; son prompt contient tout ce que `docs/agents/review-format.md` § Ce que reçoit le relecteur lui fait attendre, et rien de plus :
 - le chemin absolu du dépôt, la base et la tête (sha) ;
 - le chemin du fichier de diff de l'Étape 0, et la base de la branche (commit auquel les règles s'appliquent) ;
+- les chemins des versions de base des fichiers de règles modifiés (Étape 0 point 6), à lire à la place de leur version courante ;
 - le ticket complet, identifiants Linear et PRD compris ;
 - les résultats de commandes de l'Étape 0 et, pour `code-reviewer`, chaque diff de commit de tests d'abord (ou leur absence) ;
 - pour `ui-reviewer` et `ux-reviewer` : les captures et/ou l'URL (Étape 1).
@@ -63,14 +66,14 @@ Au tour 2 et suivants, la base devient la tête du tour précédent (Étape 4).
 
 ### Étape 3 : Agréger
 Tu es l'agrégateur. Pour chaque constat des rapports :
-1. **Doublons.** Deux constats sur le même défaut (même cause, même `fichier:ligne` ou même enchaînement) n'en font qu'un, gardé dans la grille qui vient en premier dans l'ordre fixé par `docs/agents/review-format.md` § Le rapport. Garde la gravité la plus haute.
+1. **Doublons.** Deux constats n'en font qu'un seulement s'ils décrivent le même défaut : même cause, que la même correction fait disparaître. Partager un `fichier:ligne` ne suffit pas. Le constat fusionné est gardé dans la grille qui vient en premier dans l'ordre fixé par `docs/agents/review-format.md` § Le rapport. Garde la gravité la plus haute.
 2. **Preuve.** Vérifie la preuve selon son type (`docs/agents/review-format.md` § Preuve, décision D6) :
    - **reproduction :** rejoue la commande ou les étapes ; le résultat observé doit être celui annoncé ;
    - **test qui échoue :** s'il n'est pas commité, écris-le à son chemin dans le dépôt (la configuration de test du package doit le trouver), lance-le, constate l'échec annoncé, puis supprime-le : l'arbre de travail redevient propre avant l'Étape 4. Un test utile revient dans la correction, comme nouveau test ;
    - **raisonnement sur le code :** ouvre chaque `fichier:ligne` cité à la tête relue et suis l'enchaînement ; il doit tenir sans hypothèse invérifiable.
 3. **Verdict :**
    - **Retenu** : preuve vérifiée. À corriger s'il est **bloquant** ou **à corriger** ; une **suggestion** retenue se corrige seulement si elle est rapide et dans le périmètre du ticket.
-   - **Écarté** : sans preuve, preuve qui ne se vérifie pas, règle absente à la base de la branche (vérifie avec `git show <base>:<fichier de la règle>`), ou hors périmètre du ticket. Note la raison en une phrase : chaque constat écarté figure au rapport final.
+   - **Écarté** : sans preuve, preuve qui ne se vérifie pas, règle absente à la base de la branche (vérifie avec `git show <base>:<fichier de la règle>`), ou défaut dans du code que la branche ne modifie pas (à proposer en ticket Linear dans le rapport). Un changement de la branche hors du périmètre du ticket reste un constat (point 10 de `docs/agents/review-code.md`) : ne l'écarte pas. Note la raison en une phrase : chaque constat écarté figure au rapport final.
    - **Décision humaine** : constat prouvé dont la correction touche un test d'abord ou un test verrouillé, ou qui demande un choix produit, d'architecture ou de sécurité.
 4. Les **points non vérifiés** des relecteurs passent tels quels au rapport final.
 
