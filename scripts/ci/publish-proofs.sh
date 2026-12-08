@@ -35,6 +35,11 @@ for attempt in 1 2 3; do
   mkdir -p "$work/$prefix"
   rsync -a --include='*/' --include='*.png' --exclude='*' "$dir/" "$work/$prefix/"
   git -C "$work" add -A
+  # A rerun at the same commit renders the same PNGs: nothing to push, the comment is still
+  # refreshed.
+  if git -C "$work" diff --cached --quiet; then
+    break
+  fi
   git -C "$work" -c user.name='github-actions[bot]' \
     -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
     commit --quiet -m "proofs: PR #$pr at $sha"

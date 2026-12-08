@@ -3,6 +3,8 @@
  * in desktop and mobile, light and dark, runs axe on each variant and writes the report that
  * `proof-comment.ts` publishes. A serious or critical violation fails the test. Without
  * `PROOF_DIR` it does nothing: local runs stay fast.
+ * The PNGs are kept for good on the `proofs` branch: capture only screens filled with the
+ * fictitious E2E seeds, never real personal data.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';

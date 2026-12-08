@@ -13,8 +13,10 @@ pr=$1 marker=$2 body_file=$3
   exit 2
 }
 
-id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$pr/comments" --jq \
-  ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" |
+# The marker goes to jq as data (--arg), never pasted into the filter.
+id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$pr/comments" |
+  jq -rs --arg marker "$marker" \
+    'add // [] | .[] | select(.user.login == "github-actions[bot]" and (.body | startswith($marker))) | .id' |
   head -n 1)
 
 if [[ -n $id ]]; then
