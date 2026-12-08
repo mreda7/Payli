@@ -341,6 +341,11 @@ jobs:
       - name: Review
         id: review
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        env:
+          # Subagents launched by the main agent run in the background by default, and a -p
+          # session then ends on its structured output without their reports: run them in the
+          # foreground (still in parallel when launched in one message).
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
@@ -372,7 +377,8 @@ jobs:
 
             1. Lance `ui-reviewer` et `ux-reviewer` en parallèle, dans un seul message (outil
                `Agent`). Le prompt de chacun contient tous les éléments ci-dessus (chemins, base,
-               tête, URL, résultats de commandes).
+               tête, URL, résultats de commandes). Attends leurs deux rapports avant d'aller plus
+               loin : ne rends jamais `comment` sans eux.
             2. Agrège leurs rapports selon l'Étape 3 de `.claude/skills/review/SKILL.md` (doublons,
                preuve vérifiée, verdict), sans l'Étape 4 : rien n'est corrigé. Tu n'as ni
                navigateur ni shell : une reproduction se rejoue en lançant un nouveau relecteur
