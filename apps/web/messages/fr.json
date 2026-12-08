@@ -52,7 +52,7 @@
     "login": {
       "metadataTitle": "Connexion · Payli",
       "title": "Content de te revoir",
-      "description": "Connecte-toi pour vérifier et valider la paie du mois.",
+      "description": "Connecte-toi pour vérifier puis valider la paie du mois.",
       "email": "E-mail professionnel",
       "emailPlaceholder": "camille@boulangerie-martin.fr",
       "password": "Mot de passe",
