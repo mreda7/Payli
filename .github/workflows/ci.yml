@@ -187,6 +187,11 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # The videos of failed tests (video: 'retain-on-failure') need Playwright's own ffmpeg,
+      # which the runner does not have: about 1.4 MiB, no browser and no apt-get.
+      - name: ffmpeg for Playwright videos
+        run: pnpm --filter @payli/web exec playwright install ffmpeg
+
       - run: pnpm test:e2e
 
       - name: Artefacts en cas d'échec (traces, captures, vidéos)
