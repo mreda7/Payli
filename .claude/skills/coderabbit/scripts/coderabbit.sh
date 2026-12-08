@@ -54,8 +54,14 @@ case "$cmd" in
     # review on that commit.
     # blocking_threads: unresolved CodeRabbit threads rated Critical or Major, or whose
     # severity could not be parsed ("unknown", counted as blocking until checked by hand).
-    # clean_on_head: reviewed_on_head and no blocking thread. This is the /coderabbit stop
-    # criterion and the merge criterion of decision D3; an approval is not required.
+    # blocking_review_findings: Critical or Major findings that CodeRabbit lists only in the
+    # body of its latest review ("Additional comments", formerly "Outside diff range"),
+    # which create no thread. Counted only when that review is on the current head: an
+    # incremental review with no new finding posts no review, and a fix pushed for an
+    # older body finding is judged on the new head's review.
+    # clean_on_head: reviewed_on_head, no blocking thread and no blocking review finding.
+    # This is the /coderabbit stop criterion and the merge criterion of decision D3; an
+    # approval is not required.
     # approved_on_head: CodeRabbit's latest decision is an approval and the head was
     # reviewed. Informational only.
     jq --argjson st "$(status_of "$sha")" --argjson rv "$(latest_review "$pr")" \
@@ -63,11 +69,17 @@ case "$cmd" in
       '($st.status == "completed" and $st.conclusion == "success") as $reviewed
        | [ $th[] | select(.severity == "Critical" or .severity == "Major" or .severity == "unknown")
            | {thread_id, severity, path, line, url} ] as $blocking
+       | (if $rv != null and $rv.commit == .headRefOid then
+            [ ($rv.body // "")
+              | scan("`(?<l>[0-9]+(?:-[0-9]+)?)`: \\*\\*<picture>(?:(?!</picture>)[\\s\\S])*</picture> (?<s>Critical|Major)\\*\\*[\\s\\S]*?\\n\\*\\*(?<t>[^*\\n]+)\\*\\*")
+              | {lines: .[0], severity: .[1], title: .[2]} ]
+          else [] end) as $body_blocking
        | . + {coderabbit: $st,
               coderabbit_review: ($rv | if . == null then null else del(.body) end),
               reviewed_on_head: $reviewed,
               blocking_threads: $blocking,
-              clean_on_head: ($reviewed and ($blocking | length) == 0),
+              blocking_review_findings: $body_blocking,
+              clean_on_head: ($reviewed and ($blocking | length) == 0 and ($body_blocking | length) == 0),
               approved_on_head: (($rv.state // "") == "APPROVED" and $reviewed)}' <<<"$info"
     ;;
 
@@ -112,15 +124,15 @@ case "$cmd" in
     ;;
 
   review)
-    # Findings that are not threads: nitpicks and comments outside the diff range,
-    # listed in the body of the latest CodeRabbit review.
+    # Findings that are not threads: nitpicks, additional comments (outside the diff
+    # range) and duplicates, listed in the body of the latest CodeRabbit review.
     pr="$1"
     latest_review "$pr" |
       jq -r '
         if . == null then "(no CodeRabbit review yet)" else
         "author: \(.author)  commit: \(.commit)  state: \(.state)",
         ((.body // "") | gsub("<!--[\\s\\S]*?-->"; "") | gsub("<[^>]+>"; "")
-         | [ scan("(?s)((?:Nitpick comments|Outside diff range comments|Duplicate comments)[^\n]*\n.*?)(?=\n(?:Nitpick comments|Outside diff range comments|Duplicate comments|Review details)|$)") | .[0] ]
+         | [ scan("(?s)((?:Nitpick comments|Additional comments|Outside diff range comments|Duplicate comments)[^\n]*\n.*?)(?=\n(?:Nitpick comments|Additional comments|Outside diff range comments|Duplicate comments|Review details)|$)") | .[0] ]
          | if length == 0 then "(no nitpick / outside-diff sections)" else join("\n\n") end)
         end'
     ;;

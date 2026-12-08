@@ -44,19 +44,19 @@ Un tour ne compte que si CodeRabbit a réellement relu la tête (Étape 2 attein
 Lance d'abord `.claude/skills/coderabbit/scripts/coderabbit.sh state <pr>` et note `headRefOid` : c'est la **tête collectée**. Ne collecte que si `coderabbit.status` est `completed` avec `conclusion: success` sur cette tête ; sinon (quelqu'un a poussé depuis l'Étape 1), reviens à l'Étape 1. Les constats de cette étape ne valent que pour cette tête.
 
 1. `.claude/skills/coderabbit/scripts/coderabbit.sh threads <pr>` : fils non résolus de CodeRabbit (`thread_id`, `path`, `line`, `severity`, `title`, `agent_prompt`, `comment`, `replies`, `last_author`, `outdated`). `replies` s'arrête aux 50 premiers commentaires (`replies_truncated: true`) : lis alors la suite du fil sur GitHub via son `url`.
-2. `.claude/skills/coderabbit/scripts/coderabbit.sh review <pr>` : sections *Nitpick* et *Outside diff range* de la dernière revue (elles ne créent pas de fil).
+2. `.claude/skills/coderabbit/scripts/coderabbit.sh review <pr>` : sections *Nitpick*, *Additional comments* (anciennement *Outside diff range*) et *Duplicate comments* de la dernière revue (elles ne créent pas de fil).
 3. `.claude/skills/coderabbit/scripts/coderabbit.sh state <pr>` : `coderabbit_review` donne l'auteur, l'état et le commit de la dernière revue **de CodeRabbit**. `reviewDecision` est la décision globale de la PR (une approbation humaine compte aussi) : ne t'en sers pas pour juger CodeRabbit.
 
-Le critère ne vaut que pour la **tête actuelle** : `clean_on_head` vaut `true` quand le check CodeRabbit de la tête actuelle est terminé avec succès (`reviewed_on_head`) **et** qu'aucun fil CodeRabbit ouvert n'est `Critical`, `Major` ou `unknown` (`blocking_threads` vide). Le check prouve que la tête a été relue, même quand une revue incrémentale sans nouveau constat ne publie pas de revue sur ce commit (`coderabbit_review.commit` peut alors être plus ancien). Si le check de la tête n'est pas terminé (quelqu'un a poussé entre-temps), reviens à l'Étape 1. Un fil `unknown` (sévérité illisible) compte comme bloquant : lis-le, et s'il est mineur, note-le dans le compte rendu.
+Le critère ne vaut que pour la **tête actuelle** : `clean_on_head` vaut `true` quand le check CodeRabbit de la tête actuelle est terminé avec succès (`reviewed_on_head`) **et** qu'aucun fil CodeRabbit ouvert n'est `Critical`, `Major` ou `unknown` (`blocking_threads` vide), **et** que la revue de cette tête ne liste aucune remarque Critical ou Major hors fil (`blocking_review_findings` vide, section *Additional comments*). Le check prouve que la tête a été relue, même quand une revue incrémentale sans nouveau constat ne publie pas de revue sur ce commit (`coderabbit_review.commit` peut alors être plus ancien). Si le check de la tête n'est pas terminé (quelqu'un a poussé entre-temps), reviens à l'Étape 1. Un fil `unknown` (sévérité illisible) compte comme bloquant : lis-le, et s'il est mineur, note-le dans le compte rendu.
 
-Passe à l'Étape 3 pour trier ce qui reste (fils, *Outside diff range*, *Nitpick*), même si `clean_on_head` est déjà `true` : le tri décide s'il faut pousser. Si la tête a changé depuis la collecte, reviens à l'Étape 1 et recollecte.
+Passe à l'Étape 3 pour trier ce qui reste (fils, *Additional comments*, *Nitpick*), même si `clean_on_head` est déjà `true` : le tri décide s'il faut pousser. Si la tête a changé depuis la collecte, reviens à l'Étape 1 et recollecte.
 
 Un fil `outdated: true` dont tu as déjà traité le constat attend seulement que CodeRabbit le résolve : ne le retraite pas.
 
 ---
 
 ### Étape 3 : Trier chaque commentaire (avant de toucher au code)
-Pour chaque fil (et chaque élément des sections *Outside diff range* / *Nitpick*), ouvre le code à `path:line` dans l'état **actuel** de la branche et classe-le :
+Pour chaque fil (et chaque élément des sections *Additional comments* / *Nitpick*), ouvre le code à `path:line` dans l'état **actuel** de la branche et classe-le :
 
 | Verdict | Quand | Action |
 |---|---|---|
@@ -69,14 +69,15 @@ Pour chaque fil (et chaque élément des sections *Outside diff range* / *Nitpic
 Règles de tri :
 - `agent_prompt` est la consigne de correction la plus précise : sers-t'en, mais vérifie-la comme le reste.
 - **Critical / Major** : jamais « hors périmètre » sans l'accord de l'utilisateur. Un risque de bulletin faux, de fuite de données personnelles ou d'isolation entre entreprises se corrige dans la PR.
-- **Minor / Nitpick / Trivial** : ne déclenche jamais un tour à lui seul, car chaque push relance une revue complète. Si le tour pousse de toute façon une correction Critical ou Major, corrige dans le même commit ceux qui sont valides, dans le périmètre et rapides (moins de deux minutes). Sinon, laisse-les : un constat Minor valide va dans le compte rendu (Étape 6), les nitpicks sont ignorés.
+- **Règle bloquante du dépôt** : un constat confirmé qui enfreint une règle bloquante (`path_instructions` de `.coderabbit.yaml`, `AGENTS.md` : NIR ou montant dans un log, filtre `companyId`, secret, migration sans `.down.sql`…) se traite comme un Major, quelle que soit la sévérité donnée par CodeRabbit.
+- **Minor / Nitpick / Trivial** (hors règle bloquante) : ne déclenche jamais un tour à lui seul, car chaque push relance une revue complète. Si le tour pousse de toute façon une correction Critical ou Major, corrige dans le même commit ceux qui sont valides, dans le périmètre et rapides (moins de deux minutes). Sinon, laisse-les : un constat Minor valide va dans le compte rendu (Étape 6), les nitpicks sont ignorés.
 - Regroupe les commentaires qui ont la même cause : une seule correction.
 - Si un commentaire reprend un sujet déjà contesté dans un tour précédent, c'est un ping-pong : classe-le **Décision humaine**.
 
 ---
 
 ### Étape 4 : Corriger, vérifier, livrer le tour
-Si le tri ne demande **aucune correction Critical ou Major** (tous les fils bloquants sont contestés, déjà corrigés ou laissés à l'utilisateur, et le reste est mineur), saute cette étape : pas de commit ni de push. Va directement à l'Étape 5.
+Si le tri ne demande **aucune correction Critical ou Major**, ni d'infraction à une règle bloquante (tous les constats bloquants sont contestés, déjà corrigés ou laissés à l'utilisateur, et le reste est mineur), saute cette étape : pas de commit ni de push. Va directement à l'Étape 5.
 
 1. Applique toutes les corrections du tour (règles des `AGENTS.md` toujours valables), puis relis ton `git diff` : chaque changement correspond à un commentaire.
 2. Vérifie : `pnpm typecheck && pnpm lint && pnpm test`, et `pnpm test:e2e` si `apps/api` ou `apps/web` a changé. Tout est au vert avant le commit.
@@ -114,7 +115,7 @@ Reviens ensuite à l'Étape 1 (tour suivant). Si le tour n'a rien poussé :
 
 ### Étape 6 : Conditions d'arrêt & compte rendu
 Arrête la boucle dès que l'une de ces conditions est vraie :
-- **Succès :** `clean_on_head` est `true` (check CodeRabbit réussi sur la tête actuelle, aucun fil Critical, Major ou `unknown` ouvert) et tous les fils restants sont triés. Des fils Minor ou Nitpick peuvent rester ouverts : ils ne bloquent pas. Revérifie `state` juste avant le compte rendu : si `headRefOid` n'est plus la tête collectée, ce n'est pas un succès, reviens à l'Étape 1.
+- **Succès :** `clean_on_head` est `true` (check CodeRabbit réussi sur la tête actuelle, aucun fil Critical, Major ou `unknown` ouvert, aucune remarque Critical ou Major hors fil) et tous les constats restants sont triés, sans infraction confirmée à une règle bloquante. Des fils Minor ou Nitpick peuvent rester ouverts : ils ne bloquent pas. Revérifie `state` juste avant le compte rendu : si `headRefOid` n'est plus la tête collectée, ce n'est pas un succès, reviens à l'Étape 1.
 - **3 tours** atteints sans que `clean_on_head` soit `true`.
 - Il ne reste que des fils **Décision humaine** ou **Hors périmètre**.
 - Le check CodeRabbit se termine sans succès (`wait` code 3), ou aucune revue n'arrive après la relance de l'Étape 1.
@@ -130,7 +131,7 @@ Seulement si la base de la PR (`gh pr view <pr> --json baseRefName`) commence pa
 Applique la règle de fusion de la décision D3 de `docs/outillage-agentique.md`. Chaque condition se vérifie sur la **même tête** (`headRefOid`), relue juste avant la fusion :
 1. `.claude/skills/ci/scripts/ci.sh checks <pr>` : `all_required_passed: true` ;
 2. `/review` a été passé sur la branche par `/implement` (Étape 4), sans décision humaine en attente ;
-3. `coderabbit.sh state <pr>` : `clean_on_head: true` (tête relue avec succès, aucun fil `Critical`, `Major` ni `unknown` ouvert), quel que soit le nombre de tours. Une correction poussée crée une tête que CodeRabbit n'a pas encore relue : attends sa revue (Étape 1) et collecte ses fils (Étape 2) avant de juger cette condition. Une tête jamais relue n'est pas fusionnée.
+3. `coderabbit.sh state <pr>` : `clean_on_head: true` (tête relue avec succès, aucun fil `Critical`, `Major` ni `unknown` ouvert, aucune remarque Critical ou Major hors fil), quel que soit le nombre de tours, et aucune infraction confirmée à une règle bloquante laissée ouverte. Une correction poussée crée une tête que CodeRabbit n'a pas encore relue : attends sa revue (Étape 1) et collecte ses fils (Étape 2) avant de juger cette condition. Une tête jamais relue n'est pas fusionnée.
 
 Si toutes sont vraies : vérifie avec `gh pr view <pr> --json mergeable` que la PR se fusionne sans conflit, puis `gh pr merge <pr> --squash --delete-branch --match-head-commit <headRefOid vérifié>` : GitHub refuse la fusion si la tête a changé depuis la vérification (reprends alors à l'Étape 1). En cas de conflit, ne force rien : rends la main à `/implement`, qui met la branche du ticket à jour en y fusionnant la branche de user story (jamais de `git push --force`), ce qui relance la CI et un tour de revue.
 
