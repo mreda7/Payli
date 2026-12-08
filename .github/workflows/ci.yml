@@ -327,6 +327,17 @@ jobs:
           name: e2e-proofs
           path: ${{ env.INPUTS }}/captures
 
+      # Claude Code starts the reviewers' inline MCP servers (their browser) only in a trusted
+      # folder, and a -p session is not trusted: without this entry they run with no browser
+      # and no error. The trusted .claude/ is the base branch's, restored by the action.
+      - name: Trust the checkout for the reviewers' browser
+        run: |
+          config="$HOME/.claude.json"
+          [[ -f $config ]] || echo '{}' >"$config"
+          jq --arg dir "$GITHUB_WORKSPACE" '.projects[$dir].hasTrustDialogAccepted = true' \
+            "$config" >"$config.tmp"
+          mv "$config.tmp" "$config"
+
       - name: Review
         id: review
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
