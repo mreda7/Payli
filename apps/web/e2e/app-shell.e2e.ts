@@ -76,7 +76,7 @@ test('les notifications, vides, et « Lancer la paie », pas encore disponible',
   await expect(page.getByRole('button', { name: header.runPayroll })).toBeDisabled();
 });
 
-test('« [ » réduit puis agrandit le menu latéral, sauf pendant la saisie', async ({ page, db }) => {
+test('⌘B / Ctrl+B réduit puis agrandit le menu latéral', async ({ page, db }) => {
   await openDashboard(page, db, 'menu@boulangerie-martin.fr');
   const sidebar = fr.shell.sidebar;
 
@@ -84,19 +84,16 @@ test('« [ » réduit puis agrandit le menu latéral, sauf pendant la saisie', a
     'aria-expanded',
     'true',
   );
-  await page.keyboard.press('[');
+  await page.keyboard.press('ControlOrMeta+b');
   await expect(page.getByRole('button', { name: sidebar.expand })).toHaveAttribute(
     'aria-expanded',
     'false',
   );
-  await page.keyboard.press('[');
+  await page.keyboard.press('ControlOrMeta+b');
   await expect(page.getByRole('button', { name: sidebar.collapse })).toBeVisible();
 
-  // Typed in a field, the key stays a character.
-  await page.keyboard.press('ControlOrMeta+k');
-  await commandInput(page).press('[');
-  await expect(commandInput(page)).toHaveValue('[');
-  await page.keyboard.press('Escape');
+  // A single character never toggles the menu (WCAG 2.1.4: character key shortcuts).
+  await page.keyboard.press('[');
   await expect(page.getByRole('button', { name: sidebar.collapse })).toBeVisible();
 });
 

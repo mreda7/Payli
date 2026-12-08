@@ -4,7 +4,7 @@ import { LogOut, PanelLeft } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { signOut } from '@/app/(auth)/actions';
 import {
@@ -28,7 +28,6 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { isTypingTarget } from '@/lib/keyboard';
 
 export interface AppSidebarProps {
   /** Legal name of the company; null while the onboarding has not set it. */
@@ -48,20 +47,6 @@ export function AppSidebar({ companyName, footer }: AppSidebarProps) {
   const active = activeNavKey(pathname);
   const { state, toggleSidebar } = useSidebar();
   const name = companyName ?? tShell('product');
-
-  // `[` collapses or expands the menu, as on the mockup, except while typing.
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== '[' || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (isTypingTarget(event.target)) return;
-      event.preventDefault();
-      toggleSidebar();
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [toggleSidebar]);
 
   function renderItem({ key, icon: Icon, href }: NavItem) {
     const label = t(key);
@@ -141,13 +126,15 @@ export function AppSidebar({ companyName, footer }: AppSidebarProps) {
                 type="button"
                 className={itemClass}
                 aria-expanded={state === 'expanded'}
-                aria-keyshortcuts="["
+                aria-keyshortcuts="Meta+B Control+B"
                 tooltip={state === 'expanded' ? tShell('collapse') : tShell('expand')}
                 onClick={toggleSidebar}
               >
                 <PanelLeft />
                 <span>{state === 'expanded' ? tShell('collapse') : tShell('expand')}</span>
-                <Kbd className="ml-auto group-data-[collapsible=icon]:hidden">[</Kbd>
+                {/* ⌘B / Ctrl+B is handled by `SidebarProvider`: a modifier shortcut, so typing a
+                    character never toggles the menu (WCAG 2.1.4). */}
+                <Kbd className="ml-auto group-data-[collapsible=icon]:hidden">⌘B</Kbd>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>

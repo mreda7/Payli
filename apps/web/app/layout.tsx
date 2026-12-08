@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import './globals.css';
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-sans' });
-// Keyboard shortcuts (⌘K, esc, [) are set in Geist Mono, as on the mockups.
+// Keyboard shortcuts (⌘K, ⌘B, esc) are set in Geist Mono, as on the mockups.
 const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-mono' });
 
 export async function generateMetadata(): Promise<Metadata> {
