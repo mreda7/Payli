@@ -6,7 +6,7 @@ customer data.
 
 | Environment | When                                                     | Containers                           | Database                       |
 | ----------- | -------------------------------------------------------- | ------------------------------------ | ------------------------------ |
-| Preview     | Each pull request, once CI passes                        | `payli-api-pr-N`, `payli-web-pr-N`   | Neon branch `preview/pr-N`     |
+| Preview     | Each pull request to `main`, once CI passes              | `payli-api-pr-N`, `payli-web-pr-N`   | Neon branch `preview/pr-N`     |
 | Production  | Each push to `main`, once CI passes                      | `payli-api`, `payli-web`             | `DATABASE_URL` secret          |
 
 > [!IMPORTANT]
@@ -18,7 +18,8 @@ customer data.
 `.github/workflows/deploy.yml`, called by CI after lint, tests and E2E:
 
 1. Builds the `api` and `web` images from the `Dockerfile` and pushes them to the Scaleway
-   registry, tagged with the commit SHA. In production, the web build also creates the Sentry
+   registry, tagged with the commit SHA. Layers come from the GitHub Actions cache: only what
+   changed is rebuilt. In production, the web build also creates the Sentry
    release and uploads the source maps.
 2. Applies the migrations (`pnpm db:migrate`). For a preview, first creates the Neon branch
    on the first deployment, then resets it to its empty parent on every deployment: a
@@ -29,6 +30,9 @@ customer data.
    preview, writes the URL in a comment on the pull request.
 
 When the pull request closes, `preview-cleanup.yml` deletes its containers and its branch.
+
+A ticket pull request into its user story branch (`us/…`) gets no preview: the user story is
+tested on the preview of its final pull request to `main`.
 
 Containers scale to zero when idle: no traffic costs nothing, and the first request after a
 pause takes a few seconds.

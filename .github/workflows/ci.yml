@@ -260,9 +260,15 @@ jobs:
   # The production web build also creates the Sentry release and uploads the source maps.
   # Also skipped when `ci` and `e2e` are (documentation-only change): their `if` does not
   # use always(), so a skipped dependency skips them.
+  # Only pull requests to `main` get a preview: the final pull request of a user story, tested
+  # by the human (decision D3 of docs/outillage-agentique.md), and tooling pull requests. A
+  # ticket pull request into its `us/` branch does not, which saves a deployment per push.
   preview:
     name: Preview
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'main'
     needs: [ci, e2e]
     permissions:
       contents: read
@@ -272,7 +278,8 @@ jobs:
       environment: preview
     secrets: inherit
 
-  # UI and UX review of the deployed preview (decision D8 of docs/outillage-agentique.md):
+  # UI and UX review of the deployed preview (decision D8 of docs/outillage-agentique.md), so
+  # only on pull requests to `main`, like the preview:
   # ui-reviewer and ux-reviewer browse the preview and read the E2E captures, their findings
   # are checked as in /review (Étape 3, without fixing) and published in one comment, updated
   # on each push. Informative: it never blocks the merge while its noise is measured.
