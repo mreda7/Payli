@@ -18,8 +18,7 @@ customer data.
 `.github/workflows/deploy.yml`, called by CI after lint, tests and E2E:
 
 1. Builds the `api` and `web` images from the `Dockerfile` and pushes them to the Scaleway
-   registry, tagged with the commit SHA. The dependency layers come from the GitHub Actions
-   cache until `pnpm-lock.yaml` changes. In production, the web build also creates the Sentry
+   registry, tagged with the commit SHA. In production, the web build also creates the Sentry
    release and uploads the source maps.
 2. Applies the migrations (`pnpm db:migrate`). For a preview, first creates the Neon branch
    on the first deployment, then resets it to its empty parent on every deployment: a
