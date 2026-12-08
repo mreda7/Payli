@@ -36,13 +36,13 @@ Décisions prises le 2026-12-07.
 - **Une PR par ticket, vers la branche de user story**, jamais vers `main`.
 - **Un contexte vierge par ticket :** chaque ticket est traité par un sous-agent neuf ; l'orchestrateur ne garde que le résumé de chaque ticket (PR, commits, constats ouverts).
 - **En parallèle si possible :** les tickets sans relation « bloqué par » entre eux et qui ne touchent pas les mêmes fichiers tournent en même temps, chacun dans son worktree. Les tickets de contrats et de migration restent en série.
-- **Fusion par l'agent :** une PR de ticket est fusionnée (squash) dans la branche de user story quand la CI est verte, que `/review` est passé et que CodeRabbit a approuvé la tête de la PR, ou après 5 tours CodeRabbit sans approbation. Les commentaires CodeRabbit restés ouverts sont reportés dans la PR finale.
+- **Fusion par l'agent :** une PR de ticket est fusionnée (squash) dans la branche de user story quand la CI est verte, que `/review` est passé et que CodeRabbit a approuvé la tête de la PR, ou après 3 tours CodeRabbit sans approbation s'il ne reste aucun commentaire Critical ou Major ouvert (sinon, arrêt 2). Les commentaires CodeRabbit restés ouverts sont reportés dans la PR finale.
 - L'E2E de la user story reste en attente pendant ces tickets (D1) : il ne bloque pas la CI d'un ticket intermédiaire et n'est exigé qu'au dernier ticket, puis à l'arrêt 3.
 
 Arrêts obligatoires pour validation humaine :
 
 1. le plan de la user story, au départ ;
-2. en cas d'ambiguïté dans la spec, de CI rouge après 3 tentatives, ou de test verrouillé à modifier ;
+2. en cas d'ambiguïté dans la spec, de CI rouge après 3 tentatives, de commentaire CodeRabbit Critical ou Major encore ouvert après 3 tours, ou de test verrouillé à modifier ;
 3. à la fin : la PR de la branche de user story vers `main`, avec E2E vert, aperçu déployé, captures des écrans et commentaires CodeRabbit restés ouverts. Seul l'humain la fusionne.
 
 **Pourquoi :** lancer chaque ticket à la main fait de l'humain le goulot d'étranglement. Fusionner les tickets dans une branche de user story garde des PR petites et relues, sans rien envoyer en production avant la validation finale : un défaut de contrat ou de migration laissé par un ticket se voit dans la PR finale. Ticket : BON-174.
