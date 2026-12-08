@@ -4,7 +4,8 @@
 # fetches, waits, replies and resolves, and returns compact JSON instead of raw HTML.
 #
 # Usage:
-#   coderabbit.sh state   <pr>                 PR head, review decision, CodeRabbit check and latest review
+#   coderabbit.sh state   <pr>                 PR head, review decision, CodeRabbit check, latest review
+#                                              and clean_on_head (the loop's stop and merge criterion)
 #   coderabbit.sh threads <pr>                 unresolved CodeRabbit threads, as JSON
 #   coderabbit.sh review  <pr>                 nitpick / outside-diff sections of the latest review
 #   coderabbit.sh wait    <pr> [timeout_min]   block until CodeRabbit has reviewed the PR head
@@ -48,14 +49,26 @@ case "$cmd" in
     sha=$(jq -r .headRefOid <<<"$info")
     # reviewDecision is the PR-level decision (a human approval counts too):
     # coderabbit_review says what CodeRabbit itself decided last, and on which commit.
-    # approved_on_head: CodeRabbit's latest decision is an approval AND its check run on
-    # the current head completed successfully. The check run proves the head was reviewed,
-    # including an incremental review that posts no new review on that commit.
+    # reviewed_on_head: CodeRabbit's check run on the current head completed successfully.
+    # It proves the head was reviewed, including an incremental review that posts no new
+    # review on that commit.
+    # blocking_threads: unresolved CodeRabbit threads rated Critical or Major, or whose
+    # severity could not be parsed ("unknown", counted as blocking until checked by hand).
+    # clean_on_head: reviewed_on_head and no blocking thread. This is the /coderabbit stop
+    # criterion and the merge criterion of decision D3; an approval is not required.
+    # approved_on_head: CodeRabbit's latest decision is an approval and the head was
+    # reviewed. Informational only.
     jq --argjson st "$(status_of "$sha")" --argjson rv "$(latest_review "$pr")" \
-      '. + {coderabbit: $st,
-            coderabbit_review: ($rv | if . == null then null else del(.body) end),
-            approved_on_head: (($rv.state // "") == "APPROVED"
-                               and $st.status == "completed" and $st.conclusion == "success")}' <<<"$info"
+       --argjson th "$("$0" threads "$pr")" \
+      '($st.status == "completed" and $st.conclusion == "success") as $reviewed
+       | [ $th[] | select(.severity == "Critical" or .severity == "Major" or .severity == "unknown")
+           | {thread_id, severity, path, line, url} ] as $blocking
+       | . + {coderabbit: $st,
+              coderabbit_review: ($rv | if . == null then null else del(.body) end),
+              reviewed_on_head: $reviewed,
+              blocking_threads: $blocking,
+              clean_on_head: ($reviewed and ($blocking | length) == 0),
+              approved_on_head: (($rv.state // "") == "APPROVED" and $reviewed)}' <<<"$info"
     ;;
 
   threads)
