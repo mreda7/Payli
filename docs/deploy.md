@@ -6,7 +6,7 @@ customer data.
 
 | Environment | When                                                     | Containers                           | Database                       |
 | ----------- | -------------------------------------------------------- | ------------------------------------ | ------------------------------ |
-| Preview     | Each pull request, once CI passes                        | `payli-api-pr-N`, `payli-web-pr-N`   | Neon branch `preview/pr-N`     |
+| Preview     | Each pull request to `main`, once CI passes              | `payli-api-pr-N`, `payli-web-pr-N`   | Neon branch `preview/pr-N`     |
 | Production  | Each push to `main`, once CI passes                      | `payli-api`, `payli-web`             | `DATABASE_URL` secret          |
 
 > [!IMPORTANT]
@@ -29,6 +29,9 @@ customer data.
    preview, writes the URL in a comment on the pull request.
 
 When the pull request closes, `preview-cleanup.yml` deletes its containers and its branch.
+
+A ticket pull request into its user story branch (`us/…`) gets no preview: the user story is
+tested on the preview of its final pull request to `main`.
 
 Containers scale to zero when idle: no traffic costs nothing, and the first request after a
 pause takes a few seconds.
@@ -102,6 +105,14 @@ Plus, per environment or for the repository:
 
 `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT_WEB` are already set for the Sentry
 release.
+
+The UI/UX review of the preview (`ui-review` job of `ci.yml`) needs two repository secrets.
+Without them the job fails, without blocking the merge:
+
+| Name                      | Value                                                        |
+| ------------------------- | ------------------------------------------------------------ |
+| `CLAUDE_CODE_OAUTH_TOKEN` | Token printed by `claude setup-token`                        |
+| `LINEAR_API_KEY`          | Linear personal API key (Settings → Security & access), to read the ticket |
 
 `BETTER_AUTH_URL` is not a secret to set: `scripts/deploy/deploy.sh` gives the API its own public
 `https` URL. Without it, Better Auth infers `http://` behind Scaleway's proxy and refuses the web
