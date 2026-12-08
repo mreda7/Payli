@@ -184,11 +184,17 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Keyed on the Playwright version, not the lockfile: any other dependency change would
+      # otherwise download Chromium again (about 3 min 30).
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(jq -r '.devDependencies["@playwright/test"]' apps/web/package.json)" >>"$GITHUB_OUTPUT"
+
       - name: Cache des navigateurs Playwright
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
 
       - name: Chromium et dépendances système
         run: pnpm --filter @payli/web exec playwright install --with-deps chromium
@@ -258,18 +264,22 @@ jobs:
 
   # Deployments (deploy.yml): skipped until the DEPLOY_ENABLED variable is true (docs/deploy.md).
   # The production web build also creates the Sentry release and uploads the source maps.
-  # Also skipped when `ci` and `e2e` are (documentation-only change): their `if` does not
-  # use always(), so a skipped dependency skips them.
+  # Also skipped for a documentation-only change: the preview checks `changes` itself, and
+  # production's `if` does not use always(), so its skipped dependencies skip it.
   # Only pull requests to `main` get a preview: the final pull request of a user story, tested
   # by the human (decision D3 of docs/outillage-agentique.md), and tooling pull requests. A
   # ticket pull request into its `us/` branch does not, which saves a deployment per push.
+  # The preview runs alongside `ci` and `e2e`, not after them: it saves their 3 to 6 minutes.
+  # A red commit may then reach the preview, whose database is disposable; production still
+  # waits for both.
   preview:
     name: Preview
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.base.ref == 'main'
-    needs: [ci, e2e]
+      github.event.pull_request.base.ref == 'main' &&
+      needs.changes.outputs.code == 'true'
+    needs: changes
     permissions:
       contents: read
       pull-requests: write
@@ -286,9 +296,12 @@ jobs:
   # The action reads .claude/ (the reviewers) from the base branch, never from the pull request.
   ui-review:
     name: UI/UX review (preview)
-    needs: [changes, e2e, preview]
+    # After green `ci` and `e2e`, which the preview no longer waits for: the prompt tells the
+    # reviewers that they passed.
+    needs: [changes, ci, e2e, preview]
     if: >-
       !cancelled() && needs.changes.outputs.ui == 'true' &&
+      needs.ci.result == 'success' && needs.e2e.result == 'success' &&
       needs.preview.result == 'success' && needs.preview.outputs.web_url != ''
     continue-on-error: true
     concurrency:

@@ -15,7 +15,8 @@ customer data.
 
 ## How a deployment runs
 
-`.github/workflows/deploy.yml`, called by CI after lint, tests and E2E:
+`.github/workflows/deploy.yml`, called by CI: in production after lint, tests and E2E; for a
+preview alongside them, so a preview may run a commit whose tests then fail:
 
 1. Builds the `api` and `web` images from the `Dockerfile` and pushes them to the Scaleway
    registry, tagged with the commit SHA. In production, the web build also creates the Sentry

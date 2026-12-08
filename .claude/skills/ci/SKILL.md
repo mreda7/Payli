@@ -5,7 +5,7 @@ description: Boucle de surveillance de la CI sur une PR : attend tous les checks
 
 Tu es un Staff Engineer qui fait passer au vert la CI de la PR : **$ARGUMENTS** (numéro ou URL ; vide = PR de la branche courante, via `gh pr view --json number`).
 
-**Objectif :** tous les checks requis de la **tête actuelle** de la PR sont verts. Le dépôt n'a pas de check marqué « requis » côté GitHub : tout check qui n'est pas `skipping` compte comme requis (champ `required` de `ci.sh checks`). Le check `CodeRabbit` appartient à `/coderabbit` : `/ci` l'affiche sans le traiter.
+**Objectif :** tous les checks requis de la **tête actuelle** de la PR sont verts. Le dépôt n'a pas de check marqué « requis » côté GitHub : tout check qui n'est pas `skipping` compte comme requis (champ `required` de `ci.sh checks`), sauf les checks informatifs. Le check `CodeRabbit` appartient à `/coderabbit` : `/ci` l'affiche sans le traiter. Les checks informatifs (`UI/UX review (preview)`, `E2E proofs comment` : `owner: "info"`, liste `informative` du résumé) ne bloquent pas la fusion (décision D8) : `/ci` ne les attend pas, ne les corrige pas et donne leur état dans son rapport.
 
 Toute la plomberie GitHub passe par `.claude/skills/ci/scripts/ci.sh` (JSON compact). Les règles de code sont dans les `AGENTS.md`, les **Règles de livraison** dans `.claude/shared/common-rules.md`.
 
