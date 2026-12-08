@@ -2,18 +2,45 @@
 
 > Source de vérité unique de l'interface. L'agent `ui-builder` (skill `/ui`) le lit avant chaque écran, et chaque écran doit le respecter.
 > Les valeurs des tokens vivent dans `apps/web/app/globals.css` : ce document décrit **comment** les utiliser, jamais d'autres valeurs.
+> L'identité visuelle (palette gris-violet, accent violet unique) vient de maquettes v0, qui ne sont pas versionnées : la direction artistique du § 1 en garde l'intention, et c'est elle qui fait foi.
 
 ## 1. Principes
 
 1. **Les montants d'abord.** L'utilisateur vient vérifier des chiffres. Un montant est toujours lisible, aligné et formaté de la même façon.
-2. **Calme et confiance.** Surfaces neutres, une seule couleur de marque, du relief par les bordures et l'espacement plutôt que par les ombres et les dégradés.
+2. **Calme et confiance.** Surfaces neutres, une seule couleur de marque. La page se structure par l'espace et l'alignement plutôt que par des bordures ; pas d'ombre portée ni de dégradé.
 3. **Guider, pas impressionner.** Un écran = une tâche. L'action principale est unique et évidente ; les actions dangereuses sont confirmées.
 4. **Densité maîtrisée.** Assez compact pour un tableau de 5 salariés × 10 variables, jamais tassé.
 5. **Homogène avant original.** On réutilise un pattern existant avant d'en inventer un.
 
+### Direction artistique
+
+Tous les écrans suivent la même direction. Les valeurs exactes sont dans `globals.css` ; ce qui suit dit l'intention, à respecter à chaque nouvel écran.
+
+**Identité visuelle**
+
+- Police **Geist** pour toute l'interface, titres resserrés (`tracking-tight`).
+- Palette sombre de référence : fond presque noir `#0B0B0F`, surfaces `#141419`, texte `#EDEDF0`, texte secondaire `#8A8A93`, **un seul accent `#7C5CFF`**. Le thème clair en dérive (fond `#F6F6F8`, surfaces blanches). Pour tenir le contraste AA, le token `primary` utilise une nuance plus foncée de l'accent en clair (`#5B3FE0`) et plus claire en sombre (`#A893FF`) ; l'accent pur sert au focus et aux graphiques.
+- Rayon 10 px pour les cartes, bordures d'un pixel très discrètes (`border`), aucune ombre portée lourde, une lueur intérieure légère sur les cartes (`shadow-card`).
+- Hiérarchie typographique forte : chiffres clés en 32 px semi-gras, libellés en 13 px atténués.
+- Espacement généreux sur une grille de 8 px (`gap-2`, `gap-4`, `gap-6`, `gap-8`…), avec un rythme vertical régulier.
+
+**Mise en page de l'application**
+
+- Menu latéral repliable, icônes et libellés ; barre de commandes (⌘K) en haut.
+- Tableau de bord : une rangée de 4 chiffres clés, chacun avec une courbe (sparkline) et une variation verte ou rouge ; un graphique principal en aires, minimaliste, du coût de la paie sur 12 mois ; un tableau des prochaines paies avec pastilles de statut, avatars et actions au survol.
+
+**Les détails qui font la qualité**
+
+- Un état de survol sur chaque élément interactif, avec des transitions de 150 ms en sortie douce (la courbe du thème).
+- Squelettes de chargement, et un état vide illustré.
+- Chiffres tabulaires (`tabular-nums`) pour tous les nombres.
+- Entièrement responsive, contraste accessible (WCAG AA).
+
+**Pas tout en cartes.** L'espace et l'alignement structurent la page, plutôt que des bordures : une carte regroupe ce qui doit l'être (un formulaire, un graphique), pas chaque bloc.
+
 ## 2. Tokens
 
-N'utilise **que** les classes adossées aux tokens. Aucune couleur brute (`bg-emerald-500`, `#4f46e5`, `text-gray-600`…), aucune valeur arbitraire (`p-[13px]`).
+N'utilise **que** les classes adossées aux tokens. Aucune couleur brute (`bg-emerald-500`, `#4f46e5`, `text-gray-600`…), aucune valeur arbitraire (`p-[13px]`). Seule exception : les logos de marques tierces (Google, Microsoft) gardent leurs couleurs officielles dans leur SVG, comme leurs chartes l'exigent ; ils ne changent pas avec le thème et ne deviennent pas des tokens.
 
 | Usage | Classes |
 | --- | --- |
@@ -29,27 +56,31 @@ N'utilise **que** les classes adossées aux tokens. Aucune couleur brute (`bg-em
 | Erreur, action destructive | `text-destructive` `bg-destructive/10` |
 | Graphiques | `chart-1` … `chart-5` |
 
-- **Rayons :** `rounded-lg` pour les cartes, champs et boutons ; `rounded-full` pour les pastilles et avatars. Rien d'autre.
-- **Ombres :** aucune sur les cartes (bordure seule). `shadow-sm` réservé aux éléments flottants (popover, menu, dialog) — déjà géré par les composants.
+- **Rayons :** `rounded-lg` (10 px) pour les cartes ; `rounded-md` (8 px) pour les champs et boutons, déjà portés par les composants ; `rounded-full` pour les pastilles et avatars. Rien d'autre.
+- **Raccourcis clavier :** `Kbd` en Geist Mono 11 px (`text-2xs`), contour fin sans fond, comme sur les maquettes.
+- **Curseur :** main sur tout ce qui agit (boutons, options, cases), flèche sur ce qui est désactivé ; réglé une fois dans `globals.css`.
+- **Survol et mouvement :** une seule courbe pour toutes les transitions, 150 ms `cubic-bezier(0.16, 1, 0.3, 1)` (défaut du thème). Bouton primaire : liseré clair en haut (`shadow-primary`), son fond s'éclaircit au survol (`bg-primary-hover`). Bouton secondaire et champ : bordure qui fonce au survol. Bouton fantôme : fond `foreground/5`.
+- **Ombres :** aucune ombre portée sur les cartes ; elles ont leur bordure et la lueur intérieure `shadow-card`. `shadow-sm` est réservé aux éléments flottants (popover, menu, dialog), déjà géré par les composants.
 - **Mode sombre :** les tokens le gèrent. N'écris jamais de classe `dark:` dans un écran.
 
 ## 3. Typographie
 
-Police unique : **Geist** (`font-sans`). Échelle fermée :
+Police unique : **Geist** (`font-sans`), avec ses variantes `ss01` et `cv11` comme sur les maquettes. Texte de base 14 px (`text-sm`, posé sur `body`). L'échelle reprend celle des maquettes (valeurs dans le `@theme` de `globals.css`) :
 
 | Rôle | Classes |
 | --- | --- |
-| Titre de page (`h1`, un seul par page) | `text-2xl font-semibold tracking-tight` |
+| Titre de page (`h1`, un seul par page) | `text-2xl font-semibold tracking-tight` (28 px, −0,035em) |
 | Titre de section / carte (`h2`) | `text-base font-semibold` |
 | Corps | `text-sm` |
 | Libellé, aide, méta | `text-xs text-muted-foreground` ou `text-sm text-muted-foreground` |
-| Chiffre clé (KPI) | `text-3xl font-semibold tracking-tight tabular-nums` |
+| Libellé de champ, menu, fil d'Ariane | `text-md` (13 px, entre `text-xs` et `text-sm`) |
+| Chiffre clé (KPI) | `text-3xl font-semibold tracking-tight tabular-nums` (32 px) |
 
 Pas de `font-bold`, pas de `text-4xl` et plus, pas de texte en majuscules hors micro-libellés (`text-xs uppercase tracking-wide text-muted-foreground`).
 
 ## 4. Mise en page
 
-- La coque (sidebar + en-tête avec `SidebarTrigger`) est fournie par `app/(app)/layout.tsx`, qui exige une session. Un écran rend **uniquement** le contenu de `<main>` : ne regénère jamais de sidebar, de header global ni de logo.
+- La coque (sidebar + en-tête avec `SidebarTrigger`) est fournie par `app/(app)/layout.tsx`, qui exige une session. Un écran rend **uniquement** le contenu de `<main>` : ne regénère jamais de sidebar, de header global ni de logo. Menu latéral `AppSidebar` (`components/app-shell/`) : entreprise en haut, pages principales puis section « Espace de travail », page active en `text-foreground` avec icône `text-primary`, page pas encore livrée désactivée avec « Bientôt » ; il se réduit en icônes avec ⌘B / Ctrl+B (jamais un raccourci d'une seule touche, WCAG 2.1.4). En-tête `AppHeader` collant (`bg-background/80` + flou) : fil d'Ariane entreprise / page, barre de recherche qui ouvre le menu de commandes (aussi sur ⌘K / Ctrl+K), notifications en `Popover`, bouton « Lancer la paie ». Les pages et actions viennent d'une seule liste, `components/app-shell/nav-items.ts`.
 - **Pages hors coque** : la connexion et l'inscription vivent dans `app/(auth)/`, dont le layout rend `AuthShell` (`components/auth/auth-shell.tsx`) ; voir le pattern « Authentification » au § 7. L'onboarding vit dans `app/(onboarding)/` : session exigée, mais pas de sidebar. Son layout rend `OnboardingShell` (`components/onboarding/onboarding-shell.tsx`) : barre avec le nom « Payli » et « Se déconnecter », une colonne centrée `max-w-2xl`, pied de page.
 - **Structure d'une page :**
   ```tsx
@@ -91,13 +122,13 @@ La bibliothèque est **shadcn/ui, style `base-nova`, bâti sur Base UI** (`@base
 | Liste d'entités (salariés, bulletins) | `Card` contenant une barre (recherche à gauche, filtres/action à droite) + `Table`. Lignes cliquables avec `hover:bg-muted`. Actions de ligne dans un menu `…` (`ghost`, `icon-sm`). |
 | Statut | `Badge` avec pastille, couleur sémantique : Brouillon → `info`, À vérifier → `warning`, Clôturé → `success`, Erreur → `destructive`, Inactif → neutre (`secondary`). |
 | Formulaire | Libellé au-dessus du champ, aide en `text-xs text-muted-foreground` dessous, erreur en `text-destructive` sous le champ (remplace l'aide). Champs groupés par sections titrées. Boutons en bas à droite : « Annuler » (`outline`) puis action (`default`). |
-| Authentification (connexion, inscription) | `AuthShell` en deux colonnes : à gauche, nom « Payli » (pastille `bg-primary` + icône), formulaire centré `max-w-sm`, pied de page ; à droite (dès `lg`), panneau de marque `bg-primary` / `text-primary-foreground` avec promesse (`text-3xl font-semibold`) et 3 arguments dans des encarts `bg-primary-foreground/10` bordés `border-primary-foreground/20`. Sous `lg`, le panneau disparaît et le formulaire passe en premier. Formulaire sans carte : `h1` + phrase, champs empilés (`AuthField`), un seul bouton primaire pleine largeur, pas de « Annuler », lien vers l'autre page en dessous. Les erreurs sont **champ par champ** ; l'`Alert` destructive en haut du formulaire est réservée aux erreurs globales (identifiants faux, service indisponible). |
-| Parcours en plusieurs étapes (onboarding, campagne de paie) | Stepper horizontal numéroté en haut, une étape par écran, « Précédent » / « Continuer » en bas. L'étape courante en `primary`, les étapes faites cochées. |
+| Authentification (connexion, inscription) | `AuthShell` en une seule colonne : nom « Payli » (pastille `bg-primary` + icône) en haut, formulaire centré `max-w-sm`, pied de page centré. Formulaire sans carte, dans cet ordre : `h1` + phrase, sélecteur segmenté « Connexion / Inscription » (`AuthModeSwitch`, une navigation avec `aria-current`), boutons Google / Microsoft (`SsoButtons`) puis séparateur « ou avec ton e-mail », champs empilés (`AuthField`, hauteur `h-10` ; « Mot de passe oublié ? » à droite du libellé), case « Rester connecté » (connexion) ou nombre de salariés, jauge de mot de passe (`PasswordStrengthMeter` : barres décoratives, mot annoncé en `aria-live` poli) et case des conditions obligatoire (inscription), un seul bouton primaire pleine largeur `h-10`, lien vers l'autre page en dessous. Une fonction pas encore disponible reste affichée, désactivée, avec l'infobulle « Bientôt disponible » posée sur un élément englobant (un bouton désactivé ignore le pointeur). Les erreurs sont **champ par champ** ; l'`Alert` destructive en haut du formulaire est réservée aux erreurs globales (identifiants faux, service indisponible). |
+| Parcours en plusieurs étapes (onboarding, campagne de paie) | « Étape n sur N » puis une barre segmentée (`OnboardingStepper` : un segment `h-1` par étape, `bg-primary` jusqu'à l'étape courante, nom de l'étape dessous dès `sm`). Une étape par écran : `h1` `text-2xl` + phrase **au-dessus** de la carte, champs (`h-10`, fond `bg-card`) dans la carte, « Précédent » / « Continuer » (`h-10`) en bas. |
 | Recherche avec suggestions (annuaire, sélection d'une entité) | Combobox ARIA (`components/onboarding/company-search.tsx`) : champ unique dans un encart `bg-primary/5` bordé `border-primary/20`, liste en dessous (pas de popover flottant), lignes de 44 px min, partie tapée en `font-semibold`, flèches / Entrée / Échap, nombre de résultats annoncé dans une région `aria-live`. Recherche dès 3 caractères, après 300 ms sans frappe. États dans la liste : `Skeleton`, phrase « aucun résultat », `Alert` `warning` non bloquante si le service est indisponible. Toujours un lien de repli vers la saisie manuelle. |
 | Récapitulatif avant enregistrement (fin d'un parcours en étapes) | Dernière étape du stepper (`components/onboarding/onboarding-summary-view.tsx`) : une `Card`, puis un bloc `rounded-lg border` par étape. En-tête du bloc en `bg-muted/50` : icône dans une pastille `bg-primary/10 text-primary`, titre `h2 text-sm font-semibold`, bouton « Modifier » (`ghost`, `sm`) qui rouvre l'étape. Valeurs en liste de définitions (`dl`, `divide-y`) : libellé à gauche en `text-muted-foreground`, valeur à droite en `font-medium tabular-nums`, « Non renseigné » pour un champ facultatif vide. Enregistrement : bouton désactivé + `Loader2`. Une erreur de champ renvoyée par l'API rouvre son étape sur le champ ; une erreur réseau reste sur le récapitulatif (`Alert` destructive + « Réessayer »). |
 | Champ prérempli (annuaire, import) | À droite du libellé, icône `BadgeCheck` `size-3.5` + « Issu de l'annuaire » en `text-xs text-primary`. Le champ reste modifiable ; la marque disparaît dès que l'utilisateur change la valeur. Remplacer des valeurs déjà saisies passe par un `AlertDialog`. |
 | Chargement | `Skeleton` qui reproduit la forme finale (lignes de tableau, cartes). Jamais de spinner pleine page. Bouton en cours : désactivé + icône `Loader2` animée. |
-| Vide | Carte centrée : icône `lucide` dans un cercle `bg-muted`, titre `text-base font-semibold`, une phrase d'explication, une action primaire. |
+| Vide | Bloc centré, sans carte : une petite illustration au trait (SVG dessiné avec les tokens, `border` et `primary`, jamais d'image générée) ou à défaut une icône `lucide` dans un cercle `bg-muted`, titre `text-base font-semibold`, une phrase d'explication, une action primaire. |
 | Erreur | Bandeau `Alert` destructive avec le message traduit (`lib/errors.ts`) et un bouton « Réessayer ». |
 | Action irréversible (clôture, suppression) | `AlertDialog` qui rappelle la conséquence (« Les bulletins ne pourront plus être modifiés. ») ; bouton de confirmation au libellé explicite. |
 | Retour d'action | Toast court (« Salarié ajouté. »). |
@@ -118,4 +149,4 @@ La bibliothèque est **shadcn/ui, style `base-nova`, bâti sur Base UI** (`@base
 
 ## 10. Interdits
 
-Dégradés, glassmorphism, emojis dans l'interface, illustrations générées, animations décoratives, ombres sur les cartes, couleurs brutes Tailwind, `asChild`, `fetch` ou données en dur dans un composant de présentation, sidebar ou header regénérés, texte en dur hors `messages/fr.json`.
+Dégradés, glassmorphism (seule exception : le fond légèrement translucide de l'en-tête collant), emojis dans l'interface, illustrations générées ou matricielles, animations décoratives, ombres portées sur les cartes, tout mettre en cartes, couleurs brutes Tailwind, `asChild`, `fetch` ou données en dur dans un composant de présentation, sidebar ou header regénérés, texte en dur hors `messages/fr.json`.

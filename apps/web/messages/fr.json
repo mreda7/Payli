@@ -9,7 +9,8 @@
     "employees": "Salariés",
     "company": "Entreprise",
     "soon": "Bientôt",
-    "signOut": "Se déconnecter"
+    "signOut": "Se déconnecter",
+    "settings": "Paramètres"
   },
   "apiStatus": {
     "connected": "API connectée",
@@ -22,22 +23,6 @@
   "auth": {
     "shell": {
       "brandName": "Payli",
-      "headline": "La paie de ta TPE, juste du premier coup.",
-      "subheadline": "Prépare tes bulletins en 10 minutes, sans expert-comptable.",
-      "points": {
-        "compliant": {
-          "title": "Bulletins de paie conformes",
-          "description": "Calculés avec les taux URSSAF à jour."
-        },
-        "verifiable": {
-          "title": "Montants vérifiables",
-          "description": "Chaque cotisation est détaillée et traçable."
-        },
-        "hosted": {
-          "title": "Données hébergées en France",
-          "description": "Chiffrées et protégées, conformément au RGPD."
-        }
-      },
       "footer": "© {year} Payli"
     },
     "signUp": {
@@ -53,19 +38,31 @@
       "submit": "Créer mon compte",
       "submitting": "Création du compte…",
       "hasAccount": "Déjà un compte ?",
-      "logIn": "Se connecter"
+      "logIn": "Se connecter",
+      "teamSize": "Nombre de salariés",
+      "teamSizes": {
+        "one": "1 salarié",
+        "twoToThree": "2 à 3 salariés",
+        "fourToFive": "4 à 5 salariés",
+        "moreThanFive": "Plus de 5 salariés"
+      },
+      "terms": "J'accepte les conditions d'utilisation et l'accord de traitement des données.",
+      "termsRequired": "Accepte les conditions pour continuer."
     },
     "login": {
       "metadataTitle": "Connexion · Payli",
-      "title": "Connexion",
-      "description": "Content de te revoir. Connecte-toi pour accéder à ta paie.",
-      "email": "E-mail",
+      "title": "Content de te revoir",
+      "description": "Connecte-toi pour vérifier et valider la paie du mois.",
+      "email": "E-mail professionnel",
       "emailPlaceholder": "camille@boulangerie-martin.fr",
       "password": "Mot de passe",
       "submit": "Se connecter",
       "submitting": "Connexion…",
       "noAccount": "Pas encore de compte ?",
-      "signUp": "Créer un compte"
+      "signUp": "Créer un compte",
+      "forgotPassword": "Mot de passe oublié ?",
+      "comingSoon": "Bientôt disponible",
+      "remember": "Rester connecté 30 jours"
     },
     "field": {
       "showPassword": "Afficher le mot de passe"
@@ -77,6 +74,24 @@
       "passwordTooLong": "128 caractères maximum.",
       "emailTaken": "Un compte existe déjà avec cet e-mail.",
       "invalidCredentials": "E-mail ou mot de passe incorrect."
+    },
+    "mode": {
+      "label": "Connexion ou inscription",
+      "login": "Connexion",
+      "signUp": "Inscription"
+    },
+    "sso": {
+      "google": "Google",
+      "microsoft": "Microsoft",
+      "divider": "ou avec ton e-mail",
+      "comingSoon": "Bientôt disponible"
+    },
+    "strength": {
+      "empty": "8 caractères min.",
+      "weak": "Faible",
+      "fair": "Moyen",
+      "good": "Bon",
+      "strong": "Excellent"
     }
   },
   "company": {
@@ -234,6 +249,55 @@
         "upcoming": "À venir"
       },
       "cta": "Ajoute ton premier salarié"
+    }
+  },
+  "shell": {
+    "sidebar": {
+      "product": "Payli",
+      "workspace": "Espace de travail",
+      "collapse": "Réduire le menu",
+      "expand": "Agrandir le menu",
+      "label": "Menu principal"
+    },
+    "header": {
+      "product": "Payli",
+      "breadcrumb": "Fil d'Ariane",
+      "search": "Rechercher une page, une action…",
+      "runPayroll": "Lancer la paie",
+      "comingSoon": "Bientôt disponible",
+      "notifications": {
+        "label": "Notifications",
+        "title": "Notifications",
+        "empty": "Aucune notification pour l’instant",
+        "emptyHint": "Les échéances DSN et les paies à valider apparaîtront ici."
+      }
+    },
+    "commands": {
+      "title": "Menu de commandes",
+      "placeholder": "Tape une commande ou cherche une page…",
+      "groups": {
+        "pages": "Pages",
+        "actions": "Actions"
+      },
+      "actions": {
+        "runPayroll": "Lancer la paie",
+        "addEmployee": "Ajouter un salarié"
+      },
+      "keywords": {
+        "dashboard": "accueil synthèse",
+        "payroll": "bulletins mois",
+        "employees": "équipe personnel",
+        "company": "siret raison sociale",
+        "settings": "compte préférences",
+        "runPayroll": "bulletins calcul",
+        "addEmployee": "embauche nouveau"
+      },
+      "empty": "Aucun résultat pour « {query} »",
+      "soon": "Bientôt",
+      "hints": {
+        "navigate": "naviguer",
+        "open": "ouvrir"
+      }
     }
   }
 }

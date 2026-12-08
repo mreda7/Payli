@@ -23,11 +23,11 @@ export function OnboardingShell({
   logOutAction,
 }: OnboardingShellProps) {
   return (
-    <div className="flex min-h-svh flex-col bg-background text-foreground">
-      <header className="flex items-center justify-between gap-4 border-b p-4 sm:px-10">
+    <div className="flex min-h-svh flex-col bg-background px-6 py-6 text-foreground lg:px-12">
+      <header className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
           <span
-            className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground"
+            className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground"
             aria-hidden="true"
           >
             {brandIcon}
@@ -35,15 +35,15 @@ export function OnboardingShell({
           <span className="text-base font-semibold tracking-tight">{brandName}</span>
         </div>
         <form action={logOutAction}>
-          <Button type="submit" variant="ghost">
+          <Button type="submit" variant="ghost" className="text-muted-foreground">
             {logOutLabel}
           </Button>
         </form>
       </header>
-      <main className="flex flex-1 justify-center px-4 py-8 sm:px-6 sm:py-12">
+      <main className="flex flex-1 justify-center py-10 sm:py-14">
         <div className="w-full max-w-2xl">{children}</div>
       </main>
-      <footer className="p-6 text-center text-xs text-muted-foreground">{footer}</footer>
+      <footer className="text-center text-xs text-muted-foreground">{footer}</footer>
     </div>
   );
 }

@@ -194,7 +194,7 @@ function TextField({
           autoFocus={focusField === field}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : help ? `${id}-help` : undefined}
-          className={cn('h-11 sm:h-9', suffix && 'pr-8')}
+          className={cn('h-11 bg-card px-3 sm:h-10', suffix && 'pr-8')}
           value={value}
           onChange={(event) => {
             onFieldChange(field, event.target.value);
@@ -270,7 +270,7 @@ function SearchStep({
 }: OnboardingViewProps) {
   const t = useTranslations('onboarding.search');
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight text-balance">{t('title')}</h1>
         <p className="text-sm text-pretty text-muted-foreground">{t('description')}</p>
@@ -317,25 +317,36 @@ function FormStep({
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      {step === 'identity' ? (
-        <Button type="button" variant="ghost" className="w-fit" onClick={onBackToSearch}>
-          <Search aria-hidden="true" />
-          {t('form.changeCompany')}
-        </Button>
-      ) : null}
+    <div className="flex flex-col gap-8">
       <OnboardingStepper current={step} />
-      <Card className="gap-6 rounded-lg border p-6 shadow-none ring-0">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight text-balance">
+            {t(`sections.${step}.title`)}
+          </h1>
+          <p className="text-sm text-pretty text-muted-foreground">
+            {t(`sections.${step}.description`)}
+          </p>
+        </div>
+        {step === 'identity' ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="text-muted-foreground"
+            onClick={onBackToSearch}
+          >
+            <Search aria-hidden="true" />
+            {t('form.changeCompany')}
+          </Button>
+        ) : null}
+      </div>
+      <Card className="gap-6 rounded-lg border p-6 shadow-card ring-0">
         {isPartial ? (
           <Alert className="border-info/20 bg-info/10 text-info">
             <Info aria-hidden="true" />
             <AlertDescription className="text-info">{t('form.partial')}</AlertDescription>
           </Alert>
         ) : null}
-        <div className="flex flex-col gap-1">
-          <h1 className="text-base font-semibold">{t(`sections.${step}.title`)}</h1>
-          <p className="text-sm text-muted-foreground">{t(`sections.${step}.description`)}</p>
-        </div>
         <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
           <div className="flex flex-col gap-4">
             {step === 'identity' ? (
@@ -460,13 +471,13 @@ function FormStep({
             <Button
               type="button"
               variant="outline"
-              className="h-11 sm:h-8"
+              className="h-11 sm:h-10"
               onClick={step === 'identity' ? onBackToSearch : onBack}
             >
               <ChevronLeft aria-hidden="true" />
               {t('form.back')}
             </Button>
-            <Button type="submit" className="h-11 sm:h-8">
+            <Button type="submit" className="h-11 sm:h-10">
               {t('form.continue')}
               <ChevronRight aria-hidden="true" />
             </Button>
