@@ -354,8 +354,9 @@ jobs:
 
       # The preview containers scale to zero: one still starting aborts the reviewers' first
       # navigation (net::ERR_ABORTED), and they fall back to the captures. Same retries as
-      # check() in scripts/deploy/deploy.sh, about two minutes. A preview still down after that
-      # fails the step: no review, rather than a report of unverified points only.
+      # check() in scripts/deploy/deploy.sh, capped by --retry-max-time: at most about two and a
+      # half minutes per URL. A preview still down after that fails the step: no review, rather
+      # than a report of unverified points only.
       - name: Wake the preview
         env:
           API_URL: ${{ needs.preview.outputs.api_url }}
@@ -364,7 +365,7 @@ jobs:
           for url in "$API_URL/health" "$WEB_URL/login"; do
             echo "Waking $url"
             curl --fail --silent --show-error --output /dev/null --max-time 30 \
-              --retry 12 --retry-delay 10 --retry-all-errors "$url"
+              --retry 12 --retry-delay 10 --retry-max-time 120 --retry-all-errors "$url"
           done
 
       - name: Review
