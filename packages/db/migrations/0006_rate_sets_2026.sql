@@ -66,14 +66,15 @@ CROSS JOIN (VALUES
   -- AGIRC-ARRCO, called rates T1 7.87 % (3.15 % employee), T2 21.59 % (8.64 % employee) [S]
   -- CEG T1 2.15 % (0.86 % employee), T2 2.70 % (1.08 % employee) [P]
   -- CET 0.35 % (0.14 % employee) when pay > PMSS, up to 8 PMSS [S]
-  -- APEC 0.06 % (0.024 % employee), cadres, T1 + T2 base capped at 4 PMSS [P]
+  -- APEC 0.06 % (0.024 % employee), cadres, T1 + T2 base capped at 4 PMSS [P]: stored as gross
+  -- pay capped at 4 PMSS, which equals T1 + T2 up to 4 PMSS (T1 + T2 is gross pay up to 8 PMSS)
   -- https://www.agirc-arrco.fr/mon-entreprise/calculer-et-declarer/calcul-des-cotisations-de-retraite-complementaire/
   ('agirc_arrco_T1', 'Retraite complémentaire AGIRC-ARRCO T1', 'T1', 1, 'always', 3.15),
   ('agirc_arrco_T2', 'Retraite complémentaire AGIRC-ARRCO T2', 'T2', 8, 'always', 8.64),
   ('ceg_T1', 'Contribution d''équilibre général T1', 'T1', 1, 'always', 0.86),
   ('ceg_T2', 'Contribution d''équilibre général T2', 'T2', 8, 'always', 1.08),
   ('cet', 'Contribution d''équilibre technique', 'total', 8, 'above_pmss', 0.14),
-  ('apec', 'APEC', 'total', 4, 'cadre', 0.024),
+  ('apec', 'APEC', 'brut', 4, 'cadre', 0.024),
   -- Employer-only contributions: employee share 0 % [S]
   -- https://www.urssaf.fr/accueil/outils-documentation/taux-baremes/taux-cotisations-secteur-prive.html
   ('chomage', 'Assurance chômage', 'brut', 4, 'always', 0),

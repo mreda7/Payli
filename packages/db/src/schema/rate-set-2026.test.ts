@@ -62,7 +62,7 @@ const EMPLOYEE_SIDE = {
   ceg_T1: ['T1', '1.0000', 'always', '0.8600'],
   ceg_T2: ['T2', '8.0000', 'always', '1.0800'],
   cet: ['total', '8.0000', 'above_pmss', '0.1400'],
-  apec: ['total', '4.0000', 'cadre', '0.0240'],
+  apec: ['brut', '4.0000', 'cadre', '0.0240'],
   chomage: ['brut', '4.0000', 'always', '0.0000'],
   ags: ['brut', '4.0000', 'always', '0.0000'],
   fnal: ['brut', null, 'always', '0.0000'],
