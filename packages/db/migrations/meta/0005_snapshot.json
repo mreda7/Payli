@@ -1,5 +1,5 @@
 {
-  "id": "6c5b4c6e-9e08-4b64-a169-300317bec60c",
+  "id": "529cd799-7d18-4120-9a01-d665a6417609",
   "prevId": "8e83a560-c878-4ab8-b83e-00d97f8699c3",
   "version": "7",
   "dialect": "postgresql",
@@ -945,11 +945,17 @@
           "primaryKey": false,
           "notNull": true
         },
-        "value": {
-          "name": "value",
+        "value_cents": {
+          "name": "value_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "value_decimal": {
+          "name": "value_decimal",
           "type": "numeric(20, 4)",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         }
       },
       "indexes": {},
@@ -985,17 +991,21 @@
           "name": "constants_code_snake_case",
           "value": "\"constants\".\"code\" ~ '^[a-z][a-z0-9]*(_[a-zA-Z0-9]+)*$'"
         },
-        "constants_value_not_negative": {
-          "name": "constants_value_not_negative",
-          "value": "\"constants\".\"value\" >= 0 and \"constants\".\"value\" <> 'NaN'"
+        "constants_value_matches_unit": {
+          "name": "constants_value_matches_unit",
+          "value": "(\"constants\".\"unit\" = 'cents') = (\"constants\".\"value_cents\" is not null) and (\"constants\".\"unit\" = 'cents') = (\"constants\".\"value_decimal\" is null)"
         },
-        "constants_cents_whole": {
-          "name": "constants_cents_whole",
-          "value": "\"constants\".\"unit\" <> 'cents' or (\"constants\".\"value\" = trunc(\"constants\".\"value\") and \"constants\".\"value\" <= 9007199254740991)"
+        "constants_value_cents_range": {
+          "name": "constants_value_cents_range",
+          "value": "\"constants\".\"value_cents\" between 0 and 9007199254740991"
+        },
+        "constants_value_decimal_not_negative": {
+          "name": "constants_value_decimal_not_negative",
+          "value": "\"constants\".\"value_decimal\" >= 0 and \"constants\".\"value_decimal\" <> 'NaN'"
         },
         "constants_rate_range": {
           "name": "constants_rate_range",
-          "value": "\"constants\".\"unit\" <> 'rate' or \"constants\".\"value\" <= 100"
+          "value": "\"constants\".\"unit\" <> 'rate' or \"constants\".\"value_decimal\" <= 100"
         }
       },
       "isRLSEnabled": false
@@ -1115,7 +1125,7 @@
           "name": "valid_to",
           "type": "date",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         }
       },
       "indexes": {},
@@ -1196,7 +1206,8 @@
           "type": "rate_condition",
           "typeSchema": "public",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "'always'"
         }
       },
       "indexes": {},
@@ -1302,9 +1313,10 @@
       "name": "rate_condition",
       "schema": "public",
       "values": [
+        "always",
         "cadre",
         "non_cadre",
-        "gross_above_pmss"
+        "above_pmss"
       ]
     }
   },

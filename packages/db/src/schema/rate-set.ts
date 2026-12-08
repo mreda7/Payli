@@ -5,7 +5,8 @@
  *
  * Rate sets never overlap. Drizzle cannot declare an exclusion constraint, so
  * `rate_sets_no_overlap` is written by hand in migration 0005_rate_sets.sql:
- * `EXCLUDE USING gist (daterange(valid_from, valid_to, '[]') WITH &&)`.
+ * `EXCLUDE USING gist (daterange(valid_from, valid_to, '[]') WITH &&)`. It needs no extension, so it
+ * runs on Postgres and PGlite alike.
  *
  * Percentages are `numeric(7,4)`, the scale of `Rate` (packages/contracts/src/money.ts). numeric
  * accepts NaN, which Postgres sorts above every number: each range check also excludes it.
@@ -26,9 +27,14 @@ import {
 
 /** Base a rate applies to: gross pay, social security tranches, CSG/CRDS base, whole pay. */
 export const rateBaseKind = pgEnum('rate_base_kind', ['brut', 'T1', 'T2', 'csg_base', 'total']);
-/** When a rate applies; null means always. */
-export const rateCondition = pgEnum('rate_condition', ['cadre', 'non_cadre', 'gross_above_pmss']);
-/** Unit of a constant: integer cents, a percentage (`Rate` scale) or a plain factor. */
+/** When a rate applies: always, by employee status, or when the gross pay is above the PMSS. */
+export const rateCondition = pgEnum('rate_condition', [
+  'always',
+  'cadre',
+  'non_cadre',
+  'above_pmss',
+]);
+/** Unit of a constant: cents (in `value_cents`), a percentage (`Rate` scale) or a plain factor. */
 export const constantUnit = pgEnum('constant_unit', ['cents', 'rate', 'factor']);
 /** Zones of the PAS neutral rate grid, in alphabetical order (enums sort by declaration). */
 export const pasZone = pgEnum('pas_zone', [
@@ -54,8 +60,8 @@ export const rateSets = pgTable(
     id: uuid().defaultRandom().primaryKey(),
     label: text().notNull(),
     validFrom: date({ mode: 'string' }).notNull(),
-    /** Last day of effect, included; null while the set has no known end. */
-    validTo: date({ mode: 'string' }),
+    /** Last day of effect, included: every set has an explicit end. */
+    validTo: date({ mode: 'string' }).notNull(),
   },
   (table) => [
     check('rate_sets_label_not_blank', sql`${table.label} ~ '[^[:space:]]'`),
@@ -82,7 +88,7 @@ export const rates = pgTable(
     employerRate: percentage().default('0').notNull(),
     /** Caps the base at this multiple of the PMSS (APEC: 4); null means no cap. */
     ceilingMultiplier: numeric({ precision: 7, scale: 4 }),
-    condition: rateCondition(),
+    condition: rateCondition().default('always').notNull(),
   },
   (table) => [
     unique('rates_rate_set_id_code_unique').on(table.rateSetId, table.code),
@@ -105,19 +111,26 @@ export const constants = pgTable(
     /** Stable identifier read by the payroll engine, e.g. `smic_hourly`, `pmss`. */
     code: text().notNull(),
     unit: constantUnit().notNull(),
-    /** A string: numeric is exact. Whole cents when `unit` is `cents`. */
-    value: numeric({ precision: 20, scale: 4 }).notNull(),
+    /** Set only when `unit` is `cents`: money is a `bigint` in cents (`Cents`). */
+    valueCents: bigint({ mode: 'number' }),
+    /** Set only for the `rate` and `factor` units. A string: numeric is exact. */
+    valueDecimal: numeric({ precision: 20, scale: 4 }),
   },
   (table) => [
     unique('constants_rate_set_id_code_unique').on(table.rateSetId, table.code),
     check('constants_code_snake_case', snakeCase(table.code)),
-    check('constants_value_not_negative', sql`${table.value} >= 0 and ${table.value} <> 'NaN'`),
-    // Up to Number.MAX_SAFE_INTEGER, as every amount in cents.
+    // Exactly one value is set, the one the unit calls for.
     check(
-      'constants_cents_whole',
-      sql`${table.unit} <> 'cents' or (${table.value} = trunc(${table.value}) and ${table.value} <= 9007199254740991)`,
+      'constants_value_matches_unit',
+      sql`(${table.unit} = 'cents') = (${table.valueCents} is not null) and (${table.unit} = 'cents') = (${table.valueDecimal} is null)`,
     ),
-    check('constants_rate_range', sql`${table.unit} <> 'rate' or ${table.value} <= 100`),
+    // Up to Number.MAX_SAFE_INTEGER: bigint mode 'number' would round anything larger.
+    check('constants_value_cents_range', sql`${table.valueCents} between 0 and 9007199254740991`),
+    check(
+      'constants_value_decimal_not_negative',
+      sql`${table.valueDecimal} >= 0 and ${table.valueDecimal} <> 'NaN'`,
+    ),
+    check('constants_rate_range', sql`${table.unit} <> 'rate' or ${table.valueDecimal} <= 100`),
   ],
 );
 

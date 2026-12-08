@@ -75,7 +75,7 @@ function insertConstant(rateSet: string, values: Record<string, unknown> = {}) {
     rate_set_id: rateSet,
     code: 'smic_hourly',
     unit: 'cents',
-    value: '1202',
+    value_cents: 1202,
     ...values,
   })}`;
 }
@@ -92,20 +92,24 @@ function insertBracket(rateSet: string, values: Record<string, unknown> = {}) {
 }
 
 describe('rate_sets', () => {
-  it('stores a rate set with an open end date', async () => {
+  it('stores a rate set with its end date', async () => {
     await insertRateSet({
       label: '2026 — à partir de juin',
       valid_from: '2026-06-01',
-      valid_to: null,
+      valid_to: '2026-12-31',
     });
 
-    const [row] = await sql<{ label: string; valid_from: string; valid_to: string | null }[]>`
+    const [row] = await sql<{ label: string; valid_from: string; valid_to: string }[]>`
       select label, valid_from::text, valid_to::text from rate_sets`;
     expect(row).toEqual({
       label: '2026 — à partir de juin',
       valid_from: '2026-06-01',
-      valid_to: null,
+      valid_to: '2026-12-31',
     });
+  });
+
+  it('refuses a rate set without an end date', async () => {
+    expect(await pgError(insertRateSet({ valid_to: null }))).toBe('23502');
   });
 
   it('accepts a one-day rate set', async () => {
@@ -131,7 +135,7 @@ describe('rate_sets', () => {
   it('accepts consecutive rate sets: the next one starts the day after the previous one ends', async () => {
     await insertRateSet({ valid_from: '2026-01-01', valid_to: '2026-04-30' });
     await insertRateSet({ valid_from: '2026-05-01', valid_to: '2026-05-31' });
-    await insertRateSet({ valid_from: '2026-06-01', valid_to: null });
+    await insertRateSet({ valid_from: '2026-06-01', valid_to: '2026-12-31' });
 
     const [row] = await sql<{ n: number }[]>`select count(*)::int as n from rate_sets`;
     expect(row?.n).toBe(3);
@@ -145,18 +149,18 @@ describe('rate_sets', () => {
     );
   });
 
-  it('refuses a rate set starting inside an open-ended one', async () => {
-    await insertRateSet({ valid_from: '2026-06-01', valid_to: null });
+  it('refuses a rate set inside another one', async () => {
+    await insertRateSet({ valid_from: '2026-06-01', valid_to: '2026-12-31' });
 
-    expect(await pgError(insertRateSet({ valid_from: '2027-01-01', valid_to: '2027-12-31' }))).toBe(
+    expect(await pgError(insertRateSet({ valid_from: '2026-07-01', valid_to: '2026-07-31' }))).toBe(
       '23P01',
     );
   });
 
-  it('refuses an open-ended rate set covering a later one', async () => {
+  it('refuses a rate set covering another one', async () => {
     await insertRateSet({ valid_from: '2027-01-01', valid_to: '2027-12-31' });
 
-    expect(await pgError(insertRateSet({ valid_from: '2026-01-01', valid_to: null }))).toBe(
+    expect(await pgError(insertRateSet({ valid_from: '2026-01-01', valid_to: '2028-12-31' }))).toBe(
       '23P01',
     );
   });
@@ -178,7 +182,7 @@ describe('rate_sets', () => {
 });
 
 describe('rates', () => {
-  it('stores a rate with the defaults: no ceiling multiplier, no condition', async () => {
+  it('stores a rate with the defaults: no ceiling multiplier, condition always', async () => {
     const rateSet = await rateSetId();
     await insertRate(rateSet);
 
@@ -189,7 +193,7 @@ describe('rates', () => {
         employee_rate: string;
         employer_rate: string;
         ceiling_multiplier: string | null;
-        condition: string | null;
+        condition: string;
       }[]
     >`select code, base_kind, employee_rate, employer_rate, ceiling_multiplier, condition
       from rates`;
@@ -199,7 +203,7 @@ describe('rates', () => {
       employee_rate: '6.9000',
       employer_rate: '8.5500',
       ceiling_multiplier: null,
-      condition: null,
+      condition: 'always',
     });
   });
 
@@ -246,12 +250,17 @@ describe('rates', () => {
 
   it('accepts every condition', async () => {
     const rateSet = await rateSetId();
-    for (const condition of ['cadre', 'non_cadre', 'gross_above_pmss']) {
+    for (const condition of ['always', 'cadre', 'non_cadre', 'above_pmss']) {
       await insertRate(rateSet, { code: `code_${condition}`, condition });
     }
 
     const rows = await sql<{ condition: string }[]>`select condition from rates`;
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(4);
+  });
+
+  it('refuses a null condition', async () => {
+    const rateSet = await rateSetId();
+    expect(await pgError(insertRate(rateSet, { condition: null }))).toBe('23502');
   });
 
   it('refuses an unknown condition', async () => {
@@ -261,7 +270,7 @@ describe('rates', () => {
 
   it('refuses the same code twice in a rate set, but not in two rate sets', async () => {
     const first = await rateSetId();
-    const second = await rateSetId({ valid_from: '2026-05-01', valid_to: null });
+    const second = await rateSetId({ valid_from: '2026-05-01', valid_to: '2026-12-31' });
     await insertRate(first);
 
     expect(await pgError(insertRate(second))).toBe(undefined);
@@ -311,20 +320,37 @@ describe('rates', () => {
 describe('constants', () => {
   it('stores a constant in each unit', async () => {
     const rateSet = await rateSetId();
-    await insertConstant(rateSet, { code: 'smic_hourly', unit: 'cents', value: '1202' });
-    await insertConstant(rateSet, { code: 'pmss', unit: 'cents', value: '400500' });
-    await insertConstant(rateSet, { code: 'rgdu_exit_smic', unit: 'factor', value: '3' });
-    await insertConstant(rateSet, { code: 'rgdu_tmin', unit: 'factor', value: '0.0200' });
-    await insertConstant(rateSet, { code: 'fnal_rate', unit: 'rate', value: '0.1000' });
+    await insertConstant(rateSet, { code: 'smic_hourly', unit: 'cents', value_cents: 1202 });
+    await insertConstant(rateSet, { code: 'pmss', unit: 'cents', value_cents: 400_500 });
+    const decimal = { value_cents: null };
+    await insertConstant(rateSet, {
+      ...decimal,
+      code: 'rgdu_exit_smic',
+      unit: 'factor',
+      value_decimal: '3',
+    });
+    await insertConstant(rateSet, {
+      ...decimal,
+      code: 'rgdu_tmin',
+      unit: 'factor',
+      value_decimal: '0.0200',
+    });
+    await insertConstant(rateSet, {
+      ...decimal,
+      code: 'fnal_rate',
+      unit: 'rate',
+      value_decimal: '0.1000',
+    });
 
-    const rows = await sql<{ code: string; unit: string; value: string }[]>`
-      select code, unit, value from constants order by code`;
+    const rows = await sql<
+      { code: string; unit: string; value_cents: string | null; value_decimal: string | null }[]
+    >`select code, unit, value_cents, value_decimal from constants order by code`;
     expect(rows).toEqual([
-      { code: 'fnal_rate', unit: 'rate', value: '0.1000' },
-      { code: 'pmss', unit: 'cents', value: '400500.0000' },
-      { code: 'rgdu_exit_smic', unit: 'factor', value: '3.0000' },
-      { code: 'rgdu_tmin', unit: 'factor', value: '0.0200' },
-      { code: 'smic_hourly', unit: 'cents', value: '1202.0000' },
+      { code: 'fnal_rate', unit: 'rate', value_cents: null, value_decimal: '0.1000' },
+      { code: 'pmss', unit: 'cents', value_cents: '400500', value_decimal: null },
+      { code: 'rgdu_exit_smic', unit: 'factor', value_cents: null, value_decimal: '3.0000' },
+      { code: 'rgdu_tmin', unit: 'factor', value_cents: null, value_decimal: '0.0200' },
+      { code: 'smic_hourly', unit: 'cents', value_cents: '1202', value_decimal: null },
     ]);
   });
 
@@ -335,33 +361,39 @@ describe('constants', () => {
 
   it('refuses a fraction of a cent', async () => {
     const rateSet = await rateSetId();
-    expect(await pgError(insertConstant(rateSet, { unit: 'cents', value: '1202.5' }))).toBe(
-      '23514',
+    expect(await pgError(insertConstant(rateSet, { unit: 'cents', value_cents: '1202.5' }))).toBe(
+      '22P02',
     );
   });
 
   it('refuses a rate constant above 100', async () => {
     const rateSet = await rateSetId();
-    expect(await pgError(insertConstant(rateSet, { unit: 'rate', value: '100.0001' }))).toBe(
-      '23514',
-    );
+    expect(
+      await pgError(
+        insertConstant(rateSet, { unit: 'rate', value_cents: null, value_decimal: '100.0001' }),
+      ),
+    ).toBe('23514');
   });
 
   it.each(['-1', 'NaN'])('refuses a value of %s', async (value) => {
     const rateSet = await rateSetId();
-    expect(await pgError(insertConstant(rateSet, { unit: 'factor', value }))).toBe('23514');
+    expect(
+      await pgError(
+        insertConstant(rateSet, { unit: 'factor', value_cents: null, value_decimal: value }),
+      ),
+    ).toBe('23514');
   });
 
   it('refuses a cents constant above Number.MAX_SAFE_INTEGER', async () => {
     const rateSet = await rateSetId();
     expect(
-      await pgError(insertConstant(rateSet, { unit: 'cents', value: '9007199254740992' })),
+      await pgError(insertConstant(rateSet, { unit: 'cents', value_cents: '9007199254740992' })),
     ).toBe('23514');
   });
 
   it('refuses the same code twice in a rate set, but not in two rate sets', async () => {
     const first = await rateSetId();
-    const second = await rateSetId({ valid_from: '2026-05-01', valid_to: null });
+    const second = await rateSetId({ valid_from: '2026-05-01', valid_to: '2026-12-31' });
     await insertConstant(first);
 
     expect(await pgError(insertConstant(second))).toBe(undefined);
@@ -371,6 +403,22 @@ describe('constants', () => {
   it('refuses a code that is not snake_case', async () => {
     const rateSet = await rateSetId();
     expect(await pgError(insertConstant(rateSet, { code: 'SMIC horaire' }))).toBe('23514');
+  });
+
+  it('refuses a negative amount', async () => {
+    const rateSet = await rateSetId();
+    expect(await pgError(insertConstant(rateSet, { value_cents: -1 }))).toBe('23514');
+  });
+
+  it.each([
+    ['both values', { unit: 'cents', value_cents: 1202, value_decimal: '12.02' }],
+    ['no value', { unit: 'cents', value_cents: null }],
+    ['an amount stored as a decimal', { unit: 'cents', value_cents: null, value_decimal: '1202' }],
+    ['a rate stored in cents', { unit: 'rate', value_cents: 10 }],
+    ['a factor stored in cents', { unit: 'factor', value_cents: 3 }],
+  ])('refuses %s', async (_case, values) => {
+    const rateSet = await rateSetId();
+    expect(await pgError(insertConstant(rateSet, values))).toBe('23514');
   });
 });
 
