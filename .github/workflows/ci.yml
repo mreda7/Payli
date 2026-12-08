@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.filter.outputs.code }}
+      ui: ${{ steps.filter.outputs.ui }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,6 +30,8 @@ jobs:
       # empty diff runs the full CI. --no-renames lists both paths of a moved file, and -z
       # gives raw paths (no quoting of non-ASCII names). A pull request is compared from
       # its merge base; a push compares both tips, so a force push that drops code counts.
+      # ui=true when a screen may have changed (pages, components, hooks, lib, texts): the
+      # `proofs` job then publishes the E2E captures. An unknown base counts as a UI change.
       - name: Code or documentation only
         id: filter
         env:
@@ -37,6 +40,7 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           code=true
+          ui=true
           if [[ -n "$BASE" ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             files="$RUNNER_TEMP/changed-files"
             if [[ "$EVENT" == pull_request ]]; then
@@ -45,6 +49,7 @@ jobs:
               git diff -z --no-renames --name-only "$BASE" "$HEAD" >"$files"
             fi
             tr '\0' '\n' <"$files"
+            ui=false
             if [[ -s "$files" ]]; then
               code=false
               while IFS= read -r -d '' f; do
@@ -53,12 +58,16 @@ jobs:
                   docs/* | .claude/* | *.md) ;;
                   *) code=true ;;
                 esac
+                case "$f" in
+                  apps/web/app/* | apps/web/components/* | apps/web/hooks/* | apps/web/lib/* | apps/web/messages/*) ui=true ;;
+                esac
               done <"$files"
             fi
           else
             echo "Unknown base '$BASE': full CI."
           fi
           echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+          echo "ui=$ui" | tee -a "$GITHUB_OUTPUT"
 
   # Always runs: Prettier also checks the Markdown files.
   format:
@@ -161,6 +170,9 @@ jobs:
       E2E_DATABASE_URL: postgres://payli:payli@localhost:5432/payli_e2e
       TURBO_TELEMETRY_DISABLED: 1
       NEXT_TELEMETRY_DISABLED: 1
+      # Captures and axe reports of the key screens (apps/web/e2e/proof.ts); a serious or
+      # critical axe violation fails the job.
+      PROOF_DIR: ${{ github.workspace }}/apps/web/e2e-proof
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -192,6 +204,57 @@ jobs:
             apps/web/test-results/
             apps/web/playwright-report/
           retention-days: 14
+
+      # Also after a failure: the comment then shows the axe violations that failed the job.
+      - name: E2E proofs (captures, axe reports)
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-proofs
+          path: apps/web/e2e-proof/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # One "E2E proofs" comment per pull request that touches a screen, updated on each push. The
+  # PNGs go to the orphan `proofs` branch: a private repository has no other inline image host.
+  # Same-repository pull requests only (a fork's token cannot write).
+  proofs:
+    name: E2E proofs comment
+    needs: [changes, e2e]
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.changes.outputs.ui == 'true' && needs.e2e.result != 'skipped'
+    concurrency:
+      group: proofs-${{ github.ref }}
+      cancel-in-progress: true
+    permissions:
+      contents: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      # Missing when the E2E job failed before the first capture: nothing to publish then.
+      - name: Download the proofs
+        id: download
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-proofs
+          path: ${{ runner.temp }}/e2e-proof
+
+      - name: Publish the captures and the axe report
+        if: steps.download.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: scripts/ci/publish-proofs.sh "$RUNNER_TEMP/e2e-proof" "$PR" "$HEAD_SHA"
 
   # Deployments (deploy.yml): skipped until the DEPLOY_ENABLED variable is true (docs/deploy.md).
   # The production web build also creates the Sentry release and uploads the source maps.

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import fr from '../messages/fr.json' with { type: 'json' };
 import { completeCompany, expect, test } from './fixtures';
+import { captureProof } from './proof';
 
 const signUpText = fr.auth.signUp;
 const loginText = fr.auth.login;
@@ -53,6 +54,7 @@ test('sans session, une page protégée redirige vers la connexion', async ({ pa
   await page.goto('/');
   await expect(page).toHaveURL('/login');
   await expect(page.getByRole('heading', { level: 1, name: loginText.title })).toBeVisible();
+  await captureProof(page, 'login', 'Log in');
 
   await page.goto('/salaries?statut=actif');
   await expect(page).toHaveURL('/login?next=%2Fsalaries%3Fstatut%3Dactif');
@@ -62,6 +64,7 @@ test('après l’inscription, Retour ne repasse pas par les pages de connexion',
   await page.goto('/login');
   await page.getByRole('link', { name: loginText.signUp }).click();
   await expect(page).toHaveURL('/signup');
+  await captureProof(page, 'signup', 'Sign up');
   await page.getByRole('link', { name: signUpText.logIn }).click();
   await expect(page).toHaveURL('/login');
   await page.getByRole('link', { name: loginText.signUp }).click();

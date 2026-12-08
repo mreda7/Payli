@@ -4,6 +4,7 @@ import type { Sql } from 'postgres';
 
 import fr from '../messages/fr.json' with { type: 'json' };
 import { completeCompany, expect, test } from './fixtures';
+import { captureProof } from './proof';
 
 const header = fr.shell.header;
 const commands = fr.shell.commands;
@@ -102,6 +103,7 @@ test('le tableau de bord, menu et barre compris, n’a aucune violation axe', as
   db,
 }) => {
   await openDashboard(page, db, 'axe-shell@boulangerie-martin.fr');
+  await captureProof(page, 'dashboard', 'Dashboard');
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations).toEqual([]);
 });

@@ -183,8 +183,10 @@ jobs:
           PR: ${{ github.event.number }}
           WEB_URL: ${{ steps.deploy.outputs.web_url }}
           API_URL: ${{ steps.deploy.outputs.api_url }}
+        # Its own comment, found by its marker: the `proofs` job of ci.yml also comments.
         run: |
-          body="Preview (commit $GITHUB_SHA), deleted when the pull request closes:
-          - Web: $WEB_URL
-          - API: $API_URL/health"
-          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --edit-last --create-if-none --body "$body"
+          body="$RUNNER_TEMP/preview-comment.md"
+          printf '%s\n' '<!-- preview-urls -->' \
+            "Preview (commit $GITHUB_SHA), deleted when the pull request closes:" \
+            "- Web: $WEB_URL" "- API: $API_URL/health" >"$body"
+          scripts/ci/pr-comment.sh "$PR" '<!-- preview-urls -->' "$body"
