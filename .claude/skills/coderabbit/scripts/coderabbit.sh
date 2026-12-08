@@ -9,7 +9,8 @@
 #   coderabbit.sh review  <pr>                 nitpick / outside-diff sections of the latest review
 #   coderabbit.sh wait    <pr> [timeout_min]   block until CodeRabbit has reviewed the PR head
 #                                              exit 0: check succeeded, 3: check completed
-#                                              without success, 8: timeout
+#                                              without success, 8: timeout, or no check
+#                                              on the head after MISSING_MIN minutes
 #   coderabbit.sh wait-replies <pr> [timeout_min]  block until CodeRabbit has answered every
 #                                              open thread whose last comment is ours (0), or 8
 #   coderabbit.sh reply   <thread_id> <body_file>
@@ -116,11 +117,21 @@ case "$cmd" in
     # commit is "completed". The check run is the only signal that also covers a review
     # with no new finding (no review event is submitted then). A completed check is not
     # a successful review: failure, cancelled, timed_out or skipped exit with 3.
-    pr="$1"; timeout_min="${2:-30}"
+    # A check still "missing" MISSING_MIN minutes after the head was first seen means
+    # CodeRabbit did not pick the commit up (paused, outage): exit 8 early so the skill
+    # can post "@coderabbitai review" instead of waiting for the full timeout.
+    pr="$1"; timeout_min="${2:-30}"; missing_min="${MISSING_MIN:-5}"
     deadline=$(( $(date +%s) + timeout_min * 60 ))
+    seen_sha=""; seen_at=0
     while :; do
       sha=$(gh pr view "$pr" --json headRefOid --jq .headRefOid)
       st=$(status_of "$sha")
+      if [[ "$sha" != "$seen_sha" ]]; then seen_sha="$sha"; seen_at=$(date +%s); fi
+      if [[ "$(jq -r .status <<<"$st")" == "missing" ]] &&
+         (( $(date +%s) - seen_at >= missing_min * 60 )); then
+        jq -n --arg sha "$sha" --argjson st "$st" '{head: $sha, coderabbit: $st, missing: true}'
+        exit 8
+      fi
       if [[ "$(jq -r .status <<<"$st")" == "completed" ]]; then
         jq -n --arg sha "$sha" --argjson st "$st" '{head: $sha, coderabbit: $st}'
         [[ "$(jq -r .conclusion <<<"$st")" == "success" ]] && exit 0

@@ -1,6 +1,6 @@
 ---
 name: coderabbit
-description: Boucle de revue CodeRabbit sur une PR : trie chaque commentaire, corrige ou conteste avec preuve, répond dans le fil, pousse un commit par tour et attend la revue suivante, jusqu'à l'approbation de CodeRabbit (jamais de merge)
+description: Boucle de revue CodeRabbit sur une PR : trie chaque commentaire, corrige ou conteste avec preuve, répond dans le fil, pousse un commit par tour et attend la revue suivante, jusqu'à l'approbation de CodeRabbit (3 tours au plus ; fusionne seulement une PR de ticket dans sa branche de user story, jamais vers main)
 ---
 
 Tu es un Staff Engineer qui traite la revue CodeRabbit de la PR : **$ARGUMENTS** (numéro ou URL ; vide = PR de la branche courante, via `gh pr view --json number`).
@@ -12,7 +12,7 @@ Toute la plomberie GitHub passe par `.claude/skills/coderabbit/scripts/coderabbi
 ---
 
 ### Interdits (non négociables)
-- Ne merge jamais la PR, ne la passe pas en « ready » à la place de l'utilisateur.
+- Ne merge jamais une PR vers `main` et ne passe aucune PR en « ready » à la place de l'utilisateur. Seule fusion permise : une PR de ticket dans sa branche de user story, à l'Étape 7.
 - Ne poste jamais `@coderabbitai approve`, `@coderabbitai resolve` ni `@coderabbitai ignore` : ces commandes résolvent les fils sans que les problèmes soient corrigés.
 - Ne modifie pas `.coderabbit.yaml`, une règle de lint ou un test pour faire taire un commentaire. Si une règle te semble mauvaise, propose-le à l'utilisateur.
 - Ne résous jamais un fil sans y avoir répondu.
@@ -33,7 +33,9 @@ Toute la plomberie GitHub passe par `.claude/skills/coderabbit/scripts/coderabbi
 Lance `.claude/skills/coderabbit/scripts/coderabbit.sh wait <pr> 30` **en arrière-plan** (`run_in_background`) : tu seras notifié à la fin, ne le relance pas entre-temps et n'invente pas son résultat.
 - **Code 0** (check terminé avec `conclusion: success`) : passe à l'Étape 2.
 - **Code 3** (check terminé sans succès : `failure`, `cancelled`, `timed_out`, `skipped`) : CodeRabbit n'a pas relu la tête. Va à l'Étape 6 et signale-le.
-- **Code 8** (timeout, ou check absent après un push) : poste **une seule fois par tour** le commentaire de premier niveau `@coderabbitai review`, puis relance **une seule** attente. Si elle échoue encore, va à l'Étape 6 et signale-le, sans nouvelle relance.
+- **Code 8** (timeout, ou `missing: true` : check toujours absent 5 minutes après l'arrivée de la tête) : poste **une seule fois par tour** le commentaire de premier niveau `@coderabbitai review`, puis relance **une seule** attente. Si elle échoue encore, va à l'Étape 6 et signale-le, sans nouvelle relance.
+
+Un tour ne compte que si CodeRabbit a réellement relu la tête (Étape 2 atteinte, check réussi sur la tête collectée). Une PR que CodeRabbit n'a pas relue, même après la relance (panne, quota), ne compte aucun tour : c'est un arrêt d'escalade (D3, arrêt 2 de `docs/outillage-agentique.md`).
 - Si CodeRabbit répond qu'il est limité (*rate limit*), attends le délai indiqué (une fois) au lieu de relancer, puis applique la même règle.
 
 ---
@@ -104,16 +106,30 @@ Qui résout ? **CodeRabbit vérifie lui-même** les fils corrigés à la revue s
 
 Un fil contesté auquel CodeRabbit répond en maintenant sa position n'est pas résolu : classe-le **Décision humaine**.
 
-Reviens ensuite à l'Étape 1 (tour suivant). Si le tour n'a rien poussé, aucune revue ne se déclenche : lance plutôt `.claude/skills/coderabbit/scripts/coderabbit.sh wait-replies <pr> 15` en arrière-plan, qui attend la réponse de CodeRabbit dans chaque fil où tu as écrit en dernier, puis reprends à l'Étape 2. Sans réponse au bout du délai (code 8), classe ces fils **Décision humaine**. Un tour sans push compte dans la limite des 5 tours.
+Reviens ensuite à l'Étape 1 (tour suivant). Si le tour n'a rien poussé, aucune revue ne se déclenche : lance plutôt `.claude/skills/coderabbit/scripts/coderabbit.sh wait-replies <pr> 15` en arrière-plan, qui attend la réponse de CodeRabbit dans chaque fil où tu as écrit en dernier, puis reprends à l'Étape 2. Sans réponse au bout du délai (code 8), classe ces fils **Décision humaine**. Un tour sans push compte dans la limite des 3 tours.
 
 ---
 
 ### Étape 6 : Conditions d'arrêt & compte rendu
 Arrête la boucle dès que l'une de ces conditions est vraie :
 - **Succès :** `approved_on_head` est `true` (dernière décision de `coderabbitai[bot]` = `APPROVED` et check CodeRabbit réussi sur la tête actuelle), aucun fil CodeRabbit n'est ouvert et les sections *Outside diff range* / *Nitpick* sont triées. Revérifie `state` juste avant le compte rendu : si `headRefOid` n'est plus la tête collectée, ce n'est pas un succès, reviens à l'Étape 1.
-- **5 tours** atteints sans approbation.
+- **3 tours** atteints sans approbation.
 - Il ne reste que des fils **Décision humaine** ou **Hors périmètre**.
 - Le check CodeRabbit se termine sans succès (`wait` code 3), ou aucune revue n'arrive après la relance de l'Étape 1.
 - La PR est mergée ou fermée.
 
-Termine par un compte rendu court : nombre de tours, commits poussés (sha + résumé), commentaires corrigés / contestés / laissés à l'utilisateur, avec le lien de chaque fil encore ouvert et la question précise à trancher. Si l'approbation est obtenue, rappelle que le merge (squash) revient à l'utilisateur, et vérifie que la description de la PR ne contient aucun bloc « Summary by CodeRabbit ».
+Termine par un compte rendu court : nombre de tours, commits poussés (sha + résumé), commentaires corrigés / contestés / laissés à l'utilisateur, avec le lien de chaque fil encore ouvert et la question précise à trancher. Donne aussi le nombre de fils Critical ou Major encore ouverts. Vérifie que la description de la PR ne contient aucun bloc « Summary by CodeRabbit ». Une PR vers `main` : rappelle que le merge (squash) revient à l'utilisateur. Une PR de ticket vers une branche `us/` : l'Étape 7 décide de la fusion.
+
+---
+
+### Étape 7 : Fusion d'une PR de ticket dans la branche de user story
+Seulement si la base de la PR (`gh pr view <pr> --json baseRefName`) commence par `us/`, et seulement quand `/implement` le demande, une fois **`/ci` et cette boucle terminées** : elles tournent en parallèle, et une approbation sur une tête dont la CI n'est pas finie ne suffit pas. Une PR vers `main` n'est jamais fusionnée par l'agent.
+
+Applique la règle de fusion de la décision D3 de `docs/outillage-agentique.md`. Chaque condition se vérifie sur la **même tête** (`headRefOid`), relue juste avant la fusion :
+1. `.claude/skills/ci/scripts/ci.sh checks <pr>` : `all_required_passed: true` ;
+2. `/review` a été passé sur la branche par `/implement` (Étape 4), sans décision humaine en attente ;
+3. `coderabbit.sh state <pr>` : `approved_on_head: true` ; **ou** 3 tours comptés (Étape 1) sans approbation, le check CodeRabbit de cette tête terminé avec succès (`coderabbit.status`), et `coderabbit.sh threads <pr>` ne contient aucun fil `Critical` ou `Major` (ni `unknown` non vérifié à la main). Une correction poussée au 3e tour crée une tête que CodeRabbit n'a pas encore relue : attends sa revue (Étape 1) et collecte ses fils (Étape 2), sans nouvelle correction, avant de juger cette condition. Une tête jamais relue n'est pas fusionnée.
+
+Si toutes sont vraies : vérifie avec `gh pr view <pr> --json mergeable` que la PR se fusionne sans conflit, puis `gh pr merge <pr> --squash --delete-branch --match-head-commit <headRefOid vérifié>` : GitHub refuse la fusion si la tête a changé depuis la vérification (reprends alors à l'Étape 1). En cas de conflit, ne force rien : rends la main à `/implement`, qui met la branche du ticket à jour en y fusionnant la branche de user story (jamais de `git push --force`), ce qui relance la CI et un tour de revue.
+
+Sinon, ne fusionne pas et rends compte de la condition qui manque. Un fil Critical ou Major encore ouvert après 3 tours, une CI rouge après 3 tours de `/ci` ou une PR jamais relue par CodeRabbit est un arrêt d'escalade (D3, arrêt 2). Dans tous les cas, liste les fils CodeRabbit restés ouverts (lien, sévérité, titre) : ils sont reportés dans la PR finale de la user story.
