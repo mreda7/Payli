@@ -43,4 +43,5 @@ Les preuves acceptées, et le rejet d'un constat sans preuve, sont fixés par la
 - Les constats triés par gravité (bloquant d'abord), puis par fichier.
 - Aucun doublon : un défaut qui relève de deux grilles est rendu une fois, dans la première grille de cet ordre : paie, sécurité, code, UX, UI.
 - Aucune donnée personnelle dans une preuve : ni NIR, ni salaire réel, ni nom de salarié réel. Utilise les fixtures du dépôt.
-- Sans constat, le rapport tient en une ligne : `Aucun constat (grille <nom>, diff <base>..<tête>).`
+- Sans constat, le rapport tient en une ligne, suivie au besoin des points non vérifiés : `Aucun constat (grille <nom>, diff <base>..<tête>).`
+- Un point de la grille que le relecteur n'a pas pu vérifier, faute d'élément (résultat d'un test ou d'une commande, comparaison, capture), n'est pas un constat : il est listé en fin de rapport, sous `Points non vérifiés :`, avec l'élément qui manque.
