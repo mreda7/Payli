@@ -1,7 +1,8 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 # CodeRabbit review for Payli (payroll for French micro-businesses).
 # Project rules: docs/prd-validated.md. Code rules: AGENTS.md, apps/api/AGENTS.md and
-# apps/web/AGENTS.md, read natively as code guidelines, each scoped to its directory.
+# apps/web/AGENTS.md, read natively as code guidelines, each scoped to its directory. Review
+# checklists: docs/agents/review-*.md, loaded as code guidelines (knowledge_base below).
 # .claude/shared/common-rules.md only holds delivery rules for the agent commands (PR size and
 # commit format, checked below). path_instructions only list what blocks a merge and must never
 # contradict those files.
@@ -56,15 +57,8 @@ reviews:
 
     - path: 'packages/payroll-engine/**'
       instructions: |
-        Payroll engine: pure, deterministic functions. Blocking if:
-        - any I/O appears (fs, network, database, environment variables, console);
-        - Date.now(), argument-less new Date() or Math.random() is used (dates and inputs
-          are always passed as parameters);
-        - an amount is a floating-point number or computed in floating point: money is
-          Cents (integer) and rates are Rate, via applyRate / roundHalfUp from @payli/contracts;
-        - a rate, a ceiling (PMSS, SMIC) or a legal constant is hardcoded instead of coming
-          from the rate set (rate_set) passed as input.
-        Check that every new calculation rule has cent-exact tests.
+        Payroll engine: review it against docs/agents/review-payroll.md (loaded as a code
+        guideline below). Any finding that can produce a wrong payslip is blocking.
 
     - path: 'packages/db/migrations/**'
       instructions: |
@@ -119,6 +113,20 @@ reviews:
         Vitest tests: nominal case, edge cases (zero, negative, half-cent rounding, large
         amounts) and, on the API side, isolation between companies. No real personal data
         in fixtures.
+
+knowledge_base:
+  code_guidelines:
+    # Agent-neutral review checklists (docs/agents/review-*.md), added on top of the default
+    # guideline files (AGENTS.md). Each one is scoped to the files it reviews.
+    filePatterns:
+      - files: 'docs/agents/review-code.md'
+        applyTo: 'apps/**, packages/**'
+      - files: 'docs/agents/review-security.md'
+        applyTo: 'apps/api/**, apps/web/**/actions.ts, packages/db/**, packages/observability/**'
+      - files: 'docs/agents/review-payroll.md'
+        applyTo: 'packages/payroll-engine/**, packages/contracts/src/money.ts'
+      - files: 'docs/agents/review-ui.md, docs/agents/review-ux.md'
+        applyTo: 'apps/web/app/**, apps/web/components/**, apps/web/messages/**'
 
 chat:
   auto_reply: true

@@ -43,7 +43,7 @@ Note l'identifiant de l'agent : les corrections lui sont renvoyées avec `SendMe
 ---
 
 ### Étape 4 : Contrôle de conformité, avant de montrer quoi que ce soit
-1. Lis le rapport de l'agent, puis relis toi-même le diff (`git diff` et fichiers non suivis) contre `docs/design-system.md`, la section `## React / Next` d'`apps/web/AGENTS.md` et la check-list de `docs/agents/build-ui.md`.
+1. Lis le rapport de l'agent, puis relis toi-même le diff (`git diff` et fichiers non suivis) avec les grilles `docs/agents/review-ui.md` et `docs/agents/review-ux.md` (constats au format de `docs/agents/review-format.md`).
 2. Relance `pnpm typecheck`, `pnpm lint` et `pnpm test` (et `pnpm test:e2e` hors MODE C) : ne te fie pas au seul rapport.
 3. Vérifie que les tests commités d'abord sont intacts : `git diff <commit-tests> -- <fichiers de test de ce commit>` n'ajoute que de **nouveaux** blocs `test`/`describe`, sans ligne modifiée ni supprimée.
 4. Vérifie qu'aucun fichier temporaire n'est resté : `apps/web/e2e/zz-captures.e2e.ts` doit avoir été supprimé.

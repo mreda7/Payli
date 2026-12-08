@@ -47,7 +47,7 @@ Arrêts obligatoires pour validation humaine :
 
 Un relecteur est un modèle généraliste configuré par quatre réglages :
 
-- **instructions :** une grille dans `docs/agents/review-*.md` (code, sécurité, paie, UI, UX) ;
+- **instructions :** une grille dans `docs/agents/review-*.md` (code, sécurité, paie, UI, UX), qui rend ses constats au format commun de `docs/agents/review-format.md` ;
 - **outils :** lecture seule, sans édition ni push ;
 - **contexte :** vierge, avec seulement le diff et la spec ;
 - **modèle :** le plus capable pour la paie et la sécurité.
