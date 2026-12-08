@@ -12,6 +12,9 @@ import {
 } from './e2e/env';
 
 const isCI = Boolean(process.env['CI']);
+// Browser channel of the `chromium` project, e.g. `chrome` for an installed Google Chrome.
+// Unset or empty: Playwright's own Chromium.
+const channel = process.env['PLAYWRIGHT_CHANNEL'] || undefined;
 
 export default defineConfig({
   testDir: './e2e',
@@ -31,7 +34,12 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'], ...(channel ? { channel } : {}) },
+    },
+  ],
   webServer: [
     {
       name: 'Directory stub',
