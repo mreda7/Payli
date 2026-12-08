@@ -302,7 +302,8 @@ jobs:
     if: >-
       !cancelled() && needs.changes.outputs.ui == 'true' &&
       needs.ci.result == 'success' && needs.e2e.result == 'success' &&
-      needs.preview.result == 'success' && needs.preview.outputs.web_url != ''
+      needs.preview.result == 'success' && needs.preview.outputs.web_url != '' &&
+      needs.preview.outputs.api_url != ''
     continue-on-error: true
     concurrency:
       group: ui-review-${{ github.ref }}
@@ -350,6 +351,22 @@ jobs:
           jq --arg dir "$GITHUB_WORKSPACE" '.projects[$dir].hasTrustDialogAccepted = true' \
             "$config" >"$config.tmp"
           mv "$config.tmp" "$config"
+
+      # The preview containers scale to zero: one still starting aborts the reviewers' first
+      # navigation (net::ERR_ABORTED), and they fall back to the captures. Same retries as
+      # check() in scripts/deploy/deploy.sh, capped by --retry-max-time: at most about two and a
+      # half minutes per URL. A preview still down after that fails the step: no review, rather
+      # than a report of unverified points only.
+      - name: Wake the preview
+        env:
+          API_URL: ${{ needs.preview.outputs.api_url }}
+          WEB_URL: ${{ needs.preview.outputs.web_url }}
+        run: |
+          for url in "$API_URL/health" "$WEB_URL/login"; do
+            echo "Waking $url"
+            curl --fail --silent --show-error --output /dev/null --max-time 30 \
+              --retry 12 --retry-delay 10 --retry-max-time 120 --retry-all-errors "$url"
+          done
 
       - name: Review
         id: review
