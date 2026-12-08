@@ -84,9 +84,7 @@
   --foreground: oklch(0.18 0.01 285.3);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.18 0.01 285.3);
-  --card-glow:
-    inset 0 1px 0 oklch(1 0 0), inset 0 24px 48px -32px oklch(0.599 0.23 286.2 / 8%),
-    0 1px 2px oklch(0.18 0.01 285.3 / 3%);
+  --card-glow: inset 0 1px 0 oklch(1 0 0), inset 0 24px 48px -32px oklch(0.599 0.23 286.2 / 8%);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.18 0.01 285.3);
   /* #5B3FE0: white labels at 6.5:1 and small accent text stay AA, tinted backgrounds included. */

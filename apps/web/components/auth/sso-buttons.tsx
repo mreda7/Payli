@@ -22,19 +22,24 @@ export function SsoButtons({ onSelect }: SsoButtonsProps) {
     <div className="flex flex-col gap-6">
       <div className="grid gap-2 sm:grid-cols-2">
         {providers.map((provider) => (
-          <Button
+          // The tooltip sits on the wrapper: a disabled button ignores the pointer.
+          <span
             key={provider.key}
-            type="button"
-            variant="outline"
-            size="lg"
-            className="h-10 bg-card"
-            disabled={disabled}
+            className={disabled ? 'flex cursor-not-allowed' : 'flex'}
             title={disabled ? t('comingSoon') : undefined}
-            onClick={() => onSelect?.(provider.key)}
           >
-            {provider.icon}
-            {provider.label}
-          </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              className="h-10 w-full bg-card"
+              disabled={disabled}
+              onClick={() => onSelect?.(provider.key)}
+            >
+              {provider.icon}
+              {provider.label}
+            </Button>
+          </span>
         ))}
       </div>
       <div className="flex items-center gap-3 text-xs text-muted-foreground">

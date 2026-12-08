@@ -42,8 +42,6 @@ export function LoginView({
 }: LoginViewProps) {
   const t = useTranslations('auth.login');
   const [values, setValues] = useState<LoginValues>({ email: '', password: '' });
-  // Not sent yet: the session length is fixed until the API accepts this choice.
-  const [remember, setRemember] = useState(true);
 
   const setField = (key: keyof LoginValues) => (value: string) => {
     setValues((current) => ({ ...current, [key]: value }));
@@ -105,14 +103,13 @@ export function LoginView({
             error={fieldErrors?.password}
             labelAction={forgotPassword}
           />
-          <label className="flex items-center gap-2.5 text-sm text-muted-foreground">
-            <Checkbox
-              name="remember"
-              checked={remember}
-              onCheckedChange={(checked) => {
-                setRemember(checked);
-              }}
-            />
+          {/* Disabled until sign-in applies it: the session length is fixed for now. The
+              tooltip sits on the label, which still receives pointer events. */}
+          <label
+            className="flex w-fit cursor-not-allowed items-center gap-2.5 text-sm text-muted-foreground/60"
+            title={t('comingSoon')}
+          >
+            <Checkbox name="remember" disabled />
             {t('remember')}
           </label>
           <Button type="submit" size="lg" className="h-10 w-full" disabled={isSubmitting}>

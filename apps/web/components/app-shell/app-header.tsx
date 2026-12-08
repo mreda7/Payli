@@ -131,9 +131,12 @@ export function AppHeader({ companyName, runPayrollHref }: AppHeaderProps) {
             {runPayrollContent}
           </Link>
         ) : (
-          <Button disabled title={t('comingSoon')} aria-label={t('runPayroll')}>
-            {runPayrollContent}
-          </Button>
+          // The tooltip sits on the wrapper: a disabled button ignores the pointer.
+          <span className="inline-flex cursor-not-allowed" title={t('comingSoon')}>
+            <Button disabled aria-label={t('runPayroll')}>
+              {runPayrollContent}
+            </Button>
+          </span>
         )}
       </div>
 

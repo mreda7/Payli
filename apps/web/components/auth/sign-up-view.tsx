@@ -140,6 +140,7 @@ export function SignUpView({
           <div className="flex flex-col gap-2">
             <label className="flex items-start gap-2.5 text-sm text-pretty text-muted-foreground">
               <Checkbox
+                required
                 name="terms"
                 className="mt-0.5"
                 checked={terms}
