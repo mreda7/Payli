@@ -1,5 +1,5 @@
 /**
- * The 2026 rate reference (M3-US1-T3), delivered by a data migration: the three rate sets of
+ * The 2026 rate reference (M3-US1-T3), delivered by a data migration: the four rate sets of
  * 2026, their constants and the employee side of their contributions. The employer rates and the
  * PAS neutral grid come with M3-US1-T4, so these tests read the tables directly: `getRateSet`
  * refuses a set without a PAS grid.
@@ -35,10 +35,11 @@ afterAll(async () => {
 const PERIODS = [
   { valid_from: '2026-01-01', valid_to: '2026-04-30', smic: 1202 },
   { valid_from: '2026-05-01', valid_to: '2026-05-31', smic: 1202 },
-  { valid_from: '2026-06-01', valid_to: '2026-12-31', smic: 1231 },
+  { valid_from: '2026-06-01', valid_to: '2026-11-30', smic: 1231 },
+  { valid_from: '2026-12-01', valid_to: '2026-12-31', smic: 1251 },
 ];
 
-/** Every constant but the SMIC, identical in the three sets: [unit, cents or decimal]. */
+/** Every constant but the SMIC, identical in the four sets: [unit, cents or decimal]. */
 const SHARED_CONSTANTS = {
   pmss: ['cents', 400_500],
   rgdu_smic_reference: ['cents', 1202],
@@ -105,7 +106,7 @@ async function snapshot2026() {
 }
 
 describe('2026 rate sets', () => {
-  it('cover 2026 exactly, with three contiguous sets', async () => {
+  it('cover 2026 exactly, with four contiguous sets', async () => {
     const sets = await rateSets2026();
     expect(sets.map(({ valid_from, valid_to }) => ({ valid_from, valid_to }))).toEqual(
       PERIODS.map(({ valid_from, valid_to }) => ({ valid_from, valid_to })),
@@ -179,7 +180,7 @@ describe('2026 rate sets', () => {
 
   it('is reversible: up → down → up', async () => {
     const before = await snapshot2026();
-    expect(before).toHaveLength(3);
+    expect(before).toHaveLength(4);
 
     const reverted = await rollback(sql, migrationsFolder);
     expect(reverted).toEqual([expect.stringMatching(/rate_sets_2026/) as unknown]);

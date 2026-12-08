@@ -1,4 +1,4 @@
--- The 2026 rate reference, part 1 (M3-US1-T3): the three rate sets of 2026, their constants and
+-- The 2026 rate reference, part 1 (M3-US1-T3): the four rate sets of 2026, their constants and
 -- the employee side of the 21 contributions. M3-US1-T4 fills in the employer rates (0 here) and
 -- the PAS neutral grid; until then getRateSet refuses these sets, which is expected.
 --
@@ -7,22 +7,31 @@
 -- against the official texts before going live. Each comment gives the official reference.
 -- Idempotent through the migration journal: the migrator runs this file once.
 --
--- Three sets, contiguous over 2026 (rate_sets_no_overlap refuses any overlap):
---   SMIC hourly 12.02 € until 31/05, 12.31 € from 01/06 (arrêté du 22/05/2026) [P]
+-- Four sets, contiguous over 2026 (rate_sets_no_overlap refuses any overlap):
+--   SMIC hourly 12.02 € until 31/05, 12.31 € from 01/06 (arrêté du 22/05/2026) [P],
+--   12.51 € from 01/12 (JO of 26/11/2026; validated by the user on 2026-12-08)
 --   https://www.urssaf.fr/accueil/outils-documentation/taux-baremes/montant-smic.html
+--   https://www.insee.fr/fr/statistiques/1375188
 INSERT INTO "rate_sets" ("label", "valid_from", "valid_to") VALUES
   ('2026 — janvier à avril', '2026-01-01', '2026-04-30'),
   ('2026 — mai', '2026-05-01', '2026-05-31'),
-  ('2026 — juin à décembre', '2026-06-01', '2026-12-31');
+  ('2026 — juin à novembre', '2026-06-01', '2026-11-30'),
+  ('2026 — décembre', '2026-12-01', '2026-12-31');
 --> statement-breakpoint
--- Hourly SMIC, in cents [P]
+-- Hourly SMIC, in cents: 1202 [P], 1231 from 01/06 [P], 1251 from 01/12
 -- https://www.urssaf.fr/accueil/outils-documentation/taux-baremes/montant-smic.html
 -- https://www.legifrance.gouv.fr (arrêté du 22 mai 2026 relevant le salaire minimum de croissance)
+-- 1251: https://www.insee.fr/fr/statistiques/1375188 (Journal officiel of 26/11/2026, in force
+-- 01/12/2026, published by Insee on 03/12/2026)
 INSERT INTO "constants" ("rate_set_id", "code", "unit", "value_cents")
-SELECT "id", 'smic_hourly', 'cents', CASE WHEN "valid_from" < '2026-06-01' THEN 1202 ELSE 1231 END
+SELECT "id", 'smic_hourly', 'cents', CASE
+  WHEN "valid_from" < '2026-06-01' THEN 1202
+  WHEN "valid_from" < '2026-12-01' THEN 1231
+  ELSE 1251
+END
 FROM "rate_sets" WHERE "valid_from" BETWEEN '2026-01-01' AND '2026-12-31';
 --> statement-breakpoint
--- Constants identical in the three sets.
+-- Constants identical in the four sets.
 INSERT INTO "constants" ("rate_set_id", "code", "unit", "value_cents", "value_decimal")
 SELECT s."id", c."code", c."unit"::"constant_unit", c."value_cents", c."value_decimal"
 FROM "rate_sets" s
@@ -30,7 +39,7 @@ CROSS JOIN (VALUES
   -- PMSS 4 005 € [P]
   -- https://www.urssaf.fr/accueil/outils-documentation/taux-baremes/plafonds-securite-sociale.html
   ('pmss', 'cents', 400500::bigint, NULL::numeric),
-  -- RGDU: reference SMIC frozen at 12.02 € (décret 2026-509), Tmin 0.0200, Tdelta 0.3781 (FNAL
+  -- RGDU: reference SMIC frozen at 12.02 € all year, December included (décret 2026-509), Tmin 0.0200, Tdelta 0.3781 (FNAL
   -- 0.10 %) and 0.3821 (FNAL 0.50 %), P 1.75, zero from 3 SMIC [P]
   -- https://boss.gouv.fr/portail/accueil/allegements-de-cotisations/reduction-generale.html
   ('rgdu_smic_reference', 'cents', 1202, NULL),
@@ -46,7 +55,7 @@ CROSS JOIN (VALUES
 ) AS c ("code", "unit", "value_cents", "value_decimal")
 WHERE s."valid_from" BETWEEN '2026-01-01' AND '2026-12-31';
 --> statement-breakpoint
--- The 21 contributions, identical in the three sets. employee_rate in percent; employer_rate is
+-- The 21 contributions, identical in the four sets. employee_rate in percent; employer_rate is
 -- left at its default 0 until M3-US1-T4. ceiling_multiplier in PMSS (NULL: no cap).
 -- No reduced maladie / allocations familiales rate in 2026 (removed) [P].
 INSERT INTO "rates" ("rate_set_id", "code", "label", "base_kind", "ceiling_multiplier", "condition", "employee_rate")
