@@ -124,9 +124,9 @@ knowledge_base:
       - files: 'docs/agents/review-security.md'
         applyTo: >-
           apps/api/**, apps/web/**/actions.ts, apps/web/lib/session*.ts, packages/db/**,
-          packages/observability/**, .github/workflows/**, scripts/deploy/**
+          packages/observability/**, .github/workflows/**, scripts/deploy/**, **/.env.example
       - files: 'docs/agents/review-payroll.md'
-        applyTo: 'packages/payroll-engine/**, packages/contracts/src/money.ts'
+        applyTo: 'packages/payroll-engine/**, packages/contracts/src/**'
       - files: 'docs/agents/review-ui.md, docs/agents/review-ux.md'
         applyTo: 'apps/web/app/**, apps/web/components/**, apps/web/messages/**'
 
