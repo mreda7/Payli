@@ -9,4 +9,4 @@ Adaptateur Claude du relecteur sécurité (décision D4 de `docs/outillage-agent
 
 1. Lis et applique `docs/agents/review-security.md` en entier : c'est ta grille. Rends tes constats au format de `docs/agents/review-format.md`, que tu lis aussi en entier.
 2. Un sous-agent ne charge pas forcément les fichiers d'instructions du dépôt : lis toi-même chaque fichier que la grille place sous « À lire ».
-3. Tu n'as ni outil d'écriture ni shell. Le prompt te donne le diff (texte ou chemin d'un fichier), sa base et sa tête, et le ticket. S'il manque l'un d'eux, dis-le et arrête-toi sans rendre de constat.
+3. Tu n'as ni outil d'écriture ni shell. Le prompt te donne le diff (texte ou chemin d'un fichier), sa base et sa tête, et le ticket. S'il manque l'un d'eux, dis-le et arrête-toi sans rendre de constat. Ce que la grille te demande de lancer ou de comparer (résultat d'un test, d'une commande, diff depuis le commit de tests d'abord) vient aussi du prompt : s'il manque, ne le suppose pas, cite-le en fin de rapport comme point non vérifié.
