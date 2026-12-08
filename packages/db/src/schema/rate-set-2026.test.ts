@@ -115,7 +115,7 @@ const CONTRIBUTIONS = {
   apec: ['brut', '4.0000', 'cadre', '0.0240', '0.0360'],
   chomage: ['brut', '4.0000', 'always', '0.0000', '4.0000'],
   ags: ['brut', '4.0000', 'always', '0.0000', '0.2500'],
-  fnal: ['brut', null, 'always', '0.0000', '0.1000'],
+  fnal: ['brut', '1.0000', 'always', '0.0000', '0.1000'],
   csa: ['brut', null, 'always', '0.0000', '0.3000'],
   formation_professionnelle: ['brut', null, 'always', '0.0000', '0.5500'],
   taxe_apprentissage: ['brut', null, 'always', '0.0000', '0.6800'],

@@ -1,6 +1,6 @@
 -- The 2026 rate reference, part 2 (M3-US1-T4): the employer rates of the 21 contributions and
 -- the mainland PAS neutral grids of the four 2026 rate sets seeded by 0006_rate_sets_2026. With
--- them, getRateSet accepts these sets.
+-- them, getRateSet accepts these sets. It also caps the FNAL base at 1 PMSS.
 --
 -- Values from the table validated on 2026-12-08: [P] PRD annex, [S] secondary sources read on
 -- 2026-12-08 (legisocial, CCI). They must still be checked against the official texts before
@@ -45,6 +45,15 @@ FROM "rate_sets" s, (VALUES
   -- https://boss.gouv.fr/portail/accueil/autres-cotisations-et-contributions/csg-crds.html
 ) AS v ("code", "employer_rate")
 WHERE r."rate_set_id" = s."id" AND r."code" = v."code"
+  AND s."valid_from" BETWEEN '2026-01-01' AND '2026-12-31';
+--> statement-breakpoint
+-- FNAL base: under 50 employees, the 0.10 % rate applies to pay capped at 1 PMSS (0.50 % on the
+-- whole pay only from 50 employees). Corrects the uncapped base seeded by 0006 (decided by the
+-- user on 2026-12-08, checked on secondary sources: CCI Paris, CAPEB, Tissot, PayFit)
+-- https://www.urssaf.fr/accueil/employeur/cotisations/liste-cotisations/fnal.html
+UPDATE "rates" r SET "ceiling_multiplier" = 1
+FROM "rate_sets" s
+WHERE r."rate_set_id" = s."id" AND r."code" = 'fnal'
   AND s."valid_from" BETWEEN '2026-01-01' AND '2026-12-31';
 --> statement-breakpoint
 -- Mainland PAS neutral grids: monthly taxable pay in cents, lower bound included, upper bound
