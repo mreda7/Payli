@@ -20,12 +20,16 @@ mkdir -p "$out/base-rules"
 # Same exclusions as /review: generated files are not reviewed.
 git diff "$BASE_SHA...$HEAD_SHA" -- . ':(exclude)pnpm-lock.yaml' \
   ':(exclude)packages/db/migrations/meta' >"$out/diff.patch"
-git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" >"$out/files.txt"
+# -z gives raw paths: git quotes non-ASCII names otherwise, and a quoted rule file would not
+# match below. files.txt is the readable list for the reviewers.
+changed="$out/files.z"
+git diff -z --no-renames --name-only "$BASE_SHA...$HEAD_SHA" >"$changed"
+tr '\0' '\n' <"$changed" >"$out/files.txt"
 
 # A rule applies as written at the base of the diff: the reviewers read these copies instead
 # of the files of the checkout (same rule list as /review, Étape 0).
 base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
-while IFS= read -r f; do
+while IFS= read -r -d '' f; do
   case "$f" in
     AGENTS.md | */AGENTS.md | docs/agents/* | .claude/shared/common-rules.md | \
       docs/design-system.md | docs/outillage-agentique.md)
@@ -35,7 +39,8 @@ while IFS= read -r f; do
       fi
       ;;
   esac
-done <"$out/files.txt"
+done <"$changed"
+rm -f "$changed"
 
 # The Linear identifier is the bon-<n> of the branch name (/implement names the branches).
 id=$(grep -oiE 'bon-[0-9]+' <<<"$BRANCH" | head -n 1 | tr '[:lower:]' '[:upper:]') || true
