@@ -20,6 +20,9 @@ on:
       web_url:
         description: Public URL of the deployed web app (empty when the job is skipped)
         value: ${{ jobs.deploy.outputs.web_url }}
+      api_url:
+        description: Public URL of the deployed API (empty when the job is skipped)
+        value: ${{ jobs.deploy.outputs.api_url }}
 
 permissions:
   contents: read
@@ -35,6 +38,7 @@ jobs:
       url: ${{ steps.deploy.outputs.web_url }}
     outputs:
       web_url: ${{ steps.deploy.outputs.web_url }}
+      api_url: ${{ steps.deploy.outputs.api_url }}
     permissions:
       contents: read
       pull-requests: write
