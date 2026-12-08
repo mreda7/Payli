@@ -109,7 +109,7 @@ Qui résout ? **CodeRabbit vérifie lui-même** les fils corrigés à la revue s
 Un fil contesté auquel CodeRabbit répond en maintenant sa position n'est pas résolu : classe-le **Décision humaine**.
 
 Reviens ensuite à l'Étape 1 (tour suivant). Si le tour n'a rien poussé :
-- `clean_on_head` est `true` et tu n'as contesté aucun fil bloquant : va à l'Étape 6 (succès). N'attends pas de réponse de CodeRabbit sur les fils mineurs.
+- Tu n'as répondu dans aucun fil Critical, Major ou `unknown` (les seuls constats bloquants restants sont des remarques hors fil, classées **Déjà corrigé** ou **Décision humaine**, ou il n'en reste aucun) : va directement à l'Étape 6. Elle conclut **Succès** ou s'arrête sur les décisions humaines. Une remarque hors fil n'a pas de fil où CodeRabbit pourrait répondre : ne l'attends pas. N'attends pas non plus de réponse sur les fils mineurs.
 - Sinon, aucune revue ne se déclenche : lance `.claude/skills/coderabbit/scripts/coderabbit.sh wait-replies <pr> 15` en arrière-plan, qui attend la réponse de CodeRabbit dans chaque fil où tu as écrit en dernier, puis reprends à l'Étape 2. Sans réponse au bout du délai (code 8), classe ces fils **Décision humaine**. Un tour sans push compte dans la limite des 3 tours.
 
 ---
