@@ -199,4 +199,43 @@ describe('RateSetSchema', () => {
     };
     expect(RateSetSchema.safeParse(inverted).success).toBe(false);
   });
+
+  it('refuses a negative rate or a rate above 100 %, as the database does', () => {
+    expect(RateSetSchema.safeParse(withContribution(0, { employeeRate: -1 })).success).toBe(false);
+    expect(RateSetSchema.safeParse(withContribution(0, { employerRate: 1_000_001 })).success).toBe(
+      false,
+    );
+  });
+
+  it('refuses a negative amount', () => {
+    const negative = { ...validRateSet, constants: { ...validConstants, pmss: -1 } };
+    expect(RateSetSchema.safeParse(negative).success).toBe(false);
+  });
+
+  it('refuses PAS brackets with a gap, an overlap, no 0 start or no open end in a zone', () => {
+    const grids = [
+      [
+        { zone: 'mainland', lowerBound: 0, upperBound: 100_000, rate: 0 },
+        { zone: 'mainland', lowerBound: 150_000, upperBound: null, rate: 50_000 },
+      ],
+      [
+        { zone: 'mainland', lowerBound: 0, upperBound: 200_000, rate: 0 },
+        { zone: 'mainland', lowerBound: 150_000, upperBound: null, rate: 50_000 },
+      ],
+      [{ zone: 'mainland', lowerBound: 100, upperBound: null, rate: 0 }],
+      [{ zone: 'mainland', lowerBound: 0, upperBound: 100_000, rate: 0 }],
+    ];
+    for (const pasNeutralGrid of grids) {
+      expect(RateSetSchema.safeParse({ ...validRateSet, pasNeutralGrid }).success).toBe(false);
+    }
+  });
+
+  it('accepts PAS brackets in any order, zone by zone', () => {
+    const pasNeutralGrid = [
+      { zone: 'mainland', lowerBound: 163_500, upperBound: null, rate: 50_000 },
+      { zone: 'guyane_mayotte', lowerBound: 0, upperBound: null, rate: 0 },
+      { zone: 'mainland', lowerBound: 0, upperBound: 163_500, rate: 0 },
+    ];
+    expect(RateSetSchema.safeParse({ ...validRateSet, pasNeutralGrid }).success).toBe(true);
+  });
 });

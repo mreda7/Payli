@@ -9,7 +9,7 @@
  */
 import { z } from 'zod';
 
-import { CentsSchema, RateSchema } from './money.ts';
+import { CentsSchema, RATE_SCALE, RateSchema } from './money.ts';
 
 /** Denominator of `Factor`: 10_000 ten-thousandths = 1. */
 export const FACTOR_SCALE = 10_000;
@@ -73,6 +73,10 @@ export type ContributionCode = z.infer<typeof ContributionCodeSchema>;
 /**
  * Constants of a rate set, as stored in `constants.code`, with the unit each one is stored in.
  * Stable: the seeds, the SMIC check of employees (M2-US1) and the engine read them.
+ *
+ * No threshold for the reduced maladie and allocations familiales rates: 2026 removes those
+ * reduced rates (PRD M3-US3). Every constant here is required in every set, so a constant that
+ * only some periods need will have to be optional.
  */
 export const CONSTANT_UNITS = {
   /** Gross hourly SMIC. */
@@ -102,7 +106,16 @@ export const ConstantCodeSchema = z.enum(
   Object.keys(CONSTANT_UNITS) as [ConstantCode, ...ConstantCode[]],
 );
 
-const UNIT_SCHEMAS = { cents: CentsSchema, rate: RateSchema, factor: FactorSchema };
+/** A percentage as the reference stores it: from 0 to 100 %, as the database checks. */
+const StoredRateSchema = RateSchema.refine((value) => value >= 0 && value <= RATE_SCALE, {
+  error: 'Expected a rate from 0 to 100 %',
+});
+/** An amount of the reference: never negative, as the database checks. */
+const StoredCentsSchema = CentsSchema.refine((value) => value >= 0, {
+  error: 'Expected a non-negative amount',
+});
+
+const UNIT_SCHEMAS = { cents: StoredCentsSchema, rate: StoredRateSchema, factor: FactorSchema };
 
 type ConstantShape = {
   [Code in ConstantCode]: (typeof UNIT_SCHEMAS)[(typeof CONSTANT_UNITS)[Code]];
@@ -133,8 +146,8 @@ export const ContributionRateSchema = z.object({
   /** Payslip label, in French. */
   label: z.string().min(1),
   baseKind: RateBaseKindSchema,
-  employeeRate: RateSchema,
-  employerRate: RateSchema,
+  employeeRate: StoredRateSchema,
+  employerRate: StoredRateSchema,
   /** Caps the base at this multiple of the PMSS; null means no cap. */
   ceilingMultiplier: FactorSchema.nullable(),
   condition: RateConditionSchema,
@@ -145,15 +158,44 @@ export type ContributionRate = z.infer<typeof ContributionRateSchema>;
 export const PasNeutralBracketSchema = z
   .object({
     zone: PasZoneSchema,
-    lowerBound: CentsSchema,
+    lowerBound: StoredCentsSchema,
     /** Excluded; null for the last bracket. */
-    upperBound: CentsSchema.nullable(),
-    rate: RateSchema,
+    upperBound: StoredCentsSchema.nullable(),
+    rate: StoredRateSchema,
   })
   .refine((bracket) => bracket.upperBound === null || bracket.upperBound > bracket.lowerBound, {
     path: ['upperBound'],
   });
 export type PasNeutralBracket = z.infer<typeof PasNeutralBracketSchema>;
+
+/**
+ * Within each zone, the brackets start at 0, follow each other without gap or overlap and end
+ * with an open bracket: every taxable pay falls in exactly one.
+ */
+function checkBracketsContiguous(brackets: PasNeutralBracket[], context: z.RefinementCtx): void {
+  for (const zone of PasZoneSchema.options) {
+    const inZone = brackets
+      .filter((bracket) => bracket.zone === zone)
+      .sort((a, b) => a.lowerBound - b.lowerBound);
+    let expectedLower: number | null = 0;
+    for (const bracket of inZone) {
+      if (bracket.lowerBound !== expectedLower) {
+        context.addIssue({
+          code: 'custom',
+          message: `PAS brackets of ${zone} must start at 0 and follow each other`,
+        });
+        return;
+      }
+      expectedLower = bracket.upperBound;
+    }
+    if (inZone.length > 0 && expectedLower !== null) {
+      context.addIssue({
+        code: 'custom',
+        message: `The last PAS bracket of ${zone} must be open`,
+      });
+    }
+  }
+}
 
 export const RateSetSchema = z
   .object({
@@ -170,7 +212,7 @@ export const RateSetSchema = z
         'Each contribution code appears once',
       ),
     constants: RateSetConstantsSchema,
-    pasNeutralGrid: z.array(PasNeutralBracketSchema),
+    pasNeutralGrid: z.array(PasNeutralBracketSchema).superRefine(checkBracketsContiguous),
   })
   .refine((set) => set.validTo >= set.validFrom, { path: ['validTo'] });
 export type RateSet = z.infer<typeof RateSetSchema>;
