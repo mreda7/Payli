@@ -25,26 +25,34 @@ jobs:
 
       # code=false only when every changed file is documentation: docs/** or a *.md file
       # outside .github/. Anything else, an unknown base (new branch, force push) or an
-      # empty diff runs the full CI. --no-renames lists both paths of a moved file.
+      # empty diff runs the full CI. --no-renames lists both paths of a moved file, and -z
+      # gives raw paths (no quoting of non-ASCII names). A pull request is compared from
+      # its merge base; a push compares both tips, so a force push that drops code counts.
       - name: Code or documentation only
         id: filter
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          EVENT: ${{ github.event_name }}
         run: |
           code=true
           if [[ -n "$BASE" ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            files=$(git diff --no-renames --name-only "$BASE...$HEAD")
-            printf '%s\n' "$files"
-            if [[ -n "$files" ]]; then
+            files="$RUNNER_TEMP/changed-files"
+            if [[ "$EVENT" == pull_request ]]; then
+              git diff -z --no-renames --name-only "$BASE...$HEAD" >"$files"
+            else
+              git diff -z --no-renames --name-only "$BASE" "$HEAD" >"$files"
+            fi
+            tr '\0' '\n' <"$files"
+            if [[ -s "$files" ]]; then
               code=false
-              while IFS= read -r f; do
+              while IFS= read -r -d '' f; do
                 case "$f" in
                   .github/*) code=true ;;
                   docs/* | *.md) ;;
                   *) code=true ;;
                 esac
-              done <<<"$files"
+              done <"$files"
             fi
           else
             echo "Unknown base '$BASE': full CI."
