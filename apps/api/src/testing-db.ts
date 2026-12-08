@@ -35,11 +35,11 @@ export interface TestDb {
  */
 async function learnEnumTypes(sql: Sql): Promise<void> {
   const enums = await sql<{ name: string }[]>`
-    select quote_ident(t.typname) as name from pg_type t
+    select t.typname as name from pg_type t
     join pg_namespace n on n.oid = t.typnamespace
     where n.nspname = 'public' and t.typtype = 'e'`;
-  if (enums.length > 0) {
-    await sql.unsafe(`select ${enums.map(({ name }) => `null::public.${name}`).join(', ')}`);
+  for (const { name } of enums) {
+    await sql`select null::${sql(name)}`;
   }
 }
 
