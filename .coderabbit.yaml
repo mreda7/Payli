@@ -27,6 +27,13 @@ reviews:
   auto_review:
     enabled: true
     drafts: false
+    # Ticket PRs of a user story target its branch (us/<story>-<prd-id>, decision D3 of
+    # docs/outillage-agentique.md). Only PRs to the default branch are reviewed otherwise.
+    base_branches:
+      - '^us/'
+    # Never pause: the /coderabbit loop is already bounded (3 rounds) and a paused review
+    # stalls it. Trade-off: the CodeRabbit review quota is used faster.
+    auto_pause_after_reviewed_commits: 0
   path_filters:
     - '!pnpm-lock.yaml'
     - '!**/migrations/meta/**'

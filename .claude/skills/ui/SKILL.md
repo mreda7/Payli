@@ -53,6 +53,8 @@ Note l'identifiant de l'agent : les corrections lui sont renvoyées avec `SendMe
 ---
 
 ### 🛑 Étape 5 : POINT D'ARRÊT HUMAIN (validation visuelle obligatoire)
+**Mode user story** (appelé par `/implement` pour un ticket dont la PR vise une branche `us/`) : cet arrêt est reporté à la PR finale de la user story (décision D12 de `docs/outillage-agentique.md`). Ne t'arrête pas : donne les chemins absolus des captures dans ton compte rendu, puis passe à l'Étape 6. Ailleurs, l'arrêt s'applique :
+
 Montre les captures (lis chaque PNG pour l'afficher, et donne leurs chemins absolus), puis demande explicitement :
 **« Voici l'écran intégré, en clair et en sombre, desktop et mobile (captures ci-dessus). Tu peux aussi le voir avec `pnpm --filter @payli/web dev`. Les états <liste> ne sont pas capturables avec des données réelles : ils sont rendus dans `<fichier:ligne>`. Est-ce que tu valides (réponds "OK") ou veux-tu des ajustements ? »**
 
@@ -63,6 +65,6 @@ Montre les captures (lis chaque PNG pour l'afficher, et donne leurs chemins abso
 
 ### Étape 6 : Faire vivre le design system & clôturer
 1. Si l'écran a introduit un pattern réutilisable absent de `docs/design-system.md` (nouveau type de composant, nouvel état, nouvelle règle d'affichage), ajoute-le au document **dans le même commit** : c'est ce qui garde les écrans suivants homogènes.
-2. Commite au format des Règles de livraison (`.claude/shared/common-rules.md`) : Conventional Commits, scope = identifiant du PRD, pied `Refs <ID-LINEAR>`, en anglais, **sans aucune ligne d'attribution**. Ce commit est celui de l'implémentation, après le commit de tests de l'Étape 2 : appelé par `/implement` (MODE B ou C), c'est toi qui commites, et `/implement` ne refait pas de commit derrière toi.
-3. Garde les chemins des captures validées : elles serviront dans la description de la PR.
+2. Commite (après le « OK », ou directement en mode user story) au format des Règles de livraison (`.claude/shared/common-rules.md`) : Conventional Commits, scope = identifiant du PRD, pied `Refs <ID-LINEAR>`, en anglais, **sans aucune ligne d'attribution**. Ce commit est celui de l'implémentation, après le commit de tests de l'Étape 2 : appelé par `/implement` (MODE B ou C), c'est toi qui commites, et `/implement` ne refait pas de commit derrière toi.
+3. Garde les chemins des captures (validées, ou à valider sur la PR finale en mode user story) : elles serviront dans la description de la PR.
 4. Si tu as été appelé par `/implement`, rends-lui la main. Sinon, ne pousse rien : propose à l'utilisateur de lancer la livraison (push, PR, statut Linear) selon l'Étape 5 de `/implement`.
