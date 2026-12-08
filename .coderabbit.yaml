@@ -122,7 +122,9 @@ knowledge_base:
       - files: 'docs/agents/review-code.md'
         applyTo: 'apps/**, packages/**'
       - files: 'docs/agents/review-security.md'
-        applyTo: 'apps/api/**, apps/web/**/actions.ts, packages/db/**, packages/observability/**'
+        applyTo: >-
+          apps/api/**, apps/web/**/actions.ts, apps/web/lib/session*.ts, packages/db/**,
+          packages/observability/**, .github/workflows/**, scripts/deploy/**
       - files: 'docs/agents/review-payroll.md'
         applyTo: 'packages/payroll-engine/**, packages/contracts/src/money.ts'
       - files: 'docs/agents/review-ui.md, docs/agents/review-ux.md'

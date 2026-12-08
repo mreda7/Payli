@@ -26,7 +26,7 @@ Chaque constat est un bloc, dans cet ordre :
 
 | Gravité | Quand |
 |---|---|
-| **bloquant** | La PR ne peut pas être fusionnée : bulletin faux, fuite de donnée personnelle ou de secret, rupture de l'isolation entre entreprises, route sans session, appel sortant sans délai, test verrouillé modifié, critère d'acceptation non tenu, ou défaut qui casse le parcours ou le déploiement. |
+| **bloquant** | La PR ne peut pas être fusionnée : bulletin faux, fuite de donnée personnelle ou de secret, rupture de l'isolation entre entreprises, route sans session, appel sortant sans délai, test verrouillé modifié (hors retrait du `test.fixme` permis au dernier ticket de la user story), critère d'acceptation non tenu, ou défaut qui casse le parcours ou le déploiement. |
 | **à corriger** | Défaut réel à corriger dans la PR, sans ce risque : autre règle d'un `AGENTS.md` ou du design system enfreinte, état d'écran manquant, cas limite non testé, texte trompeur. |
 | **suggestion** | Amélioration facultative. Le correcteur peut l'ignorer. |
 
