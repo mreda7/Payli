@@ -24,3 +24,5 @@ export async function ApiStatus() {
     </span>
   );
 }
+
+// Probe for the ui-review CI job (BON-177): this pull request is closed without merging.
