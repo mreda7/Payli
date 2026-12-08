@@ -120,7 +120,7 @@ knowledge_base:
     # guideline files (AGENTS.md). Each one is scoped to the files it reviews.
     filePatterns:
       - files: 'docs/agents/review-code.md'
-        applyTo: 'apps/**, packages/**, .github/workflows/**, scripts/deploy/**, Dockerfile'
+        applyTo: 'apps/**, packages/**, .github/workflows/**, scripts/deploy/**, Dockerfile, **/.env.example'
       - files: 'docs/agents/review-security.md'
         applyTo: >-
           apps/api/**, apps/web/**/actions.ts, apps/web/lib/session*.ts, packages/db/**,

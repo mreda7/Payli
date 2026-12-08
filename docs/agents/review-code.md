@@ -1,6 +1,6 @@
 # Grille de revue : code
 
-Relecture de tout diff qui touche `apps/`, `packages/`, `.github/workflows/`, `scripts/deploy/` ou le `Dockerfile`. Les règles ne sont pas ici : chaque point renvoie au fichier qui la porte. Format des constats : `docs/agents/review-format.md`.
+Relecture de tout diff qui touche `apps/`, `packages/`, `.github/workflows/`, `scripts/deploy/`, le `Dockerfile` ou un `.env.example`. Les règles ne sont pas ici : chaque point renvoie au fichier qui la porte. Format des constats : `docs/agents/review-format.md`.
 
 ## À lire
 
@@ -18,7 +18,7 @@ Relecture de tout diff qui touche `apps/`, `packages/`, `.github/workflows/`, `s
 6. **Base de données** (`AGENTS.md` § Rules, `packages/db`) : tout changement de schéma livre sa migration et son `.down.sql` écrit à la main.
 7. **Tests** (`apps/api/AGENTS.md` § Tests, `apps/web/AGENTS.md` § Tests) : chaque critère d'acceptation et chaque entrée « Tests attendus » a son test, ou sa vérification par l'outil quand un test ne peut pas l'exprimer (job CI, `check-reversible` : `.claude/commands/implement.md` § Tests d'abord) ; les tests d'abord n'ont pas été modifiés par l'implémentation, hors correction validée par l'utilisateur et notée dans la PR (`.claude/shared/common-rules.md` § Tests d'abord), et aucun test verrouillé n'est touché, hors retrait permis de son `test.fixme` (`.claude/shared/common-rules.md` § Test d'acceptation verrouillé).
 8. **Langue** (`AGENTS.md` § Rules) : commentaires en anglais, textes visibles en français.
-9. **Déploiement** (`docs/deploy.md` § How a deployment runs, § Rollback) : si le diff touche `.github/workflows/`, le `Dockerfile`, une variable d'environnement ou un script de déploiement, l'ordre de déploiement et le retour arrière restent possibles, et chaque variable nouvelle est déclarée pour la production et les aperçus.
+9. **Déploiement** (`docs/deploy.md` § How a deployment runs, § Rollback) : si le diff touche `.github/workflows/`, le `Dockerfile`, une variable d'environnement ou un script de déploiement, l'ordre de déploiement et le retour arrière restent possibles, et chaque variable nouvelle est déclarée dans chaque environnement qui en a besoin (production, aperçus), comme le décrit `docs/deploy.md`.
 10. **Hygiène du diff :** aucun `console.log` de débogage, aucun code mort ou commenté, aucun fichier temporaire (capture, `apps/web/e2e/zz-captures.e2e.ts`), aucun changement hors du périmètre du ticket.
 
 ## Hors de cette grille
