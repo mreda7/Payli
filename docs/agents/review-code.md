@@ -1,6 +1,6 @@
 # Grille de revue : code
 
-Relecture de tout diff qui touche `apps/` ou `packages/`. Les règles ne sont pas ici : chaque point renvoie au fichier qui la porte. Format des constats : `docs/agents/review-format.md`.
+Relecture de tout diff qui touche `apps/`, `packages/`, `.github/workflows/` ou `scripts/deploy/`. Les règles ne sont pas ici : chaque point renvoie au fichier qui la porte. Format des constats : `docs/agents/review-format.md`.
 
 ## À lire
 
