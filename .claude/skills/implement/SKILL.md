@@ -1,4 +1,5 @@
 ---
+name: implement
 description: Routeur Staff Product Engineer : implémente un ticket Linear de bout en bout (détection auto Backend / UI / Full-Stack / Outillage, parallélisation via git worktree, appel au skill /ui, tests Vitest/Playwright, Self-Review, Pull Request, surveillance de la CI et boucle de revue CodeRabbit)
 disable-model-invocation: true
 ---
@@ -21,7 +22,7 @@ Respecte scrupuleusement ce protocole en 5 étapes. Ne saute aucune étape de v�
    - **MODE A — Pur Backend / DB** : aucun écran utilisateur.
    - **MODE B — Pur UI / Frontend** : aucune nouvelle route API ni migration DB (les routes et contrats nécessaires existent déjà). Le ticket E2E d'une user story (`[M{n}-US{k}-T1]`, label `tests`) est aussi en MODE B : voir 3B, point 0.
    - **MODE C — Full-Stack (Backend + UI)** : nouvelles routes et/ou migration **et** un écran.
-   - **MODE D — Outillage** : le ticket ne modifie **aucun fichier dans `apps/` ni `packages/`** : commandes et scripts de `.claude/`, `docs/`, les `AGENTS.md`, `.coderabbit.yaml`, `.github/workflows/` (déploiement compris), configurations racine (`package.json`, ESLint, Prettier, Turbo, `docker-compose.yml`). Indice : ticket du jalon « Outillage — Workflow agentique », ou sans identifiant du PRD ; l'indice ne l'emporte jamais sur la règle des dossiers.
+   - **MODE D — Outillage** : le ticket ne modifie **aucun fichier dans `apps/` ni `packages/`** : skills et scripts de `.claude/`, `docs/`, les `AGENTS.md`, `.coderabbit.yaml`, `.github/workflows/` (déploiement compris), configurations racine (`package.json`, ESLint, Prettier, Turbo, `docker-compose.yml`). Indice : ticket du jalon « Outillage — Workflow agentique », ou sans identifiant du PRD ; l'indice ne l'emporte jamais sur la règle des dossiers.
 
    Un ticket qui modifie à la fois `apps/` ou `packages/` **et** de l'outillage ne relève d'aucun mode : arrête-toi et propose à l'utilisateur de le découper (un ticket produit, un ticket MODE D bloqué par le premier).
 5. Annonce à l'utilisateur le mode retenu en une ligne, avec la raison (ex. « MODE C : nouvelle route `POST /employees` + écran de création »). En cas de doute réel entre deux modes, demande-lui.
@@ -64,10 +65,10 @@ Sur la branche finale :
 6. Le skill `/ui` commite lui-même (son Étape 6) : ne refais pas de commit, vérifie seulement que `git status` est propre, puis passe à l'Étape 4 (le skill ne pousse rien et n'ouvre pas de PR).
 
 #### 3C — MODE C : Full-Stack, orchestration parallèle `git worktree`
-Lis et applique `.claude/shared/implement-mode-c.md` : contrat partagé commité seul puis gelé, test E2E commité avant les worktrees, worktrees `-api` (sous-agent Backend en arrière-plan) et `-ui` (skill `/ui`), puis fusion sur la branche finale et nettoyage.
+Lis et applique `.claude/skills/implement/implement-mode-c.md` : contrat partagé commité seul puis gelé, test E2E commité avant les worktrees, worktrees `-api` (sous-agent Backend en arrière-plan) et `-ui` (skill `/ui`), puis fusion sur la branche finale et nettoyage.
 
 #### 3D — MODE D : Outillage
-Lis et applique `.claude/shared/implement-mode-d.md` : lecture des fichiers et de la décision appliquée, plan validé par l'utilisateur avant d'écrire, vérification adaptée (essai à blanc d'une commande sur un ticket déjà livré), commit au format des **Règles de livraison**.
+Lis et applique `.claude/skills/implement/implement-mode-d.md` : lecture des fichiers et de la décision appliquée, plan validé par l'utilisateur avant d'écrire, vérification adaptée (essai à blanc d'une skill sur un ticket déjà livré), commit au format des **Règles de livraison**.
 
 ---
 
@@ -93,7 +94,7 @@ Tu n'as PAS le droit de passer à l'Étape 5 tant que tout n'est pas au vert, su
    - **Merge** : la PR est mergée en **squash** (un seul commit sur `main`) par l'utilisateur, jamais par toi. Le dépôt supprime la branche distante automatiquement après le merge. Si l'utilisateur te demande de merger, utilise `gh pr merge --squash --delete-branch`.
 4. Utilise le MCP `linear` pour passer l'issue officielle (ex. `BON-16`) au statut **"In Review"**, puis ajoute un commentaire résumant l'implémentation, avec le lien de la PR.
 5. **CI et revue CodeRabbit, en parallèle :**
-   - Lance d'abord `.claude/scripts/ci.sh wait <pr> 30` **en arrière-plan** : il attend la fin de tous les checks de la PR (sauf `CodeRabbit`).
+   - Lance d'abord `.claude/skills/ci/scripts/ci.sh wait <pr> 30` **en arrière-plan** : il attend la fin de tous les checks de la PR (sauf `CodeRabbit`).
    - Invoque ensuite le Skill **`/coderabbit <numéro de la PR>`**. Il attend la revue, corrige ou conteste chaque commentaire, répond dans les fils et pousse un commit par tour, jusqu'à l'approbation de CodeRabbit (5 tours au plus). Il ne merge jamais.
    - Quand l'attente CI se termine, applique le Skill **`/ci <numéro de la PR>`** à partir de son Étape 1 avec ce résultat : diagnostic par le log, reproduction en local, un commit `fix(<scope>): fix failing CI (<job>)` par tour, 3 tours au plus, aucun test ni job désactivé.
    - **Un seul écrivain :** jamais de commit ni de push CI pendant un tour CodeRabbit en cours. Les deux se traitent dans le même push, ou l'un après l'autre (règle détaillée dans `/ci`).

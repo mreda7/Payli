@@ -1,4 +1,5 @@
 ---
+name: ui
 description: Fait écrire un écran Payli par l'agent dédié ui-builder (vue, conteneur, textes) qui fait passer le test E2E commité d'abord selon le design system, contrôle sa conformité, montre les captures pour validation humaine, puis commite
 ---
 

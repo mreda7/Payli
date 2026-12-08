@@ -1,4 +1,5 @@
 ---
+name: ci
 description: Boucle de surveillance de la CI sur une PR : attend tous les checks, lit le log de chaque job en échec, trouve la cause racine, la reproduit en local, corrige et pousse un commit par tour (3 tours au plus, jamais de test désactivé ni de merge)
 ---
 
@@ -6,7 +7,7 @@ Tu es un Staff Engineer qui fait passer au vert la CI de la PR : **$ARGUMENTS** 
 
 **Objectif :** tous les checks requis de la **tête actuelle** de la PR sont verts. Le dépôt n'a pas de check marqué « requis » côté GitHub : tout check qui n'est pas `skipping` compte comme requis (champ `required` de `ci.sh checks`). Le check `CodeRabbit` appartient à `/coderabbit` : `/ci` l'affiche sans le traiter.
 
-Toute la plomberie GitHub passe par `.claude/scripts/ci.sh` (JSON compact). Les règles de code sont dans les `AGENTS.md`, les **Règles de livraison** dans `.claude/shared/common-rules.md`.
+Toute la plomberie GitHub passe par `.claude/skills/ci/scripts/ci.sh` (JSON compact). Les règles de code sont dans les `AGENTS.md`, les **Règles de livraison** dans `.claude/shared/common-rules.md`.
 
 ---
 
@@ -29,7 +30,7 @@ Toute la plomberie GitHub passe par `.claude/scripts/ci.sh` (JSON compact). Les 
 2. Note le scope du titre de la PR et l'identifiant Linear : ils servent aux commits de correction.
 
 ### Étape 1 : Attendre la fin des checks
-Lance `.claude/scripts/ci.sh wait <pr> 30` **en arrière-plan** (`run_in_background`) : tu seras notifié à la fin. Ne le relance pas entre-temps et n'invente pas son résultat.
+Lance `.claude/skills/ci/scripts/ci.sh wait <pr> 30` **en arrière-plan** (`run_in_background`) : tu seras notifié à la fin. Ne le relance pas entre-temps et n'invente pas son résultat.
 - **Code 0** : tous les checks CI de la tête sont passés. Va à l'Étape 4.
 - **Code 3** : au moins un job a échoué ou a été annulé (`summary.failed`). Va à l'Étape 2.
 - **Code 8** (timeout) : relance **une seule** attente. Si elle expire encore, va à l'Étape 4 et signale les checks `pending`.
@@ -39,7 +40,7 @@ Un verdict ne vaut que pour sa tête (`head` dans la sortie). Si la tête de la 
 
 ### Étape 2 : Diagnostiquer chaque job en échec (avant de toucher au code)
 Pour chaque entrée de `summary.failed` :
-1. `.claude/scripts/ci.sh failed-log <run_id>` : dernières lignes de chaque job en échec, étape fautive comprise. Ajoute un nombre de lignes (`failed-log <run_id> 400`) si l'erreur d'origine est plus haut : la dernière erreur est souvent une conséquence (ex. `webServer was not able to start` cache un `SyntaxError` au démarrage de l'API).
+1. `.claude/skills/ci/scripts/ci.sh failed-log <run_id>` : dernières lignes de chaque job en échec, étape fautive comprise. Ajoute un nombre de lignes (`failed-log <run_id> 400`) si l'erreur d'origine est plus haut : la dernière erreur est souvent une conséquence (ex. `webServer was not able to start` cache un `SyntaxError` au démarrage de l'API).
 2. Remonte à la **cause racine** : la première erreur dans l'ordre d'exécution, pas le symptôme final.
 3. Classe-la :
    - **Infrastructure** (réseau, runner, service tiers) : relance unique autorisée (voir Interdits), puis retour à l'Étape 1.
@@ -62,4 +63,4 @@ Pour chaque entrée de `summary.failed` :
 **3 tours de correction au plus.** Au-delà, arrête-toi et va à l'Étape 4 avec, pour chaque job encore rouge : son nom, l'extrait de log décisif et ton hypothèse de cause.
 
 ### Étape 4 : Compte rendu
-Relance `.claude/scripts/ci.sh checks <pr>` et donne l'état de **chaque** check de la tête actuelle (nom, `bucket`, requis ou non), puis le nombre de tours, les commits poussés (sha court + cause corrigée), l'éventuelle relance d'infrastructure, et les jobs encore rouges avec leur hypothèse. `all_required_passed: true` ne suffit pas à déclarer la PR prête : il faut aussi que CodeRabbit ait approuvé cette même tête (`coderabbit.sh state <pr>` → `approved_on_head`).
+Relance `.claude/skills/ci/scripts/ci.sh checks <pr>` et donne l'état de **chaque** check de la tête actuelle (nom, `bucket`, requis ou non), puis le nombre de tours, les commits poussés (sha court + cause corrigée), l'éventuelle relance d'infrastructure, et les jobs encore rouges avec leur hypothèse. `all_required_passed: true` ne suffit pas à déclarer la PR prête : il faut aussi que CodeRabbit ait approuvé cette même tête (`coderabbit.sh state <pr>` → `approved_on_head`).

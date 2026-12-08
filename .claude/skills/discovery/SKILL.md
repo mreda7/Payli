@@ -1,4 +1,5 @@
 ---
+name: discovery
 description: Génère la vision produit, le PRD et découpe les tickets techniques dans Linear avec validation humaine et SDLC AI-Native complet
 disable-model-invocation: true
 ---
