@@ -156,3 +156,4 @@ written from a secret before those steps.
 2. In `preview-cleanup.yml`, replace the "Delete the database (Neon branch)" step with the
    matching deletion.
 3. Remove `NEON_API_KEY` and `NEON_PROJECT_ID`, then delete both Neon projects.
+
