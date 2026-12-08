@@ -4,7 +4,8 @@
 # fetches, waits, replies and resolves, and returns compact JSON instead of raw HTML.
 #
 # Usage:
-#   coderabbit.sh state   <pr>                 PR head, review decision, CodeRabbit check and latest review
+#   coderabbit.sh state   <pr>                 PR head, review decision, CodeRabbit check, latest review
+#                                              and clean_on_head (the loop's stop and merge criterion)
 #   coderabbit.sh threads <pr>                 unresolved CodeRabbit threads, as JSON
 #   coderabbit.sh review  <pr>                 nitpick / outside-diff sections of the latest review
 #   coderabbit.sh wait    <pr> [timeout_min]   block until CodeRabbit has reviewed the PR head
@@ -48,14 +49,40 @@ case "$cmd" in
     sha=$(jq -r .headRefOid <<<"$info")
     # reviewDecision is the PR-level decision (a human approval counts too):
     # coderabbit_review says what CodeRabbit itself decided last, and on which commit.
-    # approved_on_head: CodeRabbit's latest decision is an approval AND its check run on
-    # the current head completed successfully. The check run proves the head was reviewed,
-    # including an incremental review that posts no new review on that commit.
+    # reviewed_on_head: CodeRabbit's check run on the current head completed successfully.
+    # It proves the head was reviewed, including an incremental review that posts no new
+    # review on that commit.
+    # blocking_threads: unresolved CodeRabbit threads rated Critical or Major, or whose
+    # severity could not be parsed ("unknown", counted as blocking until checked by hand).
+    # blocking_review_findings: Critical or Major findings that CodeRabbit lists only in the
+    # body of its latest review ("Additional comments", formerly "Outside diff range"),
+    # which create no thread. Taken from the latest review whatever commit it reviewed
+    # (from_commit): an incremental review with no new finding posts no review, so an
+    # older finding is never dropped silently. They have no thread to reply to or resolve:
+    # /coderabbit records an explicit disposition for each (fixed on the head, or a human
+    # decision).
+    # clean_on_head: reviewed_on_head, no blocking thread and no blocking review finding.
+    # It is the mechanical part of the /coderabbit stop criterion and of the D3 merge
+    # criterion; an approval is not required.
+    # approved_on_head: CodeRabbit's latest decision is an approval and the head was
+    # reviewed. Informational only.
     jq --argjson st "$(status_of "$sha")" --argjson rv "$(latest_review "$pr")" \
-      '. + {coderabbit: $st,
-            coderabbit_review: ($rv | if . == null then null else del(.body) end),
-            approved_on_head: (($rv.state // "") == "APPROVED"
-                               and $st.status == "completed" and $st.conclusion == "success")}' <<<"$info"
+       --argjson th "$("$0" threads "$pr")" \
+      '($st.status == "completed" and $st.conclusion == "success") as $reviewed
+       | [ $th[] | select(.severity == "Critical" or .severity == "Major" or .severity == "unknown")
+           | {thread_id, severity, path, line, url} ] as $blocking
+       | (if $rv != null then
+            [ ($rv.body // "")
+              | scan("`(?<l>[0-9]+(?:-[0-9]+)?)`: \\*\\*<picture>(?:(?!</picture>)[\\s\\S])*</picture> (?<s>Critical|Major)\\*\\*[\\s\\S]*?\\n\\*\\*(?<t>[^*\\n]+)\\*\\*")
+              | {lines: .[0], severity: .[1], title: .[2], from_commit: $rv.commit} ]
+          else [] end) as $body_blocking
+       | . + {coderabbit: $st,
+              coderabbit_review: ($rv | if . == null then null else del(.body) end),
+              reviewed_on_head: $reviewed,
+              blocking_threads: $blocking,
+              blocking_review_findings: $body_blocking,
+              clean_on_head: ($reviewed and ($blocking | length) == 0 and ($body_blocking | length) == 0),
+              approved_on_head: (($rv.state // "") == "APPROVED" and $reviewed)}' <<<"$info"
     ;;
 
   threads)
@@ -99,15 +126,15 @@ case "$cmd" in
     ;;
 
   review)
-    # Findings that are not threads: nitpicks and comments outside the diff range,
-    # listed in the body of the latest CodeRabbit review.
+    # Findings that are not threads: nitpicks, additional comments (outside the diff
+    # range) and duplicates, listed in the body of the latest CodeRabbit review.
     pr="$1"
     latest_review "$pr" |
       jq -r '
         if . == null then "(no CodeRabbit review yet)" else
         "author: \(.author)  commit: \(.commit)  state: \(.state)",
         ((.body // "") | gsub("<!--[\\s\\S]*?-->"; "") | gsub("<[^>]+>"; "")
-         | [ scan("(?s)((?:Nitpick comments|Outside diff range comments|Duplicate comments)[^\n]*\n.*?)(?=\n(?:Nitpick comments|Outside diff range comments|Duplicate comments|Review details)|$)") | .[0] ]
+         | [ scan("(?s)((?:Nitpick comments|Additional comments|Outside diff range comments|Duplicate comments)[^\n]*\n.*?)(?=\n(?:Nitpick comments|Additional comments|Outside diff range comments|Duplicate comments|Review details)|$)") | .[0] ]
          | if length == 0 then "(no nitpick / outside-diff sections)" else join("\n\n") end)
         end'
     ;;

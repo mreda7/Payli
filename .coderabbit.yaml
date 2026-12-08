@@ -12,9 +12,13 @@ tone_instructions: >-
   leak personal data or break isolation between companies.
 
 reviews:
-  profile: assertive
+  # chill: Critical, Major and Minor findings, no trivial ones. The blocking rules below
+  # (path_instructions) apply under any profile. /coderabbit stops when no Critical or
+  # Major thread is open on the reviewed head (decision D3 of docs/outillage-agentique.md).
+  profile: chill
   # A blocking issue produces "Request changes". The check is not required on main
-  # (private repo on GitHub Free): do not merge until the request is resolved.
+  # (private repo on GitHub Free). The merge criterion is no open Critical or Major thread
+  # on the reviewed head, not this approval (decision D3).
   request_changes_workflow: true
   high_level_summary: true
   # Summary goes in the walkthrough comment, never in the PR description: the description
