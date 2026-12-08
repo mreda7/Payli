@@ -50,6 +50,13 @@
       "when": 1796759989904,
       "tag": "0006_rate_sets_2026",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796762288520,
+      "tag": "0007_rate_sets_2026_employer",
+      "breakpoints": true
     }
   ]
 }

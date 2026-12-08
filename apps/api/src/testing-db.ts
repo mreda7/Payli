@@ -27,6 +27,22 @@ export interface TestDb {
   stop: () => Promise<void>;
 }
 
+/**
+ * Makes the connection learn the enum types the migrations created. Otherwise the first query
+ * with a parameter that returns one of them goes through a retry of postgres.js that the PGlite
+ * socket server fails ("unnamed prepared statement does not exist"); a real Postgres does not.
+ * A query without parameter teaches the types without that retry.
+ */
+async function learnEnumTypes(sql: Sql): Promise<void> {
+  const enums = await sql<{ name: string }[]>`
+    select t.typname as name from pg_type t
+    join pg_namespace n on n.oid = t.typnamespace
+    where n.nspname = 'public' and t.typtype = 'e'`;
+  for (const { name } of enums) {
+    await sql`select null::${sql(name)}`;
+  }
+}
+
 /** Starts an empty, migrated Postgres and a Better Auth instance on it. */
 export async function startTestDb(): Promise<TestDb> {
   const pg = new PGlite();
@@ -37,6 +53,7 @@ export async function startTestDb(): Promise<TestDb> {
     onnotice: () => undefined,
   });
   await migrateUp(sql, migrationsFolder);
+  await learnEnumTypes(sql);
   const db = drizzle(sql, { schema, casing: 'snake_case' });
   return {
     sql,
