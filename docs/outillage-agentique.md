@@ -37,15 +37,16 @@ Décisions prises le 2026-12-07.
 - **Un contexte vierge par ticket :** chaque ticket est traité par un sous-agent neuf ; l'orchestrateur ne garde que le résumé de chaque ticket (PR, commits, constats ouverts).
 - **En parallèle si possible :** les tickets sans relation « bloqué par » entre eux et qui ne touchent pas les mêmes fichiers tournent en même temps, chacun dans son worktree. Les tickets de contrats et de migration restent en série.
 - **Fusion par l'agent :** une PR de ticket est fusionnée (squash) dans la branche de user story quand la CI est verte, que `/review` est passé et que CodeRabbit a relu la tête de la PR sans laisser de commentaire Critical ou Major ouvert. Son approbation n'est pas exigée : les remarques mineures ne déclenchent pas de tour de revue à elles seules. Un commentaire Critical ou Major encore ouvert après 3 tours mène à l'arrêt 2. Les commentaires CodeRabbit restés ouverts sont reportés dans la PR finale.
+- **Statut des tickets :** un ticket passe en In Review à l'ouverture de sa PR et à Done dès sa fusion dans la branche de user story. La user story reste en cours jusqu'à la fusion de sa PR finale.
 - L'E2E de la user story reste en attente pendant ces tickets (D1) : il ne bloque pas la CI d'un ticket intermédiaire et n'est exigé qu'au dernier ticket, puis à l'arrêt 3.
 
 Arrêts obligatoires pour validation humaine :
 
-1. le plan de la user story, au départ ;
+1. le plan de la user story, au départ. Cet arrêt tranche toute la spec en une fois : valeurs réglementaires vérifiées sur une source officielle, choix de modélisation, ambiguïtés relevées par une relecture de la spec avec les grilles de D4. Les précisions validées sont écrites dans chaque ticket ; aucune validation n'est ajoutée entre deux tickets ;
 2. en cas d'ambiguïté dans la spec, de CI rouge après 3 tentatives, de commentaire CodeRabbit Critical ou Major encore ouvert après 3 tours, ou de test verrouillé à modifier ;
 3. à la fin : la PR de la branche de user story vers `main`, avec E2E vert, aperçu déployé, captures des écrans et commentaires CodeRabbit restés ouverts. Seul l'humain la fusionne.
 
-**Pourquoi :** lancer chaque ticket à la main fait de l'humain le goulot d'étranglement. Fusionner les tickets dans une branche de user story garde des PR petites et relues, sans rien envoyer en production avant la validation finale : un défaut de contrat ou de migration laissé par un ticket se voit dans la PR finale. Attendre l'approbation de CodeRabbit coûtait 2 à 3 tours de revue d'environ 10 minutes par PR (forfait gratuit), surtout pour des remarques mineures ; CodeRabbit relit en profil `chill`, et ses règles bloquantes (`path_instructions`) s'appliquent quel que soit le profil. Tickets : BON-174, BON-193.
+**Pourquoi :** lancer chaque ticket à la main fait de l'humain le goulot d'étranglement. Fusionner les tickets dans une branche de user story garde des PR petites et relues, sans rien envoyer en production avant la validation finale : un défaut de contrat ou de migration laissé par un ticket se voit dans la PR finale. Attendre l'approbation de CodeRabbit coûtait 2 à 3 tours de revue d'environ 10 minutes par PR (forfait gratuit), surtout pour des remarques mineures ; CodeRabbit relit en profil `chill`, et ses règles bloquantes (`path_instructions`) s'appliquent quel que soit le profil. Sur M3-US1, une intervention hors arrêts et cinq arrêts 2 venaient tous d'une spec incomplète ou fausse au lancement des tickets : d'où une spec entièrement tranchée à l'arrêt 1. Tickets : BON-174, BON-193, BON-196.
 
 ### D4. Des relecteurs spécialisés par instructions, pas par modèle
 
