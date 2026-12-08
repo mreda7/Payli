@@ -23,8 +23,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      # code=false only when every changed file is documentation: docs/** or a *.md file
-      # outside .github/. Anything else, an unknown base (new branch, force push) or an
+      # code=false only when every changed file is documentation or agent tooling: docs/**,
+      # .claude/** (no job runs or checks it: Prettier ignores it, ESLint skips shell
+      # scripts) or a *.md file outside .github/. Anything else, an unknown base (new branch, force push) or an
       # empty diff runs the full CI. --no-renames lists both paths of a moved file, and -z
       # gives raw paths (no quoting of non-ASCII names). A pull request is compared from
       # its merge base; a push compares both tips, so a force push that drops code counts.
@@ -49,7 +50,7 @@ jobs:
               while IFS= read -r -d '' f; do
                 case "$f" in
                   .github/*) code=true ;;
-                  docs/* | *.md) ;;
+                  docs/* | .claude/* | *.md) ;;
                   *) code=true ;;
                 esac
               done <"$files"
