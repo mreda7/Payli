@@ -238,4 +238,26 @@ describe('RateSetSchema', () => {
     ];
     expect(RateSetSchema.safeParse({ ...validRateSet, pasNeutralGrid }).success).toBe(true);
   });
+
+  it('accepts the bounds of the stored ranges: 100 % and 0 €', () => {
+    expect(RateSetSchema.safeParse(withContribution(0, { employerRate: 1_000_000 })).success).toBe(
+      true,
+    );
+    const zero = { ...validRateSet, constants: { ...validConstants, pmss: 0 } };
+    expect(RateSetSchema.safeParse(zero).success).toBe(true);
+  });
+
+  it('refuses a rate constant above 100 %', () => {
+    const above = {
+      ...validRateSet,
+      constants: { ...validConstants, csg_base_abatement: 1_000_001 },
+    };
+    expect(RateSetSchema.safeParse(above).success).toBe(false);
+  });
+
+  it('refuses a ceiling multiplier of 0, as the database does', () => {
+    expect(RateSetSchema.safeParse(withContribution(1, { ceilingMultiplier: 0 })).success).toBe(
+      false,
+    );
+  });
 });

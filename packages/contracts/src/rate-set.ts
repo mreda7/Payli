@@ -149,7 +149,9 @@ export const ContributionRateSchema = z.object({
   employeeRate: StoredRateSchema,
   employerRate: StoredRateSchema,
   /** Caps the base at this multiple of the PMSS; null means no cap. */
-  ceilingMultiplier: FactorSchema.nullable(),
+  ceilingMultiplier: FactorSchema.refine((value) => value > 0, {
+    error: 'Expected a positive multiplier',
+  }).nullable(),
   condition: RateConditionSchema,
 });
 export type ContributionRate = z.infer<typeof ContributionRateSchema>;
