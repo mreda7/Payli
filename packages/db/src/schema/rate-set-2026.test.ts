@@ -291,6 +291,21 @@ describe('2026 rate sets', () => {
     await migrateUp(sql, migrationsFolder);
     expect(await snapshot2026()).toEqual(before);
   });
+
+  it('uncaps the FNAL base again when its migration goes down', async () => {
+    const fnalCeilings = () => sql<{ ceiling: string | null }[]>`
+      select r.ceiling_multiplier::text as ceiling from rates r
+      join rate_sets s on s.id = r.rate_set_id
+      where r.code = 'fnal' and s.valid_from between '2026-01-01' and '2026-12-31'`;
+    expect(await fnalCeilings()).toEqual(Array.from({ length: 4 }, () => ({ ceiling: '1.0000' })));
+
+    const [reverted] = await rollback(sql, migrationsFolder);
+    expect(reverted).toMatch(/^0007_/);
+    expect(await fnalCeilings()).toEqual(Array.from({ length: 4 }, () => ({ ceiling: null })));
+
+    await migrateUp(sql, migrationsFolder);
+    expect(await fnalCeilings()).toEqual(Array.from({ length: 4 }, () => ({ ceiling: '1.0000' })));
+  });
 });
 
 function pasGrid(validFrom: string) {
