@@ -9,8 +9,78 @@ permissions:
   contents: read
 
 jobs:
+  # Documentation-only changes skip the heavy jobs. The jobs are skipped, not the workflow
+  # (no `paths-ignore`): a workflow that never starts would leave required checks pending,
+  # while a skipped job counts as passed.
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # code=false only when every changed file is documentation: docs/** or a *.md file
+      # outside .github/. Anything else, an unknown base (new branch, force push) or an
+      # empty diff runs the full CI. --no-renames lists both paths of a moved file, and -z
+      # gives raw paths (no quoting of non-ASCII names). A pull request is compared from
+      # its merge base; a push compares both tips, so a force push that drops code counts.
+      - name: Code or documentation only
+        id: filter
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          code=true
+          if [[ -n "$BASE" ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            files="$RUNNER_TEMP/changed-files"
+            if [[ "$EVENT" == pull_request ]]; then
+              git diff -z --no-renames --name-only "$BASE...$HEAD" >"$files"
+            else
+              git diff -z --no-renames --name-only "$BASE" "$HEAD" >"$files"
+            fi
+            tr '\0' '\n' <"$files"
+            if [[ -s "$files" ]]; then
+              code=false
+              while IFS= read -r -d '' f; do
+                case "$f" in
+                  .github/*) code=true ;;
+                  docs/* | *.md) ;;
+                  *) code=true ;;
+                esac
+              done <"$files"
+            fi
+          else
+            echo "Unknown base '$BASE': full CI."
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
+  # Always runs: Prettier also checks the Markdown files.
+  format:
+    name: Format (Prettier)
+    concurrency:
+      group: format-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+
   ci:
     name: Lint, typecheck, test
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     # A new push to a pull request cancels the checks still running for the previous one.
     # Only the checks: a deployment cancelled midway could keep a schema without its code.
     concurrency:
@@ -51,7 +121,6 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
       # Base vide : toutes les up → toutes les down → toutes les up (schéma identique).
@@ -63,6 +132,8 @@ jobs:
 
   e2e:
     name: E2E Playwright (Chromium)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     concurrency:
       group: e2e-${{ github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -123,6 +194,8 @@ jobs:
 
   # Deployments (deploy.yml): skipped until the DEPLOY_ENABLED variable is true (docs/deploy.md).
   # The production web build also creates the Sentry release and uploads the source maps.
+  # Also skipped when `ci` and `e2e` are (documentation-only change): their `if` does not
+  # use always(), so a skipped dependency skips them.
   preview:
     name: Preview
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
