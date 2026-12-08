@@ -10,11 +10,16 @@ WORKDIR /repo
 # pnpm at the version pinned in package.json (`packageManager`).
 COPY package.json ./
 RUN npm install --global "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
+# Dependencies first, from the lockfile only: this layer stays cached until pnpm-lock.yaml
+# changes, whatever the code change (CI layer cache, deploy.yml). The installs below link
+# them offline.
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm fetch
 COPY . .
 
 # API: Node runs the TypeScript sources directly (type stripping), so there is no build step.
 FROM base AS api-build
-RUN pnpm install --frozen-lockfile --prod --filter "@payli/api..."
+RUN pnpm install --offline --frozen-lockfile --prod --filter "@payli/api..."
 
 # Only the repository and its node_modules, without the pnpm store.
 FROM node:24-alpine AS api
@@ -32,7 +37,7 @@ ARG NEXT_PUBLIC_SENTRY_DSN NEXT_PUBLIC_SENTRY_ENVIRONMENT NEXT_PUBLIC_SENTRY_TRA
 # uploads the source maps. Without it (previews, local builds), nothing is uploaded.
 ARG SENTRY_RELEASE SENTRY_ORG SENTRY_PROJECT_WEB
 ENV NEXT_OUTPUT=standalone
-RUN pnpm install --frozen-lockfile --filter "@payli/web..."
+RUN pnpm install --offline --frozen-lockfile --filter "@payli/web..."
 RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
     pnpm --filter @payli/web build
 

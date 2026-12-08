@@ -129,11 +129,12 @@ jobs:
           echo "::add-mask::$URL"
           echo "DATABASE_URL=$URL" >>"$GITHUB_ENV"
 
-      # Layers are cached in the GitHub Actions cache: a deployment only rebuilds what changed
-      # (CI minutes). One scope per image; pull requests read the cache that `main` writes.
+      # Layers are cached in the GitHub Actions cache (CI minutes): the dependencies, fetched
+      # from the lockfile only (Dockerfile), are downloaded again only when pnpm-lock.yaml
+      # changes. One scope per image; pull requests read the cache that `main` writes.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - name: Image names
+      - name: Registry login and image names
         id: images
         env:
           SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
