@@ -84,8 +84,9 @@ Paie, `packages/db`, auth et filtre `companyId` sont aussi relus par un autre mo
 
 - Captures Playwright (mobile et desktop, clair et sombre) et contrôle d'accessibilité axe, publiés en commentaire.
 - Revue UI et UX sur l'aperçu déployé de la PR, d'abord sans bloquer la fusion le temps de mesurer le bruit. Seules les PR vers `main` ont un aperçu, donc cette revue : une PR de ticket vers sa branche de user story n'en a pas, ce qui économise un déploiement et une revue par push (minutes de CI).
+- **Interrupteur de l'aperçu :** la variable de dépôt `PREVIEW_ENABLED` à `false` coupe l'aperçu de toutes les PR, et la revue UI et UX avec lui (`docs/deploy.md`). Elle est coupée pour économiser les minutes de CI, jusqu'à ce qu'une branche `develop` ait besoin des aperçus. Aperçu coupé, la validation humaine de la user story (D3, arrêt 3 ; D9) se fait sur les captures E2E de la PR ou en local avec `pnpm dev`.
 
-Tickets : BON-176, BON-177.
+Tickets : BON-176, BON-177, BON-191.
 
 ### D9. Validation humaine à la fin de la user story
 

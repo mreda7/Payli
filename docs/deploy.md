@@ -32,7 +32,9 @@ preview alongside them, so a preview may run a commit whose tests then fail:
 When the pull request closes, `preview-cleanup.yml` deletes its containers and its branch.
 
 A ticket pull request into its user story branch (`us/…`) gets no preview: the user story is
-tested on the preview of its final pull request to `main`.
+tested on the preview of its final pull request to `main`. With the `PREVIEW_ENABLED` variable
+set to `false`, no pull request gets a preview, nor the UI/UX review that browses it; production
+is unchanged.
 
 Containers scale to zero when idle: no traffic costs nothing, and the first request after a
 pause takes a few seconds.
@@ -103,6 +105,7 @@ Plus, per environment or for the repository:
 | `SENTRY_DSN`                  | variable (optional) | repository   | EU DSN, as in `.env.example`                  |
 | `SENTRY_TRACES_SAMPLE_RATE`   | variable (optional) | repository   | From 0 to 1                                   |
 | `DEPLOY_ENABLED`              | variable            | repository   | `true` once everything above is set           |
+| `PREVIEW_ENABLED`             | variable (optional) | repository   | `false` skips the previews; absent, they run  |
 
 `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT_WEB` are already set for the Sentry
 release.

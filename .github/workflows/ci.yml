@@ -173,6 +173,9 @@ jobs:
       # Captures and axe reports of the key screens (apps/web/e2e/proof.ts); a serious or
       # critical axe violation fails the job.
       PROOF_DIR: ${{ github.workspace }}/apps/web/e2e-proof
+      # Google Chrome is preinstalled on ubuntu-latest: no browser download, and no apt-get
+      # of its system dependencies (about 78 s per run, even with a cached Chromium).
+      PLAYWRIGHT_CHANNEL: chrome
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -184,20 +187,10 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # Keyed on the Playwright version, not the lockfile: any other dependency change would
-      # otherwise download Chromium again (about 3 min 30).
-      - name: Playwright version
-        id: playwright
-        run: echo "version=$(jq -r '.devDependencies["@playwright/test"]' apps/web/package.json)" >>"$GITHUB_OUTPUT"
-
-      - name: Cache des navigateurs Playwright
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-
-      - name: Chromium et dépendances système
-        run: pnpm --filter @payli/web exec playwright install --with-deps chromium
+      # The videos of failed tests (video: 'retain-on-failure') need Playwright's own ffmpeg,
+      # which the runner does not have: about 1.4 MiB, no browser and no apt-get.
+      - name: ffmpeg for Playwright videos
+        run: pnpm --filter @payli/web exec playwright install ffmpeg
 
       - run: pnpm test:e2e
 
@@ -272,9 +265,12 @@ jobs:
   # The preview runs alongside `ci` and `e2e`, not after them: it saves their 3 to 6 minutes.
   # A red commit may then reach the preview, whose database is disposable; production still
   # waits for both.
+  # The PREVIEW_ENABLED variable set to false skips every preview, and the UI/UX review with
+  # it, to save CI minutes (decision D8, docs/deploy.md). Absent, previews run.
   preview:
     name: Preview
     if: >-
+      vars.PREVIEW_ENABLED != 'false' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.base.ref == 'main' &&
