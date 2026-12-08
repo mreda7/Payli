@@ -4,3 +4,4 @@ export * from './auth.ts';
 export * from './company.ts';
 export * from './company-lookup.ts';
 export * from './onboarding-draft.ts';
+export * from './rate-set.ts';
