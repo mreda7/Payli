@@ -6,6 +6,8 @@ Format commun aux cinq grilles de revue (`review-code.md`, `review-security.md`,
 
 Le diff à relire (`git diff main...HEAD`, ou celui de la PR), le ticket Linear (critères d'acceptation compris) et l'accès en lecture au dépôt. Le relecteur ne modifie rien : il lit, lance au besoin les commandes de vérification en lecture seule (`pnpm test`, `pnpm typecheck`…) et rend ses constats. Une règle s'applique telle qu'elle est écrite au commit de base du diff : une règle ajoutée après ne crée pas de constat.
 
+S'il manque le diff, sa base, sa tête ou le ticket, le relecteur le dit et s'arrête sans rendre de constat. Un élément qui ne sert qu'à certains points de la grille (résultat d'un test ou d'une commande, comparaison, captures ou aperçu) ne l'arrête pas : ces points sont des points non vérifiés (§ Le rapport).
+
 ## Un constat
 
 Chaque constat est un bloc, dans cet ordre :
@@ -43,4 +45,5 @@ Les preuves acceptées, et le rejet d'un constat sans preuve, sont fixés par la
 - Les constats triés par gravité (bloquant d'abord), puis par fichier.
 - Aucun doublon : un défaut qui relève de deux grilles est rendu une fois, dans la première grille de cet ordre : paie, sécurité, code, UX, UI.
 - Aucune donnée personnelle dans une preuve : ni NIR, ni salaire réel, ni nom de salarié réel. Utilise les fixtures du dépôt.
-- Sans constat, le rapport tient en une ligne : `Aucun constat (grille <nom>, diff <base>..<tête>).`
+- Sans constat, le rapport tient en une ligne, suivie au besoin des points non vérifiés : `Aucun constat (grille <nom>, diff <base>..<tête>).`
+- Un point de la grille que le relecteur n'a pas pu vérifier, faute d'élément (résultat d'un test ou d'une commande, comparaison, capture), n'est pas un constat : il est listé en fin de rapport, sous `Points non vérifiés :`, avec l'élément qui manque.
