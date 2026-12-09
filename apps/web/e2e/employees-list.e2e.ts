@@ -189,8 +189,19 @@ test('une recherche lancée depuis la page 2 repart de la page 1', async ({ page
   await page.goto('/employees?page=2');
   await expect(rows(page)).toHaveCount(1);
 
+  // Arguments of the list Server Action calls made from here on.
+  const calls: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.headers()['next-action'] !== undefined) {
+      calls.push(request.postData() ?? '');
+    }
+  });
+
   await search(page).fill('Martin-0');
   await expect(page).toHaveURL('/employees');
   await expect(rows(page)).toHaveCount(9);
   await expect(rows(page).first()).toContainText('Martin-01');
+  // Typing never reloads the unfiltered list before the search applies.
+  expect(calls.length).toBeGreaterThan(0);
+  expect(calls.filter((body) => body.includes('"q":""'))).toEqual([]);
 });
