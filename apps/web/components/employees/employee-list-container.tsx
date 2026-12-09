@@ -26,12 +26,14 @@ const SEARCH_DEBOUNCE_MS = 300;
 const ADD_EMPLOYEE_HREF: Route = '/employees/new';
 
 export interface EmployeeListContainerProps {
+  /** Company of the session: scopes the cached list. */
+  companyId: string;
   /** Page and filter read from the URL by the page. */
   page: number;
   archived: boolean;
 }
 
-export function EmployeeListContainer({ page, archived }: EmployeeListContainerProps) {
+export function EmployeeListContainer({ companyId, page, archived }: EmployeeListContainerProps) {
   const router = useRouter();
   const tErrors = useTranslations('errors');
   // The search text stays here, never in the URL: a name stays out of the history and the logs.
@@ -50,7 +52,7 @@ export function EmployeeListContainer({ page, archived }: EmployeeListContainerP
   }, [isNewSearch, archived, router]);
 
   const list = useQuery({
-    queryKey: queryKeys.employeeList({ q, page: queryPage, archived }),
+    queryKey: queryKeys.employeeList({ companyId, q, page: queryPage, archived }),
     // Leaving a query aborts its signal, so a late answer never shows for the new one.
     queryFn: async ({ signal }) => {
       const result = await abortable(listEmployees({ q, page: queryPage, archived }), signal);

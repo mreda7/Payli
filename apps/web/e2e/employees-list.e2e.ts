@@ -235,3 +235,40 @@ test('après déconnexion, un autre compte ne voit jamais la liste du précéden
   await expect(page.getByText(text.empty.title)).toBeVisible();
   await expect(page.getByText('Durand')).toHaveCount(0);
 });
+
+test('un onglet resté ouvert ne montre pas la liste du compte précédent', async ({
+  page,
+  context,
+  db,
+}) => {
+  // Company B, with no employee, signed out at once.
+  const other = 'autre-onglet@boulangerie-martin.fr';
+  await signUp(page, db, other);
+  await page.goto('/');
+  await page.getByRole('button', { name: fr.nav.signOut }).click();
+  await expect(page).toHaveURL('/login');
+
+  // Company A opens its list in the first tab.
+  const email = 'premier-onglet@boulangerie-martin.fr';
+  await signUp(page, db, email);
+  await seedEmployees(db, email, [{ lastName: 'Durand', firstName: 'Léa' }]);
+  await openList(page);
+  await expect(rows(page)).toHaveCount(1);
+
+  // In a second tab, A signs out and B signs in: the cookie now belongs to B.
+  const tab = await context.newPage();
+  await tab.goto('/');
+  await tab.getByRole('button', { name: fr.nav.signOut }).click();
+  await expect(tab).toHaveURL('/login');
+  await tab.getByLabel(fr.auth.login.email).fill(other);
+  await tab.getByLabel(fr.auth.login.password, { exact: true }).fill('pain-au-levain-2026');
+  await tab.getByRole('button', { name: fr.auth.login.submit }).click();
+  await expect(tab.getByRole('heading', { level: 1, name: fr.home.title })).toBeVisible();
+
+  // Back in the first tab, the list is opened again through the menu, without a page load.
+  await page.getByRole('link', { name: fr.nav.dashboard }).click();
+  await expect(page.getByRole('heading', { level: 1, name: fr.home.title })).toBeVisible();
+  await page.getByRole('link', { name: fr.nav.employees }).click();
+  await expect(page.getByText(text.empty.title)).toBeVisible();
+  await expect(page.getByText('Durand')).toHaveCount(0);
+});
