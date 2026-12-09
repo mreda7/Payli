@@ -62,10 +62,7 @@ async function create(page: Page) {
 const row = (page: Page) => page.getByRole('row').filter({ hasText: 'Durand' });
 const filter = (page: Page, name: string) => page.getByRole('tab', { name });
 
-test.fixme('créer un salarié : il apparaît dans les actifs avec son NIR masqué', async ({
-  page,
-  db,
-}) => {
+test('créer un salarié : il apparaît dans les actifs avec son NIR masqué', async ({ page, db }) => {
   await openEmployees(page, db, 'creation@boulangerie-martin.fr');
   const nir = validNir();
 
@@ -80,7 +77,7 @@ test.fixme('créer un salarié : il apparaît dans les actifs avec son NIR masqu
   await expect(page.getByText(nir)).toHaveCount(0);
 });
 
-test.fixme('un salaire sous le SMIC est refusé avec le minimum attendu', async ({ page, db }) => {
+test('un salaire sous le SMIC est refusé avec le minimum attendu', async ({ page, db }) => {
   await openEmployees(page, db, 'smic@boulangerie-martin.fr');
 
   await fillNewEmployee(page, validNir(), '1 000,00');
@@ -94,7 +91,7 @@ test.fixme('un salaire sous le SMIC est refusé avec le minimum attendu', async 
   await expect(row(page)).toHaveCount(0);
 });
 
-test.fixme('éditer puis archiver : le salarié quitte les actifs et reste dans les archivés', async ({
+test('éditer puis archiver : le salarié quitte les actifs et reste dans les archivés', async ({
   page,
   db,
 }) => {

@@ -413,7 +413,8 @@
       "title": "Archiver ce salarié ?",
       "description": "Il n'apparaîtra plus dans tes salariés actifs. Sa fiche restera consultable dans les salariés archivés, mais tu ne pourras plus la modifier ni le remettre parmi les actifs.",
       "cancel": "Annuler",
-      "confirm": "Archiver le salarié"
+      "confirm": "Archiver le salarié",
+      "archiving": "Archivage…"
     },
     "notFound": {
       "title": "Salarié introuvable",
