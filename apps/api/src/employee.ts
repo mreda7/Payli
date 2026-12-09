@@ -8,6 +8,10 @@
  * archived, answers 404 exactly as a missing one, before any 409. An archived employee is
  * read-only.
  *
+ * `POST`, and a `PUT` that changes the salary, the hours or a date the rule reads, refuse a base
+ * salary below the SMIC (`smic.ts`) with a `422 SALARY_BELOW_SMIC`. Its details hold public legal
+ * values only, and it is neither logged nor sent to Sentry, like every `ApiError`.
+ *
  * The NIR, the salary and the address never reach an error: a failed query carries its
  * parameters in its message, so only the Postgres code is rethrown, without `cause`.
  */
@@ -32,6 +36,8 @@ import { Hono } from 'hono';
 import { requireAuth, type Auth, type AuthEnv } from './auth.ts';
 import { ApiError } from './errors.ts';
 import { isUniqueViolation, pgErrorCode } from './pg-errors.ts';
+import { createRateSetRepository, type RateSetRepository } from './rate-set-repository.ts';
+import { checkSmic, smicReferenceDate } from './smic.ts';
 import { validate } from './validation.ts';
 
 const { employees } = schema;
@@ -44,6 +50,8 @@ export interface EmployeeDeps {
   db: Database;
   /** The clock: archiving dates, and the SMIC in effect (BON-34). Defaults to the system time. */
   now?: (() => Date) | undefined;
+  /** The rate reference the SMIC is read from. Defaults to the one in `db`. */
+  rateSets?: RateSetRepository | undefined;
 }
 
 /** The NIR as the list shows it: its last 5 characters only. */
@@ -135,6 +143,26 @@ function notFound(): never {
   throw new ApiError(404, 'NOT_FOUND', 'Salarié introuvable');
 }
 
+/** Euros as French text, from integer cents: 189_735 → `1 897,35 €` (narrow no-break spaces). */
+function formatEuros(amount: number): string {
+  const units = Math.trunc(amount / 100).toLocaleString('fr-FR');
+  return `${units},${String(amount % 100).padStart(2, '0')}\u00a0€`;
+}
+
+/** `YYYY-MM-DD` as `DD/MM/YYYY`. */
+function formatDate(date: string): string {
+  return date.split('-').reverse().join('/');
+}
+
+/** The fields whose change makes a `PUT` check the SMIC again. */
+const SMIC_FIELDS = [
+  'baseSalaryCents',
+  'monthlyHours',
+  'hireDate',
+  'exitDate',
+  'birthDate',
+] as const;
+
 function archived(): never {
   throw new ApiError(
     409,
@@ -143,7 +171,12 @@ function archived(): never {
   );
 }
 
-export function employeeRoutes({ auth, db, now = () => new Date() }: EmployeeDeps) {
+export function employeeRoutes({
+  auth,
+  db,
+  now = () => new Date(),
+  rateSets = createRateSetRepository(db),
+}: EmployeeDeps) {
   /** Locks the company's employee for a change: 404 if missing or another company's, 409 if archived. */
   async function lockActive(
     tx: Parameters<Parameters<Database['transaction']>[0]>[0],
@@ -151,12 +184,30 @@ export function employeeRoutes({ auth, db, now = () => new Date() }: EmployeeDep
     id: string,
   ) {
     const [row] = await tx
-      .select({ archivedAt: employees.archivedAt })
+      .select()
       .from(employees)
       .where(and(eq(employees.id, id), eq(employees.companyId, companyId)))
       .for('update');
     if (!row) notFound();
     if (row.archivedAt !== null) archived();
+    return row;
+  }
+
+  /**
+   * The `422 SALARY_BELOW_SMIC` the input deserves, or null. Read before any transaction: the
+   * rate reference is not tenant data, and a test database has a single connection.
+   */
+  async function smicError(input: ParsedEmployeeInput): Promise<ApiError | null> {
+    const referenceDate = smicReferenceDate(input, now());
+    const rateSet = await rateSets.getRateSetWithFallback(referenceDate);
+    const details = rateSet && checkSmic(input, referenceDate, rateSet);
+    if (!details) return null;
+    return new ApiError(
+      422,
+      'SALARY_BELOW_SMIC',
+      `Le salaire de base est inférieur au SMIC : il doit atteindre au moins ${formatEuros(details.minimumSalary)} par mois pour ces horaires (SMIC en vigueur au ${formatDate(details.referenceDate)}).`,
+      { details },
+    );
   }
 
   return new Hono<AuthEnv>()
@@ -207,7 +258,10 @@ export function employeeRoutes({ auth, db, now = () => new Date() }: EmployeeDep
       }
     })
     .post('/', validate('json', EmployeeInputSchema), async (c) => {
-      const columns = toEmployeeColumns(c.req.valid('json'));
+      const input = c.req.valid('json');
+      const belowSmic = await smicError(input);
+      if (belowSmic) throw belowSmic;
+      const columns = toEmployeeColumns(input);
       let row: EmployeeRow | undefined;
       try {
         [row] = await db
@@ -239,11 +293,17 @@ export function employeeRoutes({ auth, db, now = () => new Date() }: EmployeeDep
       async (c) => {
         const companyId = c.get('companyId');
         const { id } = c.req.valid('param');
-        const columns = toEmployeeColumns(c.req.valid('json'));
+        const input = c.req.valid('json');
+        const belowSmic = await smicError(input);
+        const columns = toEmployeeColumns(input);
         let row: EmployeeRow | undefined;
         try {
           row = await db.transaction(async (tx) => {
-            await lockActive(tx, companyId, id);
+            const current = await lockActive(tx, companyId, id);
+            // Only a change the rule reads is checked: a SMIC raise does not lock other edits.
+            if (belowSmic && SMIC_FIELDS.some((field) => current[field] !== columns[field])) {
+              throw belowSmic;
+            }
             const [updated] = await tx
               .update(employees)
               .set(columns)
