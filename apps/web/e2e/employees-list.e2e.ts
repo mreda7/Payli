@@ -205,3 +205,33 @@ test('une recherche lancée depuis la page 2 repart de la page 1', async ({ page
   expect(calls.length).toBeGreaterThan(0);
   expect(calls.filter((body) => body.includes('"q":""'))).toEqual([]);
 });
+
+test('après déconnexion, un autre compte ne voit jamais la liste du précédent', async ({
+  page,
+  db,
+}) => {
+  // Company B, with no employee, signed out at once.
+  const other = 'autre-compte@boulangerie-martin.fr';
+  await signUp(page, db, other);
+  await page.goto('/');
+  await page.getByRole('button', { name: fr.nav.signOut }).click();
+  await expect(page).toHaveURL('/login');
+
+  // Company A opens its list, then signs out without reloading the page.
+  const email = 'premier-compte@boulangerie-martin.fr';
+  await signUp(page, db, email);
+  await seedEmployees(db, email, [{ lastName: 'Durand', firstName: 'Léa' }]);
+  await openList(page);
+  await expect(rows(page)).toHaveCount(1);
+  await page.getByRole('button', { name: fr.nav.signOut }).click();
+  await expect(page).toHaveURL('/login');
+
+  // B signs in in the same tab and opens the list through the menu: no full page load.
+  await page.getByLabel(fr.auth.login.email).fill(other);
+  await page.getByLabel(fr.auth.login.password, { exact: true }).fill('pain-au-levain-2026');
+  await page.getByRole('button', { name: fr.auth.login.submit }).click();
+  await expect(page.getByRole('heading', { level: 1, name: fr.home.title })).toBeVisible();
+  await page.getByRole('link', { name: fr.nav.employees }).click();
+  await expect(page.getByText(text.empty.title)).toBeVisible();
+  await expect(page.getByText('Durand')).toHaveCount(0);
+});

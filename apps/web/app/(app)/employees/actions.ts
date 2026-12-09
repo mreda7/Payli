@@ -4,7 +4,7 @@
  * Employee list calls, run on the Next server: the browser never calls the API directly. The API
  * validates the query (`EmployeeListQuerySchema`) and scopes it to the session's company.
  */
-import type { EmployeeListResponse } from '@payli/contracts';
+import { EmployeeListQuerySchema, type EmployeeListResponse } from '@payli/contracts';
 
 import type { ActionResult } from '@/app/(onboarding)/actions';
 import type { SerializedApiError } from '@/app/(auth)/actions';
@@ -18,18 +18,31 @@ export interface EmployeeListInput {
   archived: boolean;
 }
 
-export async function listEmployees({
-  q,
-  page,
-  archived,
-}: EmployeeListInput): Promise<ActionResult<EmployeeListResponse>> {
+export async function listEmployees(
+  input: EmployeeListInput,
+): Promise<ActionResult<EmployeeListResponse>> {
+  // A Server Action can be called with any argument: check it against the contract first.
+  const raw: unknown = input;
+  const fields: Partial<Record<keyof EmployeeListInput, unknown>> =
+    typeof raw === 'object' && raw !== null ? raw : {};
+  const parsed = EmployeeListQuerySchema.safeParse({
+    q: fields.q,
+    page: fields.page,
+    archived: typeof fields.archived === 'boolean' ? String(fields.archived) : fields.archived,
+  });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: { status: 400, code: 'VALIDATION_ERROR', message: 'Invalid list query' },
+    };
+  }
+  const { q, page, archived } = parsed.data;
   const api = await createSessionApiClient();
-  const search = q.trim();
   try {
     const data = await unwrap(
       await api.employees.$get({
         query: {
-          ...(search === '' ? {} : { q: search }),
+          ...(q === undefined ? {} : { q }),
           page: String(page),
           archived: archived ? 'true' : 'false',
         },
