@@ -11,7 +11,7 @@ L'objectif n'est pas seulement un bel écran : c'est un écran **indiscernable d
 ---
 
 ### Étape 1 : Contexte du ticket & du design existant
-1. Utilise le MCP `linear` pour lire le ticket (critères d'acceptation compris).
+1. Utilise le MCP `linear` pour lire le ticket (critères d'acceptation compris). **Session sans Linear** (`/implement`, Étape 1, point 1) : prends le ticket, ses identifiants et son `gitBranchName` dans le prompt système, sans appel au MCP `linear`.
    - Si `$ARGUMENTS` est un identifiant Linear (ex. `BON-16`), utilise `get_issue` directement.
    - Si c'est un identifiant du PRD (ex. `[M0-US1-T1]`), retrouve l'issue avec `list_issues` (paramètre `query`). S'il y a zéro ou plusieurs résultats, arrête-toi et demande à l'utilisateur.
    - Note l'**identifiant officiel Linear**, l'**identifiant du PRD** et le **`gitBranchName`**.
