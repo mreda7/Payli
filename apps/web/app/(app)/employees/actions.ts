@@ -147,3 +147,20 @@ export async function updateEmployee(
     ),
   );
 }
+
+/** Archives the file: it leaves the active employees and becomes read-only. */
+export async function archiveEmployee(
+  companyId: string,
+  id: string,
+): Promise<ActionResult<Employee>> {
+  const param = EmployeeIdParamSchema.safeParse({ id });
+  if (!param.success) return invalidInput(param.error);
+  const changed = await sessionChanged(companyId);
+  if (changed) return changed;
+  const api = await createSessionApiClient();
+  return revalidateEmployees(
+    await settle(async () =>
+      unwrap(await api.employees[':id'].archive.$post({ param: param.data })),
+    ),
+  );
+}

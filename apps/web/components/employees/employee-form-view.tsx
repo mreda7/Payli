@@ -50,6 +50,15 @@ export interface EmployeeFormViewProps {
   isAskingToLeave: boolean;
   onStay: () => void;
   onLeave: () => void;
+  /** The file can be archived: an active employee's, not the creation form nor an archived one. */
+  canArchive: boolean;
+  /** The archive confirmation is open. */
+  isAskingToArchive: boolean;
+  /** The archive call is running: the confirmation stays open and nothing else is sent. */
+  isArchiving: boolean;
+  onArchive: () => void;
+  onCancelArchive: () => void;
+  onConfirmArchive: () => void;
 }
 
 type FieldProps = Pick<EmployeeFormViewProps, 'values' | 'onFieldChange' | 'errors'> & {
@@ -247,15 +256,24 @@ export function EmployeeFormView({
   isAskingToLeave,
   onStay,
   onLeave,
+  canArchive,
+  isAskingToArchive,
+  isArchiving,
+  onArchive,
+  onCancelArchive,
+  onConfirmArchive,
 }: EmployeeFormViewProps) {
   const t = useTranslations('employees.form');
+  const tArchive = useTranslations('employees.archive');
+  // A save and an archiving never run together.
+  const isBusy = isSaving || isArchiving;
   const formRef = useRef<HTMLFormElement>(null);
   // Nothing changes while saving: what is sent is what stays on screen.
   const fieldProps: FieldProps = {
     values,
     onFieldChange,
     errors,
-    disabled: isArchived || isSaving,
+    disabled: isArchived || isBusy,
     readOnly: isArchived,
   };
 
@@ -291,16 +309,30 @@ export function EmployeeFormView({
           <ChevronLeft aria-hidden="true" />
           {t('back')}
         </Link>
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {employeeName ?? t('createTitle')}
-          </h1>
-          {/* An archived file has its notice in the card instead. */}
-          {isArchived ? null : (
-            <p className="text-sm text-muted-foreground">
-              {employeeName ? t('editDescription') : t('createDescription')}
-            </p>
-          )}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-semibold tracking-tight">
+              {employeeName ?? t('createTitle')}
+            </h1>
+            {/* An archived file has its notice in the card instead. */}
+            {isArchived ? null : (
+              <p className="text-sm text-muted-foreground">
+                {employeeName ? t('editDescription') : t('createDescription')}
+              </p>
+            )}
+          </div>
+          {canArchive ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 self-start sm:h-10"
+              disabled={isBusy}
+              onClick={onArchive}
+            >
+              <Archive aria-hidden="true" />
+              {tArchive('action')}
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -321,11 +353,11 @@ export function EmployeeFormView({
         <form
           ref={formRef}
           noValidate
-          aria-busy={isSaving}
+          aria-busy={isBusy}
           className="flex flex-col gap-6"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!isArchived && !isSaving) onSubmit();
+            if (!isArchived && !isBusy) onSubmit();
           }}
         >
           <Section title={t('sections.identity')}>
@@ -476,7 +508,7 @@ export function EmployeeFormView({
               >
                 {t('cancel')}
               </Link>
-              <Button type="submit" className="h-11 sm:h-10" disabled={isSaving}>
+              <Button type="submit" className="h-11 sm:h-10" disabled={isBusy}>
                 {isSaving ? (
                   <>
                     <Loader2 className="animate-spin" aria-hidden="true" />
@@ -505,6 +537,38 @@ export function EmployeeFormView({
           <AlertDialogFooter>
             <AlertDialogCancel>{t('leave.stay')}</AlertDialogCancel>
             <AlertDialogAction onClick={onLeave}>{t('leave.confirm')}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={isAskingToArchive}
+        onOpenChange={(open) => {
+          // The confirmation stays open until the archive call has answered.
+          if (!open && !isArchiving) onCancelArchive();
+        }}
+      >
+        <AlertDialogContent className="rounded-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tArchive('title')}</AlertDialogTitle>
+            <AlertDialogDescription>{tArchive('description')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isArchiving}>{tArchive('cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={isArchiving}
+              onClick={onConfirmArchive}
+            >
+              {isArchiving ? (
+                <>
+                  <Loader2 className="animate-spin" aria-hidden="true" />
+                  {tArchive('archiving')}
+                </>
+              ) : (
+                tArchive('confirm')
+              )}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
