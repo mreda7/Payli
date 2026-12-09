@@ -497,3 +497,14 @@ describe('safeguards on the read contracts', () => {
     ]);
   });
 });
+
+describe('EmployeeInputSchema on a body that is not an object', () => {
+  it.each([
+    ['null', null],
+    ['a string', 'x'],
+    ['an array', []],
+  ])('fails on %s without throwing', (_case, value) => {
+    expect(() => EmployeeInputSchema.safeParse(value)).not.toThrow();
+    expect(issuesOf(EmployeeInputSchema, value)).toEqual([{ code: 'invalid_type', path: [] }]);
+  });
+});
