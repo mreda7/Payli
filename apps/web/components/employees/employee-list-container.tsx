@@ -38,11 +38,22 @@ export function EmployeeListContainer({ page, archived }: EmployeeListContainerP
   const [search, setSearch] = useState('');
   const q = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
 
+  // A new search starts from the first page, once the debounced text changes (resetting at each
+  // keystroke would briefly load page 1 of the unfiltered list). `pageQ` is the search the URL
+  // page applies to; until the URL is back on page 1, the new search is queried on page 1.
+  const [pageQ, setPageQ] = useState(q);
+  if (q !== pageQ && page === 1) setPageQ(q);
+  const isNewSearch = q !== pageQ;
+  const queryPage = isNewSearch ? 1 : page;
+  useEffect(() => {
+    if (isNewSearch) router.replace(employeeListHref({ page: 1, archived }));
+  }, [isNewSearch, archived, router]);
+
   const list = useQuery({
-    queryKey: queryKeys.employeeList({ q, page, archived }),
+    queryKey: queryKeys.employeeList({ q, page: queryPage, archived }),
     // Leaving a query aborts its signal, so a late answer never shows for the new one.
     queryFn: async ({ signal }) => {
-      const result = await abortable(listEmployees({ q, page, archived }), signal);
+      const result = await abortable(listEmployees({ q, page: queryPage, archived }), signal);
       if (!result.ok) {
         const { status, code, message, details } = result.error;
         throw new ApiClientError(status, code, message, details);
@@ -58,7 +69,7 @@ export function EmployeeListContainer({ page, archived }: EmployeeListContainerP
   const pages = data ? pageCount(data.total, EMPLOYEE_PAGE_SIZE) : 1;
 
   // A page past the end (old link, employees archived meanwhile) goes to the last page.
-  const isPastEnd = data !== undefined && !list.isPlaceholderData && page > pages;
+  const isPastEnd = data !== undefined && !list.isPlaceholderData && queryPage > pages;
   useEffect(() => {
     if (isPastEnd) router.replace(employeeListHref({ page: pages, archived }));
   }, [isPastEnd, pages, archived, router]);
@@ -72,11 +83,7 @@ export function EmployeeListContainer({ page, archived }: EmployeeListContainerP
   return (
     <EmployeeListView
       search={search}
-      onSearchChange={(value) => {
-        setSearch(value);
-        // A new search starts from the first page.
-        if (page !== 1) router.replace(employeeListHref({ page: 1, archived }));
-      }}
+      onSearchChange={setSearch}
       archived={archived}
       onArchivedChange={(next) => {
         router.push(employeeListHref({ page: 1, archived: next }));
@@ -91,12 +98,14 @@ export function EmployeeListContainer({ page, archived }: EmployeeListContainerP
         void list.refetch();
       }}
       pagination={
-        data && (pages > 1 || page > 1)
+        data && (pages > 1 || queryPage > 1)
           ? {
-              page,
+              page: queryPage,
               pageCount: pages,
-              previousHref: page > 1 ? employeeListHref({ page: page - 1, archived }) : undefined,
-              nextHref: page < pages ? employeeListHref({ page: page + 1, archived }) : undefined,
+              previousHref:
+                queryPage > 1 ? employeeListHref({ page: queryPage - 1, archived }) : undefined,
+              nextHref:
+                queryPage < pages ? employeeListHref({ page: queryPage + 1, archived }) : undefined,
             }
           : undefined
       }

@@ -174,3 +174,23 @@ test('le filtre sépare les salariés actifs des archivés', async ({ page, db }
   await expect(page).toHaveURL('/employees');
   await expect(rows(page).first()).toContainText('Durand');
 });
+
+test('une recherche lancée depuis la page 2 repart de la page 1', async ({ page, db }) => {
+  const email = 'recherche-page2@boulangerie-martin.fr';
+  await signUp(page, db, email);
+  await seedEmployees(
+    db,
+    email,
+    Array.from({ length: 21 }, (_, index) => ({
+      lastName: `Martin-${String(index + 1).padStart(2, '0')}`,
+      firstName: 'Alex',
+    })),
+  );
+  await page.goto('/employees?page=2');
+  await expect(rows(page)).toHaveCount(1);
+
+  await search(page).fill('Martin-0');
+  await expect(page).toHaveURL('/employees');
+  await expect(rows(page)).toHaveCount(9);
+  await expect(rows(page).first()).toContainText('Martin-01');
+});
