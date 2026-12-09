@@ -402,3 +402,77 @@ describe('history once a campaign is closed', () => {
     expect(await historyOf(bob.companyId)).toEqual([]);
   });
 });
+
+describe('headcount computed from the active employees', () => {
+  /** Inserts an employee of the company, archived when `archived` is set; NIRs stay distinct. */
+  let nirSequence = 0;
+  async function insertEmployee(companyId: string, { archived = false } = {}) {
+    nirSequence += 1;
+    await testDb.db.insert(schema.employees).values({
+      companyId,
+      lastName: 'Martin',
+      firstName: 'Alice',
+      nir: `2841275108${String(nirSequence).padStart(5, '0')}`,
+      birthDate: '1984-12-01',
+      addressLine1: '12 rue de la Paix',
+      postalCode: '75002',
+      city: 'Paris',
+      jobTitle: 'Boulangère',
+      status: 'non_cadre',
+      contractType: 'CDI',
+      hireDate: '2026-01-05',
+      baseSalaryCents: 182_500,
+      archivedAt: archived ? new Date('2026-06-01T00:00:00Z') : null,
+    });
+  }
+
+  it('is zero without any employee', async () => {
+    const alice = await tenant('alice@example.fr');
+
+    expect((await companyOf(await getCompany(alice.cookie))).headcount).toBe(0);
+  });
+
+  it('counts the active employees only, on GET and PUT', async () => {
+    const alice = await tenant('alice@example.fr');
+    await insertEmployee(alice.companyId);
+    await insertEmployee(alice.companyId);
+    await insertEmployee(alice.companyId, { archived: true });
+
+    const read = await companyOf(await getCompany(alice.cookie));
+    const written = await companyOf(await putCompany(VALID_INPUT, alice.cookie));
+
+    expect(read).toMatchObject({ headcountOverride: null, headcount: 2 });
+    expect(written).toMatchObject({ headcountOverride: null, headcount: 2 });
+  });
+
+  it("never counts another company's employees", async () => {
+    const alice = await tenant('alice@example.fr');
+    const bob = await tenant('bob@example.fr');
+    await insertEmployee(alice.companyId);
+    await insertEmployee(bob.companyId);
+    await insertEmployee(bob.companyId);
+
+    expect((await companyOf(await getCompany(alice.cookie))).headcount).toBe(1);
+    expect((await companyOf(await getCompany(bob.cookie))).headcount).toBe(2);
+  });
+
+  it('gives way to the headcount override, zero included', async () => {
+    const alice = await tenant('alice@example.fr');
+    await insertEmployee(alice.companyId);
+    await insertEmployee(alice.companyId);
+
+    const zero = await companyOf(
+      await putCompany({ ...VALID_INPUT, headcountOverride: 0 }, alice.cookie),
+    );
+    const five = await companyOf(
+      await putCompany({ ...VALID_INPUT, headcountOverride: 5 }, alice.cookie),
+    );
+
+    expect(zero).toMatchObject({ headcountOverride: 0, headcount: 0 });
+    expect(five).toMatchObject({ headcountOverride: 5, headcount: 5 });
+    expect(await companyOf(await getCompany(alice.cookie))).toMatchObject({
+      headcountOverride: 5,
+      headcount: 5,
+    });
+  });
+});
