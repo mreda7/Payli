@@ -325,7 +325,7 @@
       },
       "empty": {
         "title": "Aucun salarié pour l'instant",
-        "description": "Ajoute ton premier salarié pour préparer ses fiches de paie.",
+        "description": "Ajoute ton premier salarié pour préparer ses bulletins de paie.",
         "archived": "Aucun salarié archivé.",
         "search": "Aucun salarié ne correspond à ta recherche."
       },
@@ -382,10 +382,14 @@
         "nir": "15 caractères, espaces acceptés.",
         "monthlyHours": "151,67 h pour un temps plein.",
         "baseSalary": "En euros, par exemple 1 897,35.",
-        "pasRate": "En %. L’administration fiscale te le transmet après ta déclaration sociale (DSN). Sans taux connu, laisse vide : le taux neutre, fixé selon le salaire, s’applique.",
+        "pasRate": "En %, communiqué par l’administration fiscale. Si tu ne le connais pas, laisse vide : le taux neutre s’applique.",
         "classification": "Niveau ou coefficient prévu par ta convention collective, si tu le connais."
       },
       "saving": "Enregistrement…",
+      "saved": {
+        "created": "Salarié ajouté.",
+        "updated": "Fiche enregistrée."
+      },
       "errors": {
         "required": "Ce champ est obligatoire.",
         "tooLong": "Ce texte est trop long.",

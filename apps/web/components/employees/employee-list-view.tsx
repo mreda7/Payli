@@ -167,7 +167,8 @@ export function EmployeeListView({
               }}
             />
           </div>
-          <div className="flex items-center justify-between gap-3 md:justify-end">
+          {/* Below sm the add button goes full width under the tabs: both fit a 375 px screen. */}
+          <div className="flex flex-wrap items-center justify-between gap-3 md:justify-end">
             <Tabs
               value={archived ? 'archived' : 'active'}
               onValueChange={(value) => {
@@ -184,7 +185,7 @@ export function EmployeeListView({
               </TabsList>
             </Tabs>
             {showToolbarAdd ? (
-              <Link href={addHref} className={buttonVariants()}>
+              <Link href={addHref} className={cn(buttonVariants(), 'w-full sm:w-auto')}>
                 <Plus aria-hidden="true" />
                 {t('add')}
               </Link>
