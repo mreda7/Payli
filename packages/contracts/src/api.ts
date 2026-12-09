@@ -11,6 +11,13 @@ export const ApiErrorCodeSchema = z.enum([
   'SERVICE_UNAVAILABLE',
   // The public company directory behind `GET /company/lookup` cannot answer right now.
   'LOOKUP_UNAVAILABLE',
+  // 422: the base salary is below the SMIC for the employee's hours (details:
+  // `SalaryBelowSmicDetailsSchema`).
+  'SALARY_BELOW_SMIC',
+  // 409: an active employee of the company already has this NIR.
+  'EMPLOYEE_NIR_TAKEN',
+  // 409: the employee is archived and can no longer be changed.
+  'EMPLOYEE_ARCHIVED',
   'INTERNAL_ERROR',
 ]);
 export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>;
