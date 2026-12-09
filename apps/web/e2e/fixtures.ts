@@ -3,6 +3,7 @@
  * - `db` : connexion à la base E2E (une par worker).
  * - Reset automatique de la base au début de chaque fichier de test.
  * - `completeCompany` : remplit la fiche légale d'une entreprise, comme un onboarding terminé.
+ * - `validNir` : NIR synthétique, différent à chaque appel, avec une clé de contrôle valide.
  * Les fixtures métier (`authenticatedPage`, `seedEmployees`…) arrivent avec leurs routes API.
  */
 import { test as base } from '@playwright/test';
@@ -49,4 +50,17 @@ export async function completeCompany(db: Sql, email: string): Promise<void> {
       address_line1 = '12 rue de la République', postal_code = '69002', city = 'Lyon',
       at_mp_rate = 1.3, first_payroll_date = '2027-01-01'
     where id = (select company_id from users where email = ${email})`;
+}
+
+let nirSequence = 0;
+
+/**
+ * A synthetic NIR, distinct at each call: a man born in April 1990 in Paris (75 056), with a
+ * running order number and the control key 97 − (n mod 97). No real person is targeted.
+ */
+export function validNir(): string {
+  nirSequence += 1;
+  const body = `1900475056${String(nirSequence).padStart(3, '0')}`;
+  const key = 97 - (Number(body) % 97);
+  return `${body}${String(key).padStart(2, '0')}`;
 }
