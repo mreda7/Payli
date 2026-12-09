@@ -375,6 +375,8 @@
       "monthlyHours": "Heures mensuelles",
       "baseSalary": "Salaire de base mensuel brut",
       "pasRate": "Taux de prélèvement à la source",
+      "optional": "Facultatif",
+      "cancel": "Annuler",
       "submit": "Enregistrer",
       "hints": {
         "nir": "15 caractères, espaces acceptés.",

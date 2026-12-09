@@ -1,18 +1,24 @@
 'use server';
 
 /**
- * Employee list calls, run on the Next server: the browser never calls the API directly. The API
- * validates the query (`EmployeeListQuerySchema`) and scopes it to the session's company.
+ * Employee calls, run on the Next server: the browser never calls the API directly. The API
+ * validates every query and body (`EmployeeListQuerySchema`, `EmployeeInputSchema`) and scopes
+ * it to the session's company.
  */
 import {
+  EmployeeIdParamSchema,
+  EmployeeInputSchema,
   EmployeeListQuerySchema,
   MeResponseSchema,
+  type Employee,
+  type EmployeeInput,
   type EmployeeListResponse,
 } from '@payli/contracts';
 
 import type { ActionResult } from '@/app/(onboarding)/actions';
 import type { SerializedApiError } from '@/app/(auth)/actions';
 import { ApiClientError, unwrap } from '@/lib/api';
+import { validationError } from '@/lib/auth-errors';
 import { createSessionApiClient, getSession } from '@/lib/session';
 
 export interface EmployeeListInput {
@@ -72,4 +78,42 @@ export async function listEmployees(
     const serialized: SerializedApiError = { status, code, message, details };
     return { ok: false, error: serialized };
   }
+}
+
+/** An API error becomes plain data, as a Server Action can only return serializable values. */
+async function settle<T>(call: () => Promise<T>): Promise<ActionResult<T>> {
+  try {
+    return { ok: true, data: await call() };
+  } catch (error) {
+    if (!(error instanceof ApiClientError)) throw error;
+    const { status, code, message, details } = error;
+    return { ok: false, error: { status, code, message, details } };
+  }
+}
+
+/** A Server Action can be called with any argument: the body is checked against the contract. */
+function invalidInput(error: Parameters<typeof validationError>[0]): ActionResult<never> {
+  const { status, code, message, details } = validationError(error);
+  return { ok: false, error: { status, code, message, details } };
+}
+
+export async function createEmployee(input: EmployeeInput): Promise<ActionResult<Employee>> {
+  const parsed = EmployeeInputSchema.safeParse(input);
+  if (!parsed.success) return invalidInput(parsed.error);
+  const api = await createSessionApiClient();
+  return settle(async () => unwrap(await api.employees.$post({ json: parsed.data })));
+}
+
+export async function updateEmployee(
+  id: string,
+  input: EmployeeInput,
+): Promise<ActionResult<Employee>> {
+  const param = EmployeeIdParamSchema.safeParse({ id });
+  if (!param.success) return invalidInput(param.error);
+  const parsed = EmployeeInputSchema.safeParse(input);
+  if (!parsed.success) return invalidInput(parsed.error);
+  const api = await createSessionApiClient();
+  return settle(async () =>
+    unwrap(await api.employees[':id'].$put({ param: param.data, json: parsed.data })),
+  );
 }

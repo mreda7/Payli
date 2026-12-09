@@ -22,7 +22,6 @@ import { queryKeys } from '@/lib/query-keys';
 /** Wait after the last keystroke before searching. */
 const SEARCH_DEBOUNCE_MS = 300;
 
-// The create form (/employees/new) arrives with another ticket of M2-US1; the link points to it.
 const ADD_EMPLOYEE_HREF: Route = '/employees/new';
 
 export interface EmployeeListContainerProps {
