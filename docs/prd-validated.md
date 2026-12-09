@@ -274,7 +274,7 @@ PRD dédié : [prd-copilot-validated.md](./prd-copilot-validated.md) (validé le
 | **Total MVP** | **12** | **78** |
 
 ## Risques et questions ouvertes
-1. **Exactitude des taux 2026** : vérifiés le 2026-12-03 sur des sources secondaires (voir l'annexe « Paramètres 2026 vérifiés »). Les autres taux restent à confirmer sur les textes officiels (URSSAF, Légifrance, BOFiP). La RGDU est confirmée sur les sources officielles (URSSAF, Légifrance).
+1. **Exactitude des taux 2026** : vérifiés le 2026-12-03 sur des sources secondaires, mis à jour le 2026-12-08 (SMIC de décembre, plafond du FNAL) (voir l'annexe « Paramètres 2026 vérifiés »). Les autres taux restent à confirmer sur les textes officiels (URSSAF, Légifrance, BOFiP). La RGDU est confirmée sur les sources officielles (URSSAF, Légifrance).
 2. **Méthode de retenue pour absence** : ~~à confirmer~~ **décidé** : heures réelles, comme PayFit.
 3. **Stack d'authentification** : ~~à confirmer~~ **décidé** : Better Auth (Lucia est déprécié).
 4. **Responsabilité juridique** : prévoir un avertissement (« vérifiez avec votre expert-comptable ») tant que les cas de référence n'ont pas été validés par un professionnel de la paie.
@@ -282,16 +282,18 @@ PRD dédié : [prd-copilot-validated.md](./prd-copilot-validated.md) (validé le
 
 ## Annexe — Paramètres 2026 vérifiés (2026-12-03)
 
-> Vérifiés sur des sources secondaires concordantes (legisocial, DREETS, éditeurs de paie). Ils doivent être confirmés sur les textes officiels avant la mise en production. **Plusieurs paramètres changent en cours d'année** : le référentiel doit contenir plusieurs `rate_sets` pour 2026.
+> Vérifiés sur des sources secondaires concordantes (legisocial, DREETS, éditeurs de paie). Ils doivent être confirmés sur les textes officiels avant la mise en production. **Plusieurs paramètres changent en cours d'année** : le référentiel contient quatre `rate_sets` pour 2026 (01/01, 01/05, 01/06 et 01/12). Mise à jour du 2026-12-08, validée par l'humain : SMIC au 01/12/2026 et plafond du FNAL. **Mayotte est hors périmètre** (décision du 2026-12-09) : elle a son propre SMIC, que le référentiel ne contient pas.
 
 | Paramètre | Valeur | Période |
 |---|---|---|
 | SMIC horaire brut | 12,02 € | 01/01 → 31/05/2026 |
-| SMIC horaire brut | 12,31 € (+2,41 %, arrêté du 22/05/2026) | à partir du 01/06/2026 |
+| SMIC horaire brut | 12,31 € (+2,41 %, arrêté du 22/05/2026) | 01/06 → 30/11/2026 |
+| SMIC horaire brut | 12,51 € (JO du 26/11/2026) | à partir du 01/12/2026 |
 | SMIC de référence RGDU | 12,02 € (gelé pour 2026) | toute l'année 2026 |
 | PMSS | 4 005 € | 2026 |
 | Maladie (patronal) | 13 % (taux réduit de 7 % supprimé) | 2026 |
 | Allocations familiales (patronal) | 5,25 % (taux réduit de 3,45 % supprimé) | 2026 |
+| FNAL (patronal) | 0,10 % sur la rémunération plafonnée à 1 PMSS (moins de 50 salariés) ; 0,50 % sans plafond à partir de 50 salariés, seuil compté seulement après 5 années civiles consécutives à 50 ou plus (lissage de la loi PACTE : un employeur à 50 pour la première fois en 2022 reste à 0,10 % plafonné en 2026 et passe à 0,50 % en 2027 ; une entreprise créée avec au moins 50 salariés applique 0,50 % dès sa création, à confirmer) ; hors cible du produit (1 à 10 salariés) et non modélisé dans le référentiel (sources secondaires : CCI Paris, CAPEB, Tissot, PayFit ; référence officielle : urssaf.fr, page FNAL ; validé le 2026-12-08) | 2026 |
 | RGDU ✅ officiel | Tmin 0,0200, Tdelta 0,3781 (FNAL 0,10 %) / 0,3821 (FNAL 0,50 %), P = 1,75, sortie à 3 SMIC, SMIC de référence gelé à 12,02 € (décret 2026-509) | 2026 |
 | AGIRC-ARRCO (taux appelés) | T1 7,87 %, T2 21,59 % (inchangés) | 2026 |
 | CEG | T1 2,15 % (0,86 % sal. / 1,29 % pat.), T2 2,70 % (1,08 % / 1,62 %) | 2026 |
