@@ -11,7 +11,7 @@ import {
   rateFromPercent,
 } from '@payli/contracts';
 import { schema } from '@payli/db';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   AmbiguousRateSetError,
@@ -286,6 +286,58 @@ describe('getRateSet', () => {
   });
 });
 
+describe('getRateSetWithFallback', () => {
+  it('returns the rate set in effect when one covers the date, without a warning', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const { summer } = await insertYear();
+      expect((await repository.getRateSetWithFallback('2026-06-01'))?.id).toBe(summer);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('falls back on the latest rate set after it, warning with the date and its id only', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const { summer } = await insertYear();
+      const rateSet = await repository.getRateSetWithFallback('2027-02-01');
+      expect(rateSet?.id).toBe(summer);
+      expect(rateSet?.constants.smic_hourly).toBe(1231);
+      expect(warn).toHaveBeenCalledTimes(1);
+      const logged = warn.mock.calls[0]?.map(String).join(' ') ?? '';
+      expect(logged).toContain('2027-02-01');
+      expect(logged).toContain(summer);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('returns null before the first rate set', async () => {
+    await insertYear();
+    expect(await repository.getRateSetWithFallback('2025-12-31')).toBeNull();
+  });
+
+  it('returns null when no rate set exists', async () => {
+    expect(await repository.getRateSetWithFallback('2026-03-15')).toBeNull();
+  });
+
+  it('still throws RateSetNotFoundError in a gap between two periods', async () => {
+    await insertRateSet('2026 — janvier à avril', '2026-01-01', '2026-04-30');
+    await insertRateSet('2026 — juin à décembre', '2026-06-01', '2026-12-31');
+    await expect(repository.getRateSetWithFallback('2026-05-15')).rejects.toBeInstanceOf(
+      RateSetNotFoundError,
+    );
+  });
+
+  it('leaves getRateSet strict after the latest rate set', async () => {
+    await insertYear();
+    expect(await repository.getRateSetWithFallback('2027-01-01')).not.toBeNull();
+    await expect(repository.getRateSet('2027-01-01')).rejects.toBeInstanceOf(RateSetNotFoundError);
+  });
+});
+
 describe('contract and database enums', () => {
   it('declare the same values', () => {
     expect(RateBaseKindSchema.options).toEqual(schema.rateBaseKind.enumValues);
@@ -294,5 +346,20 @@ describe('contract and database enums', () => {
     expect([...new Set(Object.values(CONSTANT_UNITS))].sort()).toEqual(
       [...schema.constantUnit.enumValues].sort(),
     );
+  });
+});
+
+describe('getRateSetWithFallback on the last day of the reference', () => {
+  it('reads the latest set on its last day without a warning, and falls back the day after', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const { summer } = await insertYear();
+      expect((await repository.getRateSetWithFallback('2026-12-31'))?.id).toBe(summer);
+      expect(warn).not.toHaveBeenCalled();
+      expect((await repository.getRateSetWithFallback('2027-01-01'))?.id).toBe(summer);
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

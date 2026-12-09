@@ -14,7 +14,7 @@ import {
   type RateSet,
 } from '@payli/contracts';
 import { schema } from '@payli/db';
-import { and, asc, eq, gte, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, lte, min } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { z } from 'zod';
 
@@ -50,6 +50,13 @@ export interface RateSetRepository {
    * `RateSetNotFoundError` when none covers it, `AmbiguousRateSetError` when several do.
    */
   getRateSet: (date: string) => Promise<RateSet>;
+  /**
+   * For the SMIC check of employees (M2-US1): `getRateSet(date)`, except after the latest rate
+   * set, where it returns that latest set and logs a warning, and before the first one (or with
+   * none), where it returns null: nothing to check against. A gap between two sets still throws
+   * `RateSetNotFoundError`. `getRateSet` itself stays strict.
+   */
+  getRateSetWithFallback: (date: string) => Promise<RateSet | null>;
 }
 
 const DateSchema = z.iso.date();
@@ -86,7 +93,7 @@ function byContractOrder(a: { code: string }, b: { code: string }): number {
 }
 
 export function createRateSetRepository(db: Database): RateSetRepository {
-  return {
+  const repository: RateSetRepository = {
     async getRateSet(date) {
       if (!DateSchema.safeParse(date).success) {
         throw new RangeError(`Invalid date: "${date}" (YYYY-MM-DD expected)`);
@@ -139,5 +146,27 @@ export function createRateSetRepository(db: Database): RateSetRepository {
         })),
       });
     },
+
+    async getRateSetWithFallback(date) {
+      try {
+        return await repository.getRateSet(date);
+      } catch (error) {
+        if (!(error instanceof RateSetNotFoundError)) throw error;
+      }
+      const [[latest], [first]] = await Promise.all([
+        db
+          .select({ id: rateSets.id, validFrom: rateSets.validFrom, validTo: rateSets.validTo })
+          .from(rateSets)
+          .orderBy(desc(rateSets.validTo))
+          .limit(1),
+        db.select({ validFrom: min(rateSets.validFrom) }).from(rateSets),
+      ]);
+      if (!latest || !first?.validFrom || date < first.validFrom) return null;
+      if (date < latest.validTo) throw new RateSetNotFoundError(date);
+      // The date and the set id only: nothing of the employee being checked.
+      console.warn(`No rate set in effect on ${date}: falling back on rate set ${latest.id}`);
+      return repository.getRateSet(latest.validFrom);
+    },
   };
+  return repository;
 }
