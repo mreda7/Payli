@@ -4,13 +4,14 @@ import type { Employee, ParsedEmployeeInput } from '@payli/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { createEmployee, updateEmployee } from '@/app/(app)/employees/actions';
 import {
   EmployeeFormView,
   type EmployeeFocusRequest,
 } from '@/components/employees/employee-form-view';
+import { useLeaveGuard } from '@/components/employees/use-leave-guard';
 import { ApiClientError } from '@/lib/api';
 import {
   EMPLOYEE_FIELDS,
@@ -24,11 +25,13 @@ import {
 import { queryKeys } from '@/lib/query-keys';
 
 export interface EmployeeFormContainerProps {
+  /** Company the form was opened for: a save is refused if the session has changed since. */
+  companyId: string;
   /** The file to edit; absent on the creation form. */
   employee?: Employee | undefined;
 }
 
-export function EmployeeFormContainer({ employee }: EmployeeFormContainerProps) {
+export function EmployeeFormContainer({ companyId, employee }: EmployeeFormContainerProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const locale = useLocale();
@@ -51,8 +54,8 @@ export function EmployeeFormContainer({ employee }: EmployeeFormContainerProps) 
   const save = useMutation({
     mutationFn: async (input: ParsedEmployeeInput) => {
       const result = employee
-        ? await updateEmployee(employee.id, input)
-        : await createEmployee(input);
+        ? await updateEmployee(companyId, employee.id, input)
+        : await createEmployee(companyId, input);
       if (!result.ok) {
         const { status, code, message, details } = result.error;
         throw new ApiClientError(status, code, message, details);
@@ -69,17 +72,7 @@ export function EmployeeFormContainer({ employee }: EmployeeFormContainerProps) 
   const isDirty =
     !save.isSuccess &&
     (Object.keys(values) as EmployeeField[]).some((key) => values[key] !== initialValues[key]);
-  // Closing or reloading the tab with unsaved changes asks the browser's confirmation.
-  useEffect(() => {
-    if (!isDirty) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => {
-      window.removeEventListener('beforeunload', warn);
-    };
-  }, [isDirty]);
+  const leaveGuard = useLeaveGuard(isDirty);
 
   return (
     <EmployeeFormView
@@ -101,10 +94,9 @@ export function EmployeeFormContainer({ employee }: EmployeeFormContainerProps) 
       focusRequest={focusRequest}
       // Still saving while the list opens: the form is not sent twice.
       isSaving={save.isPending || save.isSuccess}
-      isDirty={isDirty}
-      onLeave={() => {
-        router.push('/employees');
-      }}
+      isAskingToLeave={leaveGuard.isAsking}
+      onStay={leaveGuard.stay}
+      onLeave={leaveGuard.leave}
       onSubmit={() => {
         const result = validateEmployeeForm(values);
         if (!result.ok) {

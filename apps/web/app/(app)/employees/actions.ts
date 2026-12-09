@@ -14,6 +14,7 @@ import {
   type EmployeeInput,
   type EmployeeListResponse,
 } from '@payli/contracts';
+import { revalidatePath } from 'next/cache';
 
 import type { ActionResult } from '@/app/(onboarding)/actions';
 import type { SerializedApiError } from '@/app/(auth)/actions';
@@ -97,14 +98,39 @@ function invalidInput(error: Parameters<typeof validationError>[0]): ActionResul
   return { ok: false, error: { status, code, message, details } };
 }
 
-export async function createEmployee(input: EmployeeInput): Promise<ActionResult<Employee>> {
+/**
+ * Another tab may have opened a session on another company since the form was rendered: its
+ * values must not be written to that company.
+ */
+async function sessionChanged(companyId: unknown): Promise<ActionResult<never> | null> {
+  const company = MeResponseSchema.shape.companyId.safeParse(companyId);
+  const session = await getSession();
+  if (company.success && session?.companyId === company.data) return null;
+  return { ok: false, error: { status: 401, code: 'UNAUTHORIZED', message: 'Session changed' } };
+}
+
+/** A saved file is read again everywhere: browser Back never shows the values it replaced. */
+function revalidateEmployees(result: ActionResult<Employee>): ActionResult<Employee> {
+  if (result.ok) revalidatePath('/employees', 'layout');
+  return result;
+}
+
+export async function createEmployee(
+  companyId: string,
+  input: EmployeeInput,
+): Promise<ActionResult<Employee>> {
   const parsed = EmployeeInputSchema.safeParse(input);
   if (!parsed.success) return invalidInput(parsed.error);
+  const changed = await sessionChanged(companyId);
+  if (changed) return changed;
   const api = await createSessionApiClient();
-  return settle(async () => unwrap(await api.employees.$post({ json: parsed.data })));
+  return revalidateEmployees(
+    await settle(async () => unwrap(await api.employees.$post({ json: parsed.data }))),
+  );
 }
 
 export async function updateEmployee(
+  companyId: string,
   id: string,
   input: EmployeeInput,
 ): Promise<ActionResult<Employee>> {
@@ -112,8 +138,12 @@ export async function updateEmployee(
   if (!param.success) return invalidInput(param.error);
   const parsed = EmployeeInputSchema.safeParse(input);
   if (!parsed.success) return invalidInput(parsed.error);
+  const changed = await sessionChanged(companyId);
+  if (changed) return changed;
   const api = await createSessionApiClient();
-  return settle(async () =>
-    unwrap(await api.employees[':id'].$put({ param: param.data, json: parsed.data })),
+  return revalidateEmployees(
+    await settle(async () =>
+      unwrap(await api.employees[':id'].$put({ param: param.data, json: parsed.data })),
+    ),
   );
 }

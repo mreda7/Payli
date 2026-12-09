@@ -1,9 +1,9 @@
 import { EmployeeIdParamSchema, type Employee } from '@payli/contracts';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 import { EmployeeFormContainer } from '@/components/employees/employee-form-container';
 import { ApiClientError, unwrap } from '@/lib/api';
-import { createSessionApiClient } from '@/lib/session';
+import { createSessionApiClient, getSession } from '@/lib/session';
 
 /** The employee file, or null when the API has none for the session's company. */
 async function readEmployee(id: string): Promise<Employee | null> {
@@ -19,8 +19,16 @@ async function readEmployee(id: string): Promise<Employee | null> {
 
 /** Employee file, editable until the employee is archived. */
 export default async function EmployeePage({ params }: PageProps<'/employees/[id]'>) {
+  const session = await getSession();
+  if (!session) redirect('/login');
   const param = EmployeeIdParamSchema.safeParse(await params);
   const employee = param.success ? await readEmployee(param.data.id) : null;
   if (!employee) notFound();
-  return <EmployeeFormContainer employee={employee} />;
+  return (
+    <EmployeeFormContainer
+      key={session.companyId}
+      companyId={session.companyId}
+      employee={employee}
+    />
+  );
 }

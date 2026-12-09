@@ -186,3 +186,88 @@ test('une fiche inconnue affiche une page introuvable en français', async ({ pa
   await page.getByRole('link', { name: text.notFound.back }).click();
   await expect(page).toHaveURL('/employees');
 });
+
+test('le menu latéral et le retour du navigateur demandent aussi confirmation', async ({
+  page,
+  db,
+}) => {
+  await signUp(page, db, 'garde-navigation@boulangerie-martin.fr');
+  await page.goto('/employees');
+  await page.getByRole('link', { name: text.list.add }).click();
+  await expect(page).toHaveURL('/employees/new');
+  await page.getByLabel(form.lastName, { exact: true }).fill('Durand');
+
+  const dialog = page.getByRole('alertdialog', { name: form.leave.title });
+  await page.getByRole('link', { name: fr.nav.dashboard }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: form.leave.stay }).click();
+  await expect(page).toHaveURL('/employees/new');
+
+  await page.goBack();
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL('/employees/new');
+  await dialog.getByRole('button', { name: form.leave.stay }).click();
+  await expect(page.getByLabel(form.lastName, { exact: true })).toHaveValue('Durand');
+
+  await page.goBack();
+  await dialog.getByRole('button', { name: form.leave.confirm }).click();
+  await expect(page).toHaveURL('/employees');
+});
+
+test('après un enregistrement, le retour du navigateur montre les valeurs enregistrées', async ({
+  page,
+  db,
+}) => {
+  const email = 'retour-fiche@boulangerie-martin.fr';
+  await signUp(page, db, email);
+  await seedEmployees(db, email, [{ lastName: 'Durand', firstName: 'Léa' }]);
+  await page.goto('/employees');
+  await row(page).getByRole('link').first().click();
+  await expect(page).toHaveURL(/\/employees\/[0-9a-f-]{36}$/);
+
+  await page.getByLabel(form.baseSalary).fill('2 300,00');
+  await submit(page).click();
+  await expect(page).toHaveURL('/employees');
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/employees\/[0-9a-f-]{36}$/);
+  await expect(page.getByLabel(form.baseSalary)).toHaveValue(/^2\s?300,00$/);
+});
+
+test('un formulaire ouvert pour une entreprise n’enregistre rien dans une autre', async ({
+  page,
+  context,
+  db,
+}) => {
+  // Company B, signed out at once.
+  const other = 'formulaire-onglet-b@boulangerie-martin.fr';
+  await signUp(page, db, other);
+  await page.goto('/');
+  await page.getByRole('button', { name: fr.nav.signOut }).click();
+  await expect(page).toHaveURL('/login');
+
+  // Company A fills the creation form in the first tab.
+  await signUp(page, db, 'formulaire-onglet-a@boulangerie-martin.fr');
+  await page.goto('/employees/new');
+  await fillRequired(page, validNir(), '2 100,00');
+
+  // In a second tab, A signs out and B signs in: the cookie now belongs to B.
+  const tab = await context.newPage();
+  await tab.goto('/');
+  await tab.getByRole('button', { name: fr.nav.signOut }).click();
+  await tab.getByLabel(fr.auth.login.email).fill(other);
+  await tab.getByLabel(fr.auth.login.password, { exact: true }).fill('pain-au-levain-2026');
+  await tab.getByRole('button', { name: fr.auth.login.submit }).click();
+  await expect(tab.getByRole('heading', { level: 1, name: fr.home.title })).toBeVisible();
+
+  await submit(page).click();
+
+  await expect(page.getByText(fr.errors.codes.UNAUTHORIZED)).toBeVisible();
+  await expect(page).toHaveURL('/employees/new');
+  const created = await db`
+    select 1 from employees
+    where company_id in (
+      select company_id from users
+      where email in (${other}, 'formulaire-onglet-a@boulangerie-martin.fr'))`;
+  expect(created).toHaveLength(0);
+});

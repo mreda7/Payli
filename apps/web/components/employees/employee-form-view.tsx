@@ -4,7 +4,7 @@ import type { ContractType, EmployeeStatus } from '@payli/contracts';
 import { Archive, ChevronLeft, CircleAlert, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -46,14 +46,16 @@ export interface EmployeeFormViewProps {
   focusRequest?: EmployeeFocusRequest | undefined;
   isSaving: boolean;
   onSubmit: () => void;
-  /** The form differs from the file it opened with: leaving it asks first. */
-  isDirty: boolean;
-  /** Leaves the form for the list, after the user confirmed. */
+  /** A way out was taken with unsaved changes: the confirmation is open. */
+  isAskingToLeave: boolean;
+  onStay: () => void;
   onLeave: () => void;
 }
 
 type FieldProps = Pick<EmployeeFormViewProps, 'values' | 'onFieldChange' | 'errors'> & {
   disabled: boolean;
+  /** A read-only file has nothing to type: no hints. */
+  readOnly: boolean;
 };
 
 interface FieldShellProps {
@@ -117,12 +119,12 @@ function TextField({
   onFieldChange,
   errors,
   disabled,
+  readOnly,
 }: TextFieldProps) {
   const t = useTranslations('employees.form');
   const id = useId();
   const error = errors[field];
-  // A read-only file has nothing to type: the hints go.
-  const shownHint = disabled ? undefined : hint;
+  const shownHint = readOnly ? undefined : hint;
   return (
     <FieldShell
       id={id}
@@ -242,19 +244,20 @@ export function EmployeeFormView({
   focusRequest,
   isSaving,
   onSubmit,
-  isDirty,
+  isAskingToLeave,
+  onStay,
   onLeave,
 }: EmployeeFormViewProps) {
   const t = useTranslations('employees.form');
   const formRef = useRef<HTMLFormElement>(null);
-  const [isLeaving, setIsLeaving] = useState(false);
-  // Back and Cancel stay links; with unsaved changes they ask before leaving.
-  const confirmLeave = (event: MouseEvent) => {
-    if (!isDirty) return;
-    event.preventDefault();
-    setIsLeaving(true);
+  // Nothing changes while saving: what is sent is what stays on screen.
+  const fieldProps: FieldProps = {
+    values,
+    onFieldChange,
+    errors,
+    disabled: isArchived || isSaving,
+    readOnly: isArchived,
   };
-  const fieldProps: FieldProps = { values, onFieldChange, errors, disabled: isArchived };
 
   useEffect(() => {
     if (!focusRequest) return;
@@ -280,7 +283,6 @@ export function EmployeeFormView({
       <div className="flex max-w-2xl flex-col gap-3">
         <Link
           href="/employees"
-          onClick={confirmLeave}
           className={cn(
             buttonVariants({ variant: 'ghost', size: 'sm' }),
             '-ml-2 self-start text-muted-foreground',
@@ -470,7 +472,6 @@ export function EmployeeFormView({
             <div className="flex flex-col-reverse gap-2 border-t pt-6 sm:flex-row sm:justify-end">
               <Link
                 href="/employees"
-                onClick={confirmLeave}
                 className={cn(buttonVariants({ variant: 'outline' }), 'h-11 sm:h-10')}
               >
                 {t('cancel')}
@@ -490,7 +491,12 @@ export function EmployeeFormView({
         </form>
       </Card>
 
-      <AlertDialog open={isLeaving} onOpenChange={setIsLeaving}>
+      <AlertDialog
+        open={isAskingToLeave}
+        onOpenChange={(open) => {
+          if (!open) onStay();
+        }}
+      >
         <AlertDialogContent className="rounded-lg">
           <AlertDialogHeader>
             <AlertDialogTitle>{t('leave.title')}</AlertDialogTitle>
