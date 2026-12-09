@@ -348,3 +348,18 @@ describe('contract and database enums', () => {
     );
   });
 });
+
+describe('getRateSetWithFallback on the last day of the reference', () => {
+  it('reads the latest set on its last day without a warning, and falls back the day after', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const { summer } = await insertYear();
+      expect((await repository.getRateSetWithFallback('2026-12-31'))?.id).toBe(summer);
+      expect(warn).not.toHaveBeenCalled();
+      expect((await repository.getRateSetWithFallback('2027-01-01'))?.id).toBe(summer);
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});

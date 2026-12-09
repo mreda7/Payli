@@ -162,3 +162,19 @@ describe('smicReferenceDate', () => {
     );
   });
 });
+
+describe('smicMinimumSalary at its limits', () => {
+  it('keeps 151.66 h as typed and caps 151.68 h at the full-time minimum', () => {
+    // 12.51 € × 151.66 h = 189 726.66 cents.
+    expect(minimum(SMIC_DEC_2026, 15_166)).toBe(189_727);
+    expect(minimum(SMIC_DEC_2026, 15_168)).toBe(189_735);
+  });
+
+  it('counts a 29 February birthday on 1 March in a common year', () => {
+    const leapling = '2008-02-29';
+    expect(minimum(SMIC_DEC_2026, 15_167, leapling, '2025-02-28')).toBe(151_788);
+    expect(minimum(SMIC_DEC_2026, 15_167, leapling, '2025-03-01')).toBe(170_762);
+    expect(minimum(SMIC_DEC_2026, 15_167, leapling, '2026-02-28')).toBe(170_762);
+    expect(minimum(SMIC_DEC_2026, 15_167, leapling, '2026-03-01')).toBe(189_735);
+  });
+});

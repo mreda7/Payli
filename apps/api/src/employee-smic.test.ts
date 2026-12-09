@@ -257,4 +257,38 @@ describe('PUT /employees/:id', () => {
     const other = await tenant(appAt(DECEMBER));
     expect((await put(other, id, { baseSalary: 0 })).status).toBe(404);
   });
+
+  it('answers 404 for a missing employee without reading the rate reference', async () => {
+    const cookie = await tenant(appAt(DECEMBER));
+    const warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const missing = '00000000-0000-4000-8000-000000000000';
+    const res = await put(cookie, missing, { hireDate: '2027-02-01', baseSalary: 0 });
+    expect(res.status).toBe(404);
+    expect(warnings).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 for an archived employee before checking the SMIC', async () => {
+    const { cookie, id } = await hiredInJuly();
+    const archive = await send(appAt(DECEMBER), 'POST', `/employees/${id}/archive`, cookie, {});
+    expect(archive.status).toBe(200);
+    const res = await put(cookie, id, { baseSalary: 0 });
+    expect(res.status).toBe(409);
+    expect(ApiErrorBodySchema.parse(await res.json()).error.code).toBe('EMPLOYEE_ARCHIVED');
+  });
+
+  it('does not read the rate reference when no field of the rule changes', async () => {
+    const july = appAt(new Date('2026-07-01T10:00:00.000Z'));
+    const cookie = await tenant(july);
+    const future = { hireDate: '2027-02-01', baseSalary: 189_735 };
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const res = await post(july, cookie, future);
+    expect(res.status).toBe(201);
+    const { id } = EmployeeSchema.parse(await res.json());
+    vi.restoreAllMocks();
+
+    const warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const edit = await put(cookie, id, { ...future, addressLine1: '5 avenue Foch' });
+    expect(edit.status).toBe(200);
+    expect(warnings).not.toHaveBeenCalled();
+  });
 });

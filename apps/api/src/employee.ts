@@ -294,15 +294,30 @@ export function employeeRoutes({
         const companyId = c.get('companyId');
         const { id } = c.req.valid('param');
         const input = c.req.valid('json');
-        const belowSmic = await smicError(input);
         const columns = toEmployeeColumns(input);
+        const changesSmicFields = (current: EmployeeRow) =>
+          SMIC_FIELDS.some((field) => current[field] !== columns[field]);
+        // 404 and 409 first, then the SMIC, read outside the transaction (a test database has a
+        // single connection) and only for a change the rule reads: a SMIC raise does not lock
+        // other edits.
+        const [before] = await db
+          .select()
+          .from(employees)
+          .where(and(eq(employees.id, id), eq(employees.companyId, companyId)));
+        if (!before) notFound();
+        if (before.archivedAt !== null) archived();
+        const checked = changesSmicFields(before);
+        const belowSmic = checked ? await smicError(input) : null;
         let row: EmployeeRow | undefined;
         try {
           row = await db.transaction(async (tx) => {
             const current = await lockActive(tx, companyId, id);
-            // Only a change the rule reads is checked: a SMIC raise does not lock other edits.
-            if (belowSmic && SMIC_FIELDS.some((field) => current[field] !== columns[field])) {
-              throw belowSmic;
+            if (changesSmicFields(current)) {
+              if (belowSmic) throw belowSmic;
+              // Changed by another request since the check was skipped: the client retries.
+              if (!checked) {
+                throw new ApiError(409, 'CONFLICT', 'Ce salarié vient d’être modifié : réessayez');
+              }
             }
             const [updated] = await tx
               .update(employees)
