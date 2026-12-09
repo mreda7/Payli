@@ -311,6 +311,29 @@
         "label": "Afficher les salariés",
         "active": "Actifs",
         "archived": "Archivés"
+      },
+      "search": "Rechercher un salarié par son nom",
+      "columns": {
+        "name": "Nom",
+        "jobTitle": "Emploi",
+        "status": "Statut",
+        "contractType": "Contrat",
+        "hireDate": "Date d'entrée",
+        "nir": "NIR"
+      },
+      "empty": {
+        "title": "Aucun salarié pour l'instant",
+        "description": "Ajoute ton premier salarié pour préparer ses fiches de paie.",
+        "archived": "Aucun salarié archivé.",
+        "search": "Aucun salarié ne correspond à ta recherche."
+      },
+      "error": "Impossible de charger tes salariés.",
+      "retry": "Réessayer",
+      "pagination": {
+        "label": "Pages de la liste des salariés",
+        "previous": "Page précédente",
+        "next": "Page suivante",
+        "summary": "Page {page} sur {pageCount}"
       }
     },
     "form": {
