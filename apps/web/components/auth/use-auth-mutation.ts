@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -27,6 +27,7 @@ export function useAuthMutation<Schema extends z.ZodType>({
   redirectTo,
 }: Options<Schema>) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const tErrors = useTranslations('errors');
   const tAuth = useTranslations('auth.errors');
 
@@ -41,6 +42,9 @@ export function useAuthMutation<Schema extends z.ZodType>({
       }
     },
     onSuccess: () => {
+      // A new session may belong to another company: no data cached for the previous one (the
+      // browser keeps one query client across sign-out and sign-in) may render for it.
+      queryClient.removeQueries();
       // Server Components (app shell, session) are rendered again with the new cookie.
       router.replace(redirectTo);
       router.refresh();

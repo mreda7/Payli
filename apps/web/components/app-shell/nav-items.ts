@@ -32,7 +32,7 @@ export interface ActionItem {
 export const MAIN_NAV: readonly NavItem[] = [
   { key: 'dashboard', icon: LayoutDashboard, href: '/' },
   { key: 'payroll', icon: CalendarCheck },
-  { key: 'employees', icon: Users },
+  { key: 'employees', icon: Users, href: '/employees' },
 ];
 
 /** "Espace de travail" section of the side menu. */

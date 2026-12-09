@@ -37,10 +37,10 @@ test('⌘K ouvre le menu de commandes, qui filtre sans accents et ouvre la page 
   await expect(commandInput(page)).toBeFocused();
 
   // A page that does not exist yet is listed, marked, and cannot be chosen.
-  await commandInput(page).fill('salaries');
-  const employees = page.getByRole('option', { name: fr.nav.employees });
-  await expect(employees).toHaveAttribute('aria-disabled', 'true');
-  await expect(employees).toContainText(commands.soon);
+  await commandInput(page).fill('paie');
+  const payroll = page.getByRole('option', { name: fr.nav.payroll });
+  await expect(payroll).toHaveAttribute('aria-disabled', 'true');
+  await expect(payroll).toContainText(commands.soon);
 
   await commandInput(page).fill('zzz');
   await expect(page.getByText(commands.empty.replace('{query}', 'zzz'))).toBeVisible();

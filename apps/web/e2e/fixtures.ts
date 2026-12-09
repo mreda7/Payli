@@ -5,7 +5,8 @@
  * - The reset keeps the rate reference seeded by the migrations (`REFERENCE_TABLES`).
  * - `completeCompany` : remplit la fiche légale d'une entreprise, comme un onboarding terminé.
  * - `validNir`: synthetic NIR, distinct at each call, with a valid control key.
- * Les fixtures métier (`authenticatedPage`, `seedEmployees`…) arrivent avec leurs routes API.
+ * - `seedEmployees`: inserts fictitious employees into a company, active or archived.
+ * Les fixtures métier (`authenticatedPage`…) arrivent avec leurs routes API.
  */
 import { test as base } from '@playwright/test';
 import postgres, { type Sql } from 'postgres';
@@ -81,4 +82,42 @@ export function validNir(): string {
   const body = `1900475056${String(nirSequence).padStart(3, '0')}`;
   const key = 97 - (Number(body) % 97);
   return `${body}${String(key).padStart(2, '0')}`;
+}
+
+/** A fictitious employee to insert; every field but the names has a default. */
+export interface SeedEmployee {
+  lastName: string;
+  firstName: string;
+  jobTitle?: string;
+  status?: 'cadre' | 'non_cadre';
+  contractType?: 'CDI' | 'CDD';
+  /** `YYYY-MM-DD`. */
+  hireDate?: string;
+  nir?: string;
+  archived?: boolean;
+}
+
+/**
+ * Inserts employees into the company of `email`, straight into the database, and returns them
+ * with their NIR. Names and NIR are fictitious (`validNir`); the salary is a fixed 2 100 €.
+ */
+export async function seedEmployees(
+  db: Sql,
+  email: string,
+  employees: readonly SeedEmployee[],
+): Promise<(SeedEmployee & { nir: string })[]> {
+  const seeded = employees.map((employee) => ({ ...employee, nir: employee.nir ?? validNir() }));
+  for (const employee of seeded) {
+    await db`insert into employees (
+        company_id, last_name, first_name, nir, birth_date, address_line1, postal_code, city,
+        job_title, status, contract_type, hire_date, base_salary_cents, archived_at)
+      values (
+        (select company_id from users where email = ${email}),
+        ${employee.lastName}, ${employee.firstName}, ${employee.nir}, '1990-04-12',
+        '8 rue des Lilas', '69003', 'Lyon', ${employee.jobTitle ?? 'Vendeuse'},
+        ${employee.status ?? 'non_cadre'}, ${employee.contractType ?? 'CDI'},
+        ${employee.hireDate ?? '2024-09-02'}, 210000,
+        ${employee.archived === true ? db`now()` : null})`;
+  }
+  return seeded;
 }
