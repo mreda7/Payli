@@ -126,10 +126,16 @@ const EmployeeFieldsSchema = z.object({
   pasRate: PasRateSchema.nullable().default(null),
 });
 
-/** Runs a cross-field rule only when the fields it reads are valid on their own. */
+/**
+ * Runs a cross-field rule only on an object (an issue at the root means the input is not one)
+ * whose fields it reads are valid on their own.
+ */
 function fieldsValid(...fields: string[]) {
   return (payload: { issues: readonly { path?: readonly PropertyKey[] }[] }) =>
-    payload.issues.every((issue) => !fields.includes(String(issue.path?.[0])));
+    payload.issues.every((issue) => {
+      const field = issue.path?.[0];
+      return field !== undefined && !fields.includes(String(field));
+    });
 }
 
 /** `POST /employees` and `PUT /employees/:id`. */

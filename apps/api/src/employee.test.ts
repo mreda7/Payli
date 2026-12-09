@@ -608,7 +608,11 @@ describe('tenant isolation', () => {
     };
 
     const res = await send('POST', `/employees?companyId=${bob.companyId}`, options);
-    const list = await send('GET', `/employees?companyId=${bob.companyId}`, options);
+    // A GET carries no body: only the query and the header are sent.
+    const list = await send('GET', `/employees?companyId=${bob.companyId}`, {
+      cookie: options.cookie,
+      headers: options.headers,
+    });
 
     expect(res.status).toBe(201);
     const { id } = await employeeOf(res);

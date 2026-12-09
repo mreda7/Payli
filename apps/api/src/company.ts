@@ -33,6 +33,7 @@ import { Hono } from 'hono';
 import { requireAuth, type Auth, type AuthEnv } from './auth.ts';
 import { createCompanyLookup, type CompanyLookup } from './company-lookup.ts';
 import { ApiError } from './errors.ts';
+import { isUniqueViolation, pgErrorCode } from './pg-errors.ts';
 import { validate } from './validation.ts';
 
 const { companies, companyHistory, companyOnboardingDrafts } = schema;
@@ -103,20 +104,6 @@ function toSavedDraft(row: DraftRow): SavedOnboardingDraft {
   // Only `PUT /company/onboarding-draft` writes `data`, always parsed by `OnboardingDraftSchema`.
   const draft = row.data as OnboardingDraft;
   return { ...draft, updatedAt: row.updatedAt.toISOString() };
-}
-
-/** Postgres error code of an error, whether raw or wrapped by Drizzle in `cause`. */
-function pgErrorCode(error: unknown): unknown {
-  for (let current = error; current instanceof Error; current = current.cause) {
-    const { code } = current as { code?: unknown };
-    if (code !== undefined) return code;
-  }
-  return undefined;
-}
-
-/** Postgres unique violation, whether raw or wrapped by Drizzle in `cause`. */
-function isUniqueViolation(error: unknown): boolean {
-  return pgErrorCode(error) === '23505';
 }
 
 /** Every user has a company (`users.company_id` is required): a missing one is a broken setup. */
