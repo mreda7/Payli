@@ -306,6 +306,7 @@
   "employees": {
     "list": {
       "title": "Salariés",
+      "description": "Retrouve les fiches de tes salariés, actifs et archivés.",
       "add": "Ajouter un salarié",
       "filter": {
         "label": "Afficher les salariés",
@@ -313,6 +314,7 @@
         "archived": "Archivés"
       },
       "search": "Rechercher un salarié par son nom",
+      "count": "{count, plural, =0 {Aucun salarié} one {# salarié} other {# salariés}}",
       "columns": {
         "name": "Nom",
         "jobTitle": "Emploi",

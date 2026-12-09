@@ -1,0 +1,106 @@
+'use client';
+
+import { EMPLOYEE_PAGE_SIZE } from '@payli/contracts';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import type { Route } from 'next';
+import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { useEffect, useState } from 'react';
+
+import { listEmployees } from '@/app/(app)/employees/actions';
+import {
+  EmployeeListView,
+  type EmployeeListEmptyReason,
+} from '@/components/employees/employee-list-view';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { abortable } from '@/lib/abortable';
+import { ApiClientError } from '@/lib/api';
+import { employeeListHref, pageCount } from '@/lib/employee-list';
+import { describeError } from '@/lib/errors';
+import { queryKeys } from '@/lib/query-keys';
+
+/** Wait after the last keystroke before searching. */
+const SEARCH_DEBOUNCE_MS = 300;
+
+// The create form (/employees/new) arrives with another ticket of M2-US1; the link points to it.
+const ADD_EMPLOYEE_HREF: Route = '/employees/new';
+
+export interface EmployeeListContainerProps {
+  /** Page and filter read from the URL by the page. */
+  page: number;
+  archived: boolean;
+}
+
+export function EmployeeListContainer({ page, archived }: EmployeeListContainerProps) {
+  const router = useRouter();
+  const tErrors = useTranslations('errors');
+  // The search text stays here, never in the URL: a name stays out of the history and the logs.
+  const [search, setSearch] = useState('');
+  const q = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
+
+  const list = useQuery({
+    queryKey: queryKeys.employeeList({ q, page, archived }),
+    // Leaving a query aborts its signal, so a late answer never shows for the new one.
+    queryFn: async ({ signal }) => {
+      const result = await abortable(listEmployees({ q, page, archived }), signal);
+      if (!result.ok) {
+        const { status, code, message, details } = result.error;
+        throw new ApiClientError(status, code, message, details);
+      }
+      // The filter and search the list answers: the empty state follows the list on screen.
+      return { ...result.data, q, archived };
+    },
+    // The previous list stays on screen while the next page, filter or search loads.
+    placeholderData: keepPreviousData,
+  });
+
+  const data = list.data;
+  const pages = data ? pageCount(data.total, EMPLOYEE_PAGE_SIZE) : 1;
+
+  // A page past the end (old link, employees archived meanwhile) goes to the last page.
+  const isPastEnd = data !== undefined && !list.isPlaceholderData && page > pages;
+  useEffect(() => {
+    if (isPastEnd) router.replace(employeeListHref({ page: pages, archived }));
+  }, [isPastEnd, pages, archived, router]);
+
+  const emptyReason: EmployeeListEmptyReason = data?.q
+    ? 'noMatch'
+    : data?.archived
+      ? 'noArchived'
+      : 'noEmployee';
+
+  return (
+    <EmployeeListView
+      search={search}
+      onSearchChange={(value) => {
+        setSearch(value);
+        // A new search starts from the first page.
+        if (page !== 1) router.replace(employeeListHref({ page: 1, archived }));
+      }}
+      archived={archived}
+      onArchivedChange={(next) => {
+        router.push(employeeListHref({ page: 1, archived: next }));
+      }}
+      employees={data?.items ?? []}
+      total={data?.total ?? 0}
+      emptyReason={emptyReason}
+      isLoading={list.isPending}
+      isRefreshing={list.isPlaceholderData}
+      error={list.isError ? describeError(list.error, tErrors).message : undefined}
+      onRetry={() => {
+        void list.refetch();
+      }}
+      pagination={
+        data && (pages > 1 || page > 1)
+          ? {
+              page,
+              pageCount: pages,
+              previousHref: page > 1 ? employeeListHref({ page: page - 1, archived }) : undefined,
+              nextHref: page < pages ? employeeListHref({ page: page + 1, archived }) : undefined,
+            }
+          : undefined
+      }
+      addHref={ADD_EMPLOYEE_HREF}
+    />
+  );
+}
