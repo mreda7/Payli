@@ -3,7 +3,7 @@
  * - `db` : connexion à la base E2E (une par worker).
  * - Reset automatique de la base au début de chaque fichier de test.
  * - `completeCompany` : remplit la fiche légale d'une entreprise, comme un onboarding terminé.
- * - `validNir` : NIR synthétique, différent à chaque appel, avec une clé de contrôle valide.
+ * - `validNir`: synthetic NIR, distinct at each call, with a valid control key.
  * Les fixtures métier (`authenticatedPage`, `seedEmployees`…) arrivent avec leurs routes API.
  */
 import { test as base } from '@playwright/test';

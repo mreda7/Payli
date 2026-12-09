@@ -342,7 +342,7 @@
     "archive": {
       "action": "Archiver",
       "title": "Archiver ce salarié ?",
-      "description": "Il n'apparaîtra plus dans tes salariés actifs ni dans tes prochaines paies. Sa fiche reste consultable dans les salariés archivés.",
+      "description": "Il n'apparaîtra plus dans tes salariés actifs. Sa fiche restera consultable dans les salariés archivés, mais tu ne pourras plus la modifier ni le remettre parmi les actifs.",
       "cancel": "Annuler",
       "confirm": "Archiver le salarié"
     }
