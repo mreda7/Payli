@@ -340,6 +340,16 @@
     },
     "form": {
       "createTitle": "Nouveau salarié",
+      "createDescription": "Renseigne sa fiche : elle sert à préparer ses bulletins de paie.",
+      "editDescription": "Les changements valent pour les prochains bulletins de paie.",
+      "archivedNotice": "Ce salarié est archivé : sa fiche est en lecture seule.",
+      "back": "Retour aux salariés",
+      "sections": {
+        "identity": "Identité",
+        "address": "Adresse",
+        "contract": "Contrat",
+        "pay": "Rémunération"
+      },
       "lastName": "Nom",
       "firstName": "Prénom",
       "nir": "Numéro de sécurité sociale (NIR)",
@@ -365,7 +375,38 @@
       "monthlyHours": "Heures mensuelles",
       "baseSalary": "Salaire de base mensuel brut",
       "pasRate": "Taux de prélèvement à la source",
-      "submit": "Enregistrer"
+      "optional": "Facultatif",
+      "cancel": "Annuler",
+      "submit": "Enregistrer",
+      "hints": {
+        "nir": "15 caractères, espaces acceptés.",
+        "monthlyHours": "151,67 h pour un temps plein.",
+        "baseSalary": "En euros, par exemple 1 897,35.",
+        "pasRate": "En %. L’administration fiscale te le transmet après ta déclaration sociale (DSN). Sans taux connu, laisse vide : le taux neutre, fixé selon le salaire, s’applique.",
+        "classification": "Niveau ou coefficient prévu par ta convention collective, si tu le connais."
+      },
+      "saving": "Enregistrement…",
+      "errors": {
+        "required": "Ce champ est obligatoire.",
+        "tooLong": "Ce texte est trop long.",
+        "nirFormat": "Le NIR compte 15 caractères (chiffres, ou 2A / 2B pour la Corse).",
+        "nirKey": "Ce NIR est invalide : vérifie les chiffres et la clé.",
+        "dateInvalid": "Saisis une date valide.",
+        "birthDateTooOld": "Saisis une date de naissance postérieure à 1900.",
+        "tooYoung": "Le salarié doit avoir au moins 14 ans à sa date d’entrée.",
+        "exitBeforeHire": "La date de sortie ne peut pas précéder la date d’entrée.",
+        "postalCodeFormat": "Le code postal compte 5 chiffres.",
+        "salaryInvalid": "Saisis un montant en euros, par exemple 1 897,35.",
+        "hoursInvalid": "Saisis un nombre d’heures entre 0,01 et 227,50, par exemple 151,67.",
+        "pasRateInvalid": "Saisis un taux entre 0 et 100 %, par exemple 7,5.",
+        "salaryBelowSmic": "Le salaire de base est inférieur au SMIC : il doit atteindre au moins {minimum} pour ces heures mensuelles."
+      },
+      "leave": {
+        "title": "Quitter sans enregistrer ?",
+        "description": "Les informations saisies dans cette fiche seront perdues.",
+        "stay": "Continuer la saisie",
+        "confirm": "Quitter sans enregistrer"
+      }
     },
     "archive": {
       "action": "Archiver",
@@ -373,6 +414,11 @@
       "description": "Il n'apparaîtra plus dans tes salariés actifs. Sa fiche restera consultable dans les salariés archivés, mais tu ne pourras plus la modifier ni le remettre parmi les actifs.",
       "cancel": "Annuler",
       "confirm": "Archiver le salarié"
+    },
+    "notFound": {
+      "title": "Salarié introuvable",
+      "description": "Cette fiche n’existe pas ou n’appartient pas à ton entreprise.",
+      "back": "Retour aux salariés"
     }
   }
 }

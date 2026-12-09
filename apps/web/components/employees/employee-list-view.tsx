@@ -268,10 +268,16 @@ export function EmployeeListView({
               {header}
               <TableBody>
                 {employees.map((employee) => (
-                  <TableRow key={employee.id} className="hover:bg-muted">
+                  // The name link covers the row: a click anywhere on it opens the file.
+                  <TableRow key={employee.id} className="relative hover:bg-muted">
                     <TableCell className="px-4 py-3">
-                      <span className="font-medium">{employee.lastName}</span>{' '}
-                      <span className="text-muted-foreground">{employee.firstName}</span>
+                      <Link
+                        href={`/employees/${employee.id}`}
+                        className="rounded-sm outline-none after:absolute after:inset-0 focus-visible:ring-3 focus-visible:ring-ring/50"
+                      >
+                        <span className="font-medium">{employee.lastName}</span>{' '}
+                        <span className="text-muted-foreground">{employee.firstName}</span>
+                      </Link>
                     </TableCell>
                     <TableCell className="px-4 py-3">{employee.jobTitle}</TableCell>
                     <TableCell className="px-4 py-3">

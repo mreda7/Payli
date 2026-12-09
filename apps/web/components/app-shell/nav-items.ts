@@ -44,7 +44,7 @@ export const WORKSPACE_NAV: readonly NavItem[] = [
 /** Actions offered by the command menu, after the pages. */
 export const ACTIONS: readonly ActionItem[] = [
   { key: 'runPayroll', icon: Play },
-  { key: 'addEmployee', icon: UserPlus },
+  { key: 'addEmployee', icon: UserPlus, href: '/employees/new' },
 ];
 
 /** Page of the menu that matches the path: the deepest `href` that prefixes it. */
