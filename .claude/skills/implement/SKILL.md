@@ -14,6 +14,7 @@ Respecte scrupuleusement ce protocole en 5 étapes. Ne saute aucune étape de v�
 ### Étape 1 : Lecture du Ticket & Routage Intelligent
 1. Utilise le serveur MCP `linear` pour récupérer l'intégralité du ticket `$ARGUMENTS` (titre, description, labels, sous-tâches, critères d'acceptation, relations bloquantes).
    - Si `$ARGUMENTS` est un identifiant Linear (ex. `BON-16`), utilise `get_issue` directement.
+   - **Session sans Linear** (repli de `/implement-us`, Étape 3, point 2) : si le prompt système le dit et fournit le texte du ticket, ses précisions, ses identifiants et son `gitBranchName`, ils remplacent `get_issue` : ne lance aucun appel au MCP `linear`. Saute les mises à jour de statut et les commentaires Linear (point 6, Étape 5 points 4 et 6) : `/implement-us` les fait. Le reste du flux, jusqu'à la fusion, est inchangé.
    - Si c'est un identifiant du PRD (ex. `[M0-US1-T1]`), retrouve l'issue avec `list_issues` (paramètre `query`) : son titre commence par cet identifiant. S'il y a zéro ou plusieurs résultats, arrête-toi et demande à l'utilisateur.
    - Note **l'identifiant officiel Linear** (ex. `BON-16`, et sa forme minuscule `bon-16`), **l'identifiant du PRD** (ex. `M0-US1-T1`) et le **`gitBranchName`**. Ce sont eux, et non `$ARGUMENTS`, qui servent pour les branches, les worktrees, les commits, la PR et la mise à jour du statut.
    - **Aiguillage user story** (décision D3 de `docs/outillage-agentique.md`) :

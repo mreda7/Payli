@@ -8,6 +8,8 @@ Le diff à relire (`git diff main...HEAD`, ou celui de la PR), le ticket Linear 
 
 S'il manque le diff, sa base, sa tête ou le ticket, le relecteur le dit et s'arrête sans rendre de constat. Un élément qui ne sert qu'à certains points de la grille (résultat d'un test ou d'une commande, comparaison, captures ou aperçu) ne l'arrête pas : ces points sont des points non vérifiés (§ Le rapport).
 
+**Relecture de spec** (avant l'arrêt 1 de `/implement-us`, D3) : il n'y a pas encore de code. Le prompt le dit explicitement et fournit le texte des tickets de la user story et les réponses proposées par l'orchestrateur ; ils tiennent lieu de diff, de base et de tête, et leur absence de diff n'arrête pas le relecteur. Il applique les points « À vérifier » de sa grille à la spec et rend chaque ambiguïté, manque ou contradiction comme un constat au format ci-dessous : **Fichier** = l'identifiant Linear du ticket, **Ligne** = la section du ticket, **Preuve** = la phrase du ticket ou de la source citée. Les points qui demandent du code sont des points non vérifiés.
+
 ## Un constat
 
 Chaque constat est un bloc, dans cet ordre :
