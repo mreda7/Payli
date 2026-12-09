@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { toast } from 'sonner';
 
 import { archiveEmployee, createEmployee, updateEmployee } from '@/app/(app)/employees/actions';
 import {
@@ -38,6 +39,7 @@ export function EmployeeFormContainer({ companyId, employee }: EmployeeFormConta
   const locale = useLocale();
   const tErrors = useTranslations('errors');
   const tEmployee = useTranslations('employees.form.errors');
+  const tSaved = useTranslations('employees.form.saved');
   const [initialValues] = useState(() =>
     employee ? employeeFormValues(employee) : EMPTY_EMPLOYEE_VALUES,
   );
@@ -69,6 +71,8 @@ export function EmployeeFormContainer({ companyId, employee }: EmployeeFormConta
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.employees() });
+      // The Toaster lives in the root providers: the toast stays visible on the list.
+      toast.success(tSaved(employee ? 'updated' : 'created'));
       router.push('/employees');
     },
     onError: async (error) => {

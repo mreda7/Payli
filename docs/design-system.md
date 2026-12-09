@@ -131,7 +131,7 @@ La bibliothèque est **shadcn/ui, style `base-nova`, bâti sur Base UI** (`@base
 | Vide | Bloc centré, sans carte : une petite illustration au trait (SVG dessiné avec les tokens, `border` et `primary`, jamais d'image générée) ou à défaut une icône `lucide` dans un cercle `bg-muted`, titre `text-base font-semibold`, une phrase d'explication, une action primaire. |
 | Erreur | Bandeau `Alert` destructive avec le message traduit (`lib/errors.ts`) et un bouton « Réessayer ». |
 | Action irréversible (clôture, suppression) | `AlertDialog` qui rappelle la conséquence (« Les bulletins ne pourront plus être modifiés. ») ; bouton de confirmation au libellé explicite. |
-| Retour d'action | Toast court (« Salarié ajouté. »). |
+| Retour d'action | Toast court (« Salarié ajouté. ») : `toast.success` de `sonner`, texte dans `messages/fr.json`. Le `Toaster` est monté une seule fois dans `components/providers.tsx`, en bas à droite, pour rester visible après une navigation. |
 | Détail / traçabilité | `Sheet` latéral à droite, sans quitter la liste. |
 
 ## 8. Textes
