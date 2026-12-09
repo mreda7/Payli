@@ -282,7 +282,7 @@ PRD dédié : [prd-copilot-validated.md](./prd-copilot-validated.md) (validé le
 
 ## Annexe — Paramètres 2026 vérifiés (2026-12-03)
 
-> Vérifiés sur des sources secondaires concordantes (legisocial, DREETS, éditeurs de paie). Ils doivent être confirmés sur les textes officiels avant la mise en production. **Plusieurs paramètres changent en cours d'année** : le référentiel contient quatre `rate_sets` pour 2026 (01/01, 01/05, 01/06 et 01/12). Mise à jour du 2026-12-08, validée par l'humain : SMIC au 01/12/2026 et plafond du FNAL.
+> Vérifiés sur des sources secondaires concordantes (legisocial, DREETS, éditeurs de paie). Ils doivent être confirmés sur les textes officiels avant la mise en production. **Plusieurs paramètres changent en cours d'année** : le référentiel contient quatre `rate_sets` pour 2026 (01/01, 01/05, 01/06 et 01/12). Mise à jour du 2026-12-08, validée par l'humain : SMIC au 01/12/2026 et plafond du FNAL. **Mayotte est hors périmètre** (décision du 2026-12-09) : elle a son propre SMIC, que le référentiel ne contient pas.
 
 | Paramètre | Valeur | Période |
 |---|---|---|
