@@ -174,12 +174,15 @@ case "$cmd" in
 
   wait-replies)
     # For rounds with replies but no push: no check run starts, so wait for CodeRabbit's
-    # chat answers instead (chat.auto_reply: true).
+    # chat answers instead (chat.auto_reply: true). Only blocking threads are awaited: a
+    # Minor thread never holds the loop.
     pr="$1"; timeout_min="${2:-15}"
     deadline=$(( $(date +%s) + timeout_min * 60 ))
     while :; do
       pending=$("$0" threads "$pr" | jq --arg bot "$BOT_GQL" \
-        '[.[] | select(.last_author != $bot) | .thread_id]')
+        '[.[] | select(.last_author != $bot)
+              | select(.severity == "Critical" or .severity == "Major" or .severity == "unknown")
+              | .thread_id]')
       if [[ "$(jq length <<<"$pending")" == "0" ]]; then
         echo '{"pending": []}'; exit 0
       fi
