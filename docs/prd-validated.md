@@ -293,7 +293,7 @@ PRD dédié : [prd-copilot-validated.md](./prd-copilot-validated.md) (validé le
 | PMSS | 4 005 € | 2026 |
 | Maladie (patronal) | 13 % (taux réduit de 7 % supprimé) | 2026 |
 | Allocations familiales (patronal) | 5,25 % (taux réduit de 3,45 % supprimé) | 2026 |
-| FNAL (patronal) | 0,10 % sur la rémunération plafonnée à 1 PMSS (moins de 50 salariés) ; 0,50 % sans plafond à partir de 50 salariés (sources secondaires : CCI Paris, CAPEB, Tissot, PayFit ; référence officielle : urssaf.fr, page FNAL ; validé le 2026-12-08) | 2026 |
+| FNAL (patronal) | 0,10 % sur la rémunération plafonnée à 1 PMSS (moins de 50 salariés) ; 0,50 % sans plafond à partir de 50 salariés, seuil compté seulement après 5 années civiles consécutives à 50 ou plus (lissage de la loi PACTE : un employeur à 50 pour la première fois en 2022 reste à 0,10 % plafonné en 2026 et passe à 0,50 % en 2027 ; une entreprise créée avec au moins 50 salariés applique 0,50 % dès sa création, à confirmer) ; hors cible du produit (1 à 10 salariés) et non modélisé dans le référentiel (sources secondaires : CCI Paris, CAPEB, Tissot, PayFit ; référence officielle : urssaf.fr, page FNAL ; validé le 2026-12-08) | 2026 |
 | RGDU ✅ officiel | Tmin 0,0200, Tdelta 0,3781 (FNAL 0,10 %) / 0,3821 (FNAL 0,50 %), P = 1,75, sortie à 3 SMIC, SMIC de référence gelé à 12,02 € (décret 2026-509) | 2026 |
 | AGIRC-ARRCO (taux appelés) | T1 7,87 %, T2 21,59 % (inchangés) | 2026 |
 | CEG | T1 2,15 % (0,86 % sal. / 1,29 % pat.), T2 2,70 % (1,08 % / 1,62 %) | 2026 |
