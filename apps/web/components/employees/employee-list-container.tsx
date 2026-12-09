@@ -97,7 +97,8 @@ export function EmployeeListContainer({ companyId, page, archived }: EmployeeLis
       total={data?.total ?? 0}
       emptyReason={emptyReason}
       isLoading={list.isPending}
-      isRefreshing={list.isPlaceholderData}
+      // A stale cached page refetches in the background: it shows as busy too.
+      isRefreshing={list.isPlaceholderData || (list.isFetching && !list.isPending)}
       error={list.isError ? describeError(list.error, tErrors).message : undefined}
       onRetry={() => {
         void list.refetch();

@@ -105,3 +105,21 @@ test('un salarié archivé entre-temps : le refus est traduit et la fiche passe 
   await expect(page.getByText(text.form.archivedNotice)).toBeVisible();
   await expect(archiveButton(page)).toHaveCount(0);
 });
+
+test('enregistrer une fiche archivée entre-temps : le refus est traduit et la fiche passe en lecture seule', async ({
+  page,
+  db,
+}) => {
+  const id = await signUpWithEmployee(page, db, 'enregistrement-conflit@boulangerie-martin.fr');
+  await page.goto(`/employees/${id}`);
+  await expect(archiveButton(page)).toBeVisible();
+  // Another tab archives the employee while this file is open.
+  await db`update employees set archived_at = now() where id = ${id}`;
+
+  await page.getByLabel(text.form.baseSalary).fill('2 300,00');
+  await page.getByRole('button', { name: text.form.submit }).click();
+
+  await expect(page.getByText(fr.errors.codes.EMPLOYEE_ARCHIVED)).toBeVisible();
+  await expect(page.getByText(text.form.archivedNotice)).toBeVisible();
+  await expect(page.getByRole('button', { name: text.form.submit })).toHaveCount(0);
+});

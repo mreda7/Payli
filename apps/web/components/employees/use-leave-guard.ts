@@ -15,8 +15,22 @@ export function useLeaveGuard(isDirty: boolean) {
   const router = useRouter();
   const [target, setTarget] = useState<LeaveTarget | null>(null);
   const hasExtraEntry = useRef(false);
+  const isDirtyRef = useRef(isDirty);
+
+  // A Back while the form is clean consumes the extra entry with no guard listening: forget it,
+  // so the next dirty period pushes a new one before Back can leave the page.
+  useEffect(() => {
+    const onPopState = () => {
+      if (!isDirtyRef.current) hasExtraEntry.current = false;
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+    };
+  }, []);
 
   useEffect(() => {
+    isDirtyRef.current = isDirty;
     if (!isDirty) return;
     const onClick = (event: MouseEvent) => {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {

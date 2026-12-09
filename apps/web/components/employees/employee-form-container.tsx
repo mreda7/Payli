@@ -71,7 +71,11 @@ export function EmployeeFormContainer({ companyId, employee }: EmployeeFormConta
       await queryClient.invalidateQueries({ queryKey: queryKeys.employees() });
       router.push('/employees');
     },
-    onError: showError,
+    onError: async (error) => {
+      showError(error);
+      // Archived in another tab meanwhile: read-only, as when archiving from here fails.
+      if (describeArchiveError(error, tErrors).alreadyArchived) await showArchived();
+    },
   });
 
   /** The file is now archived: it turns read-only, and the list and this page are read again. */

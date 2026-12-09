@@ -214,6 +214,31 @@ test('le menu latéral et le retour du navigateur demandent aussi confirmation',
   await expect(page).toHaveURL('/employees');
 });
 
+test('après un retour sur un formulaire redevenu intact, une nouvelle saisie reste protégée', async ({
+  page,
+  db,
+}) => {
+  await signUp(page, db, 'garde-retour-intact@boulangerie-martin.fr');
+  await page.goto('/employees');
+  await page.getByRole('link', { name: text.list.add }).click();
+  await expect(page).toHaveURL('/employees/new');
+  const lastName = page.getByLabel(form.lastName, { exact: true });
+
+  // A first dirty period, undone: Back only consumes the guard's extra history entry.
+  await lastName.fill('Durand');
+  await lastName.fill('');
+  await page.goBack();
+  await expect(page).toHaveURL('/employees/new');
+
+  const dialog = page.getByRole('alertdialog', { name: form.leave.title });
+  await lastName.fill('Martin');
+  await page.goBack();
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL('/employees/new');
+  await dialog.getByRole('button', { name: form.leave.stay }).click();
+  await expect(lastName).toHaveValue('Martin');
+});
+
 test('après un enregistrement, le retour du navigateur montre les valeurs enregistrées', async ({
   page,
   db,
