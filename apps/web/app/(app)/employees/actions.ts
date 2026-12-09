@@ -4,14 +4,20 @@
  * Employee list calls, run on the Next server: the browser never calls the API directly. The API
  * validates the query (`EmployeeListQuerySchema`) and scopes it to the session's company.
  */
-import { EmployeeListQuerySchema, type EmployeeListResponse } from '@payli/contracts';
+import {
+  EmployeeListQuerySchema,
+  MeResponseSchema,
+  type EmployeeListResponse,
+} from '@payli/contracts';
 
 import type { ActionResult } from '@/app/(onboarding)/actions';
 import type { SerializedApiError } from '@/app/(auth)/actions';
 import { ApiClientError, unwrap } from '@/lib/api';
-import { createSessionApiClient } from '@/lib/session';
+import { createSessionApiClient, getSession } from '@/lib/session';
 
 export interface EmployeeListInput {
+  /** Company the list is shown for: it must still be the session's. */
+  companyId: string;
   /** Name searched, as typed; empty for the whole list. */
   q: string;
   page: number;
@@ -30,10 +36,20 @@ export async function listEmployees(
     page: fields.page,
     archived: typeof fields.archived === 'boolean' ? String(fields.archived) : fields.archived,
   });
-  if (!parsed.success) {
+  const company = MeResponseSchema.shape.companyId.safeParse(fields.companyId);
+  if (!parsed.success || !company.success) {
     return {
       ok: false,
       error: { status: 400, code: 'VALIDATION_ERROR', message: 'Invalid list query' },
+    };
+  }
+  // Another tab may have opened a session on another company since this list was rendered: its
+  // rows must not be cached under the company this list belongs to.
+  const session = await getSession();
+  if (session?.companyId !== company.data) {
+    return {
+      ok: false,
+      error: { status: 401, code: 'UNAUTHORIZED', message: 'Session changed' },
     };
   }
   const { q, page, archived } = parsed.data;

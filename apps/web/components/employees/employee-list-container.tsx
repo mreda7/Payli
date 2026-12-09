@@ -55,7 +55,10 @@ export function EmployeeListContainer({ companyId, page, archived }: EmployeeLis
     queryKey: queryKeys.employeeList({ companyId, q, page: queryPage, archived }),
     // Leaving a query aborts its signal, so a late answer never shows for the new one.
     queryFn: async ({ signal }) => {
-      const result = await abortable(listEmployees({ q, page: queryPage, archived }), signal);
+      const result = await abortable(
+        listEmployees({ companyId, q, page: queryPage, archived }),
+        signal,
+      );
       if (!result.ok) {
         const { status, code, message, details } = result.error;
         throw new ApiClientError(status, code, message, details);
@@ -63,7 +66,8 @@ export function EmployeeListContainer({ companyId, page, archived }: EmployeeLis
       // The filter and search the list answers: the empty state follows the list on screen.
       return { ...result.data, q, archived };
     },
-    // The previous list stays on screen while the next page, filter or search loads.
+    // The previous list stays on screen while the next page, filter or search loads (the page
+    // remounts this container for another company, so it never shows another company's rows).
     placeholderData: keepPreviousData,
   });
 

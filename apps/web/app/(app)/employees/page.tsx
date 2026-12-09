@@ -13,5 +13,14 @@ export default async function EmployeesPage({ searchParams }: EmployeesPageProps
   const session = await getSession();
   if (!session) redirect('/login');
   const { page, archived } = readEmployeeListParams(await searchParams);
-  return <EmployeeListContainer companyId={session.companyId} page={page} archived={archived} />;
+  return (
+    // Keyed by company: a session opened on another company (in another tab) starts a new list,
+    // never showing the previous company's rows while the new ones load.
+    <EmployeeListContainer
+      key={session.companyId}
+      companyId={session.companyId}
+      page={page}
+      archived={archived}
+    />
+  );
 }

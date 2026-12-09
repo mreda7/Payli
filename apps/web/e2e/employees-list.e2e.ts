@@ -272,3 +272,43 @@ test('un onglet resté ouvert ne montre pas la liste du compte précédent', asy
   await expect(page.getByText(text.empty.title)).toBeVisible();
   await expect(page.getByText('Durand')).toHaveCount(0);
 });
+
+test('après un changement de compte dans un autre onglet, le filtre ne garde pas les lignes précédentes', async ({
+  page,
+  context,
+  db,
+}) => {
+  // Company B, with no employee, signed out at once.
+  const other = 'filtre-onglet-b@boulangerie-martin.fr';
+  await signUp(page, db, other);
+  await page.goto('/');
+  await page.getByRole('button', { name: fr.nav.signOut }).click();
+  await expect(page).toHaveURL('/login');
+
+  // Company A opens its list in the first tab.
+  const email = 'filtre-onglet-a@boulangerie-martin.fr';
+  await signUp(page, db, email);
+  await seedEmployees(db, email, [{ lastName: 'Durand', firstName: 'Léa' }]);
+  await openList(page);
+  await expect(rows(page)).toHaveCount(1);
+
+  // In a second tab, A signs out and B signs in.
+  const tab = await context.newPage();
+  await tab.goto('/');
+  await tab.getByRole('button', { name: fr.nav.signOut }).click();
+  await tab.getByLabel(fr.auth.login.email).fill(other);
+  await tab.getByLabel(fr.auth.login.password, { exact: true }).fill('pain-au-levain-2026');
+  await tab.getByRole('button', { name: fr.auth.login.submit }).click();
+  await expect(tab.getByRole('heading', { level: 1, name: fr.home.title })).toBeVisible();
+  await tab.close();
+
+  // The first tab changes its filter; B's list answers slowly, A's rows never show meanwhile.
+  await page.route('**/employees**', async (route) => {
+    if (route.request().method() === 'POST') await new Promise((done) => setTimeout(done, 1_500));
+    await route.continue();
+  });
+  await page.getByRole('tab', { name: text.filter.archived }).click();
+  await expect(page).toHaveURL('/employees?archived=true');
+  await expect(page.getByText('Durand')).toHaveCount(0, { timeout: 1_000 });
+  await expect(page.getByText(text.empty.archived)).toBeVisible();
+});
