@@ -122,6 +122,9 @@
       "TOO_MANY_REQUESTS": "Trop de tentatives. Réessaie dans quelques instants.",
       "SERVICE_UNAVAILABLE": "Le service est momentanément indisponible. Réessaie dans un instant.",
       "LOOKUP_UNAVAILABLE": "La recherche d'entreprises est momentanément indisponible. Tu peux saisir les informations à la main.",
+      "SALARY_BELOW_SMIC": "Le salaire de base est inférieur au SMIC pour ces heures mensuelles.",
+      "EMPLOYEE_NIR_TAKEN": "Un salarié actif de l'entreprise a déjà ce numéro de sécurité sociale.",
+      "EMPLOYEE_ARCHIVED": "Ce salarié est archivé : sa fiche ne peut plus être modifiée.",
       "INTERNAL_ERROR": "Une erreur inattendue est survenue. Réessaie dans un instant."
     },
     "validation": {
