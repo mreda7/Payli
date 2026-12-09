@@ -299,5 +299,52 @@
         "open": "ouvrir"
       }
     }
+  },
+  "employees": {
+    "list": {
+      "title": "Salariés",
+      "add": "Ajouter un salarié",
+      "filter": {
+        "label": "Afficher les salariés",
+        "active": "Actifs",
+        "archived": "Archivés"
+      }
+    },
+    "form": {
+      "createTitle": "Nouveau salarié",
+      "lastName": "Nom",
+      "firstName": "Prénom",
+      "nir": "Numéro de sécurité sociale (NIR)",
+      "birthDate": "Date de naissance",
+      "addressLine1": "Adresse",
+      "addressLine2": "Complément d'adresse",
+      "postalCode": "Code postal",
+      "city": "Ville",
+      "jobTitle": "Emploi",
+      "classification": "Classification",
+      "status": "Statut",
+      "statuses": {
+        "cadre": "Cadre",
+        "nonCadre": "Non-cadre"
+      },
+      "contractType": "Contrat",
+      "contractTypes": {
+        "cdi": "CDI",
+        "cdd": "CDD"
+      },
+      "hireDate": "Date d'entrée",
+      "exitDate": "Date de sortie",
+      "monthlyHours": "Heures mensuelles",
+      "baseSalary": "Salaire de base mensuel brut",
+      "pasRate": "Taux de prélèvement à la source",
+      "submit": "Enregistrer"
+    },
+    "archive": {
+      "action": "Archiver",
+      "title": "Archiver ce salarié ?",
+      "description": "Il n'apparaîtra plus dans tes salariés actifs. Sa fiche restera consultable dans les salariés archivés, mais tu ne pourras plus la modifier ni le remettre parmi les actifs.",
+      "cancel": "Annuler",
+      "confirm": "Archiver le salarié"
+    }
   }
 }
