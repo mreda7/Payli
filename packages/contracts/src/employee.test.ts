@@ -465,7 +465,7 @@ describe('EmployeeIdParamSchema', () => {
 
 describe('SalaryBelowSmicDetailsSchema', () => {
   it('carries the minimum salary, the hourly SMIC and the reference date', () => {
-    const details = { minimumSalary: 182_303, smicHourly: 1_202, referenceDate: '2026-12-01' };
+    const details = { minimumSalary: 182_303, smicHourly: 1_202, referenceDate: '2026-03-01' };
     expect(SalaryBelowSmicDetailsSchema.parse(details)).toEqual(details);
   });
 });
@@ -487,7 +487,7 @@ describe('safeguards on the read contracts', () => {
   });
 
   it('refuses a negative amount in the SMIC error details', () => {
-    const details = { minimumSalary: 189_739, smicHourly: 1_251, referenceDate: '2026-12-01' };
+    const details = { minimumSalary: 189_735, smicHourly: 1_251, referenceDate: '2026-12-01' };
     expect(SalaryBelowSmicDetailsSchema.parse(details)).toEqual(details);
     expect(issuesOf(SalaryBelowSmicDetailsSchema, { ...details, minimumSalary: -1 })).toEqual([
       { code: 'too_small', path: ['minimumSalary'] },
