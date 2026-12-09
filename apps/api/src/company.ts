@@ -26,16 +26,17 @@ import {
   type SavedOnboardingDraft,
 } from '@payli/contracts';
 import { schema } from '@payli/db';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { Hono } from 'hono';
 
 import { requireAuth, type Auth, type AuthEnv } from './auth.ts';
 import { createCompanyLookup, type CompanyLookup } from './company-lookup.ts';
 import { ApiError } from './errors.ts';
+import { isUniqueViolation, pgErrorCode } from './pg-errors.ts';
 import { validate } from './validation.ts';
 
-const { companies, companyHistory, companyOnboardingDrafts } = schema;
+const { companies, companyHistory, companyOnboardingDrafts, employees } = schema;
 
 type Database = PostgresJsDatabase<typeof schema>;
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -69,11 +70,19 @@ const REQUIRED_FIELDS = [
   'firstPayrollDate',
 ] as const satisfies readonly (keyof CompanyRow)[];
 
-/** Headcount computed from the employees: none can exist until M2 adds them. */
-const COMPUTED_HEADCOUNT = 0;
+/** Number of active (not archived) employees of the company. */
+function countActiveEmployees(db: Database | Transaction, companyId: string): Promise<number> {
+  return db.$count(
+    employees,
+    and(eq(employees.companyId, companyId), isNull(employees.archivedAt)),
+  );
+}
 
-/** A `companies` row as the `Company` contract. */
-export function toCompany(row: CompanyRow): Company {
+/**
+ * A `companies` row as the `Company` contract. The headcount is the override when set, zero
+ * included, else the number of active employees.
+ */
+export function toCompany(row: CompanyRow, activeEmployees: number): Company {
   return {
     id: row.id,
     legalName: row.legalName,
@@ -86,7 +95,7 @@ export function toCompany(row: CompanyRow): Company {
     idcc: row.idcc,
     atMpRate: row.atMpRate === null ? null : rateFromPercent(row.atMpRate),
     headcountOverride: row.headcountOverride,
-    headcount: row.headcountOverride ?? COMPUTED_HEADCOUNT,
+    headcount: row.headcountOverride ?? activeEmployees,
     firstPayrollDate: row.firstPayrollDate,
     onboardingComplete: REQUIRED_FIELDS.every((field) => row[field] !== null),
     updatedAt: row.updatedAt.toISOString(),
@@ -105,20 +114,6 @@ function toSavedDraft(row: DraftRow): SavedOnboardingDraft {
   return { ...draft, updatedAt: row.updatedAt.toISOString() };
 }
 
-/** Postgres error code of an error, whether raw or wrapped by Drizzle in `cause`. */
-function pgErrorCode(error: unknown): unknown {
-  for (let current = error; current instanceof Error; current = current.cause) {
-    const { code } = current as { code?: unknown };
-    if (code !== undefined) return code;
-  }
-  return undefined;
-}
-
-/** Postgres unique violation, whether raw or wrapped by Drizzle in `cause`. */
-function isUniqueViolation(error: unknown): boolean {
-  return pgErrorCode(error) === '23505';
-}
-
 /** Every user has a company (`users.company_id` is required): a missing one is a broken setup. */
 function companyNotFound(): never {
   throw new Error('Session company not found');
@@ -133,12 +128,10 @@ export function companyRoutes({
   return new Hono<AuthEnv>()
     .use(requireAuth(auth))
     .get('/', async (c) => {
-      const [row] = await db
-        .select()
-        .from(companies)
-        .where(eq(companies.id, c.get('companyId')));
+      const companyId = c.get('companyId');
+      const [row] = await db.select().from(companies).where(eq(companies.id, companyId));
       if (!row) companyNotFound();
-      return c.json(toCompany(row), 200);
+      return c.json(toCompany(row, await countActiveEmployees(db, companyId)), 200);
     })
     .get('/lookup', validate('query', CompanyLookupQuerySchema), async (c) => {
       const results = await companyLookup.search(c.get('userId'), c.req.valid('query').q);
@@ -177,7 +170,7 @@ export function companyRoutes({
       const userId = c.get('userId');
       const columns = toColumns(c.req.valid('json'));
       try {
-        const row = await db.transaction(async (tx) => {
+        const company = await db.transaction(async (tx) => {
           // Locks the row: two concurrent changes are recorded one after the other.
           const [previous] = await tx
             .select()
@@ -197,9 +190,9 @@ export function companyRoutes({
           await tx
             .delete(companyOnboardingDrafts)
             .where(eq(companyOnboardingDrafts.companyId, companyId));
-          return updated ?? companyNotFound();
+          return toCompany(updated ?? companyNotFound(), await countActiveEmployees(tx, companyId));
         });
-        return c.json(toCompany(row), 200);
+        return c.json(company, 200);
       } catch (error) {
         // `siret` is the only unique column written here.
         if (isUniqueViolation(error)) {

@@ -4,6 +4,7 @@
  */
 import type { MeResponse } from '@payli/contracts';
 import { cookies } from 'next/headers';
+import { cache } from 'react';
 
 import { ApiClientError, createApiClient, unwrap } from './api';
 import { SESSION_COOKIE } from './session-cookie';
@@ -15,8 +16,11 @@ export async function createSessionApiClient() {
   return createApiClient(undefined, { headers: { cookie: cookieHeader } });
 }
 
-/** The current session, or null when there is none or it is no longer valid (401). */
-export async function getSession(): Promise<MeResponse | null> {
+/**
+ * The current session, or null when there is none or it is no longer valid (401). Read once per
+ * server render: the layout and the page share the same call.
+ */
+export const getSession = cache(async (): Promise<MeResponse | null> => {
   if (!(await cookies()).has(SESSION_COOKIE)) return null;
   const api = await createSessionApiClient();
   try {
@@ -25,7 +29,7 @@ export async function getSession(): Promise<MeResponse | null> {
     if (error instanceof ApiClientError && error.status === 401) return null;
     throw error;
   }
-}
+});
 
 /** Sets on the Next response the cookies the API set (only in Server Actions). */
 export async function relayCookies(response: Response): Promise<void> {

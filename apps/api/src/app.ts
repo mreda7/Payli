@@ -7,6 +7,7 @@ import { Hono } from 'hono';
 import { authRoutes, requireAuth, type Auth } from './auth.ts';
 import type { CompanyLookup } from './company-lookup.ts';
 import { companyRoutes, type HasClosedCampaign } from './company.ts';
+import { employeeRoutes } from './employee.ts';
 import { ApiError, errorHandler, notFoundHandler } from './errors.ts';
 
 export interface AppDeps {
@@ -22,6 +23,8 @@ export interface AppDeps {
   hasClosedCampaign?: HasClosedCampaign;
   /** Public company directory search. Defaults to the DINUM API (`COMPANY_LOOKUP_BASE_URL`). */
   companyLookup?: CompanyLookup;
+  /** The clock of the employee routes. Defaults to the system time. */
+  now?: () => Date;
 }
 
 async function withTimeout(promise: Promise<void>, ms: number): Promise<void> {
@@ -45,6 +48,7 @@ export function createApp({
   healthTimeoutMs = 2_000,
   hasClosedCampaign,
   companyLookup,
+  now,
 }: AppDeps) {
   const app = new Hono();
   // Before the routes: traces each request (continuing the caller's trace from the
@@ -65,7 +69,8 @@ export function createApp({
     .get('/me', requireAuth(auth), (c) =>
       c.json({ userId: c.get('userId'), companyId: c.get('companyId') } satisfies MeResponse, 200),
     )
-    .route('/company', companyRoutes({ auth, db, hasClosedCampaign, companyLookup }));
+    .route('/company', companyRoutes({ auth, db, hasClosedCampaign, companyLookup }))
+    .route('/employees', employeeRoutes({ auth, db, now }));
 
   routes.onError(errorHandler);
   routes.notFound(notFoundHandler);
