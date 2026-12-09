@@ -22,7 +22,7 @@
 import { z } from 'zod';
 
 import { PostalCodeSchema } from './company.ts';
-import { RATE_SCALE } from './money.ts';
+import { CentsSchema, RATE_SCALE, RateSchema } from './money.ts';
 
 /** Format of the database constraint `employees_nir_format`. */
 const NIR_PATTERN = /^[0-9]{5}(2A|2B|[0-9]{2})[0-9]{8}$/;
@@ -58,7 +58,10 @@ export const MAX_MONTHLY_HOURS = 22_750;
 export const MonthlyHoursSchema = z.int().min(1).max(MAX_MONTHLY_HOURS);
 
 /** Withholding tax rate (taux PAS), a `Rate` in millionths from 0 % to 100 %. */
-export const PasRateSchema = z.int().min(0).max(RATE_SCALE).brand<'Rate'>();
+export const PasRateSchema = RateSchema.min(0).max(RATE_SCALE);
+
+/** A non-negative amount in cents. */
+const AmountSchema = CentsSchema.min(0);
 
 export const EmployeeStatusSchema = z.enum(['cadre', 'non_cadre']);
 export type EmployeeStatus = z.infer<typeof EmployeeStatusSchema>;
@@ -118,7 +121,7 @@ const EmployeeFieldsSchema = z.object({
   exitDate: z.iso.date().nullable().default(null),
   monthlyHours: MonthlyHoursSchema.default(DEFAULT_MONTHLY_HOURS),
   /** Gross monthly base salary (`Cents`). The SMIC rule is checked by the API. */
-  baseSalary: z.int().min(0).brand<'Cents'>(),
+  baseSalary: AmountSchema,
   /** Null means the neutral rate. */
   pasRate: PasRateSchema.nullable().default(null),
 });
@@ -168,7 +171,10 @@ export const EmployeeListItemSchema = z.object({
   contractType: ContractTypeSchema,
   hireDate: z.iso.date(),
   exitDate: z.iso.date().nullable(),
-  maskedNir: z.string(),
+  // A full NIR has 13 digits or more: refusing more than 7 keeps one from slipping through.
+  maskedNir: z.string().refine((value) => (value.match(/\d/g) ?? []).length <= 7, {
+    error: 'Masked NIR must not carry the full number',
+  }),
   archivedAt: TimestampSchema.nullable(),
 });
 export type EmployeeListItem = z.infer<typeof EmployeeListItemSchema>;
@@ -206,9 +212,9 @@ export const EmployeeIdParamSchema = z.object({ id: z.uuid() });
 /** `details` of a `422 SALARY_BELOW_SMIC`: the minimum the base salary must reach. */
 export const SalaryBelowSmicDetailsSchema = z.object({
   /** SMIC monthly salary for the employee's hours (`Cents`). */
-  minimumSalary: z.int().brand<'Cents'>(),
+  minimumSalary: AmountSchema,
   /** Hourly SMIC in effect (`Cents`). */
-  smicHourly: z.int().brand<'Cents'>(),
+  smicHourly: AmountSchema,
   /** Date the SMIC was read at. */
   referenceDate: z.iso.date(),
 });

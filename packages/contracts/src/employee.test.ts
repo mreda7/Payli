@@ -478,3 +478,22 @@ describe('ApiErrorCodeSchema', () => {
     },
   );
 });
+
+describe('safeguards on the read contracts', () => {
+  it('refuses a maskedNir that carries the full NIR', () => {
+    expect(issuesOf(EmployeeListItemSchema, { ...listItem, maskedNir: VALID_NIR })).toEqual([
+      { code: 'custom', path: ['maskedNir'] },
+    ]);
+  });
+
+  it('refuses a negative amount in the SMIC error details', () => {
+    const details = { minimumSalary: 189_739, smicHourly: 1_251, referenceDate: '2026-12-01' };
+    expect(SalaryBelowSmicDetailsSchema.parse(details)).toEqual(details);
+    expect(issuesOf(SalaryBelowSmicDetailsSchema, { ...details, minimumSalary: -1 })).toEqual([
+      { code: 'too_small', path: ['minimumSalary'] },
+    ]);
+    expect(issuesOf(SalaryBelowSmicDetailsSchema, { ...details, smicHourly: -1 })).toEqual([
+      { code: 'too_small', path: ['smicHourly'] },
+    ]);
+  });
+});
