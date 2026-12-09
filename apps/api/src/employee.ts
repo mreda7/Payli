@@ -179,14 +179,20 @@ export function employeeRoutes({ auth, db, now = () => new Date() }: EmployeeDep
       }
       const where = and(...filters);
       try {
-        const rows = await db
-          .select()
-          .from(employees)
-          .where(where)
-          .orderBy(asc(employees.lastName), asc(employees.firstName), asc(employees.id))
-          .limit(EMPLOYEE_PAGE_SIZE)
-          .offset((page - 1) * EMPLOYEE_PAGE_SIZE);
-        const total = await db.$count(employees, where);
+        // One snapshot: the total matches the page even while employees are being written.
+        const { rows, total } = await db.transaction(
+          async (tx) => ({
+            rows: await tx
+              .select()
+              .from(employees)
+              .where(where)
+              .orderBy(asc(employees.lastName), asc(employees.firstName), asc(employees.id))
+              .limit(EMPLOYEE_PAGE_SIZE)
+              .offset((page - 1) * EMPLOYEE_PAGE_SIZE),
+            total: await tx.$count(employees, where),
+          }),
+          { isolationLevel: 'repeatable read', accessMode: 'read only' },
+        );
         return c.json(
           {
             items: rows.map(toListItem),

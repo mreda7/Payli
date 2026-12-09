@@ -661,6 +661,24 @@ describe('mapper', () => {
     expect(toEmployee({ ...row, ...columns }).pasRate).toBe(pasRate);
   });
 
+  it.each([
+    [71_234, '7.1234'],
+    [1, '0.0001'],
+    [1_000_000, '100.0000'],
+  ])('round-trips the PAS rate %i to the ten-thousandth of a percent as %s', (pasRate, numeric) => {
+    const columns = toEmployeeColumns(EmployeeInputSchema.parse({ ...VALID_INPUT, pasRate }));
+
+    expect(columns.pasRate).toBe(numeric);
+    expect(toEmployee({ ...row, ...columns }).pasRate).toBe(pasRate);
+  });
+
+  it('maps a base salary of 0 to baseSalaryCents and back', () => {
+    const columns = toEmployeeColumns(EmployeeInputSchema.parse({ ...VALID_INPUT, baseSalary: 0 }));
+
+    expect(columns.baseSalaryCents).toBe(0);
+    expect(toEmployee({ ...row, ...columns }).baseSalary).toBe(0);
+  });
+
   it('maps the base salary to baseSalaryCents and back', () => {
     const columns = toEmployeeColumns(EmployeeInputSchema.parse(VALID_INPUT));
 
