@@ -24,7 +24,7 @@ Toute la plomberie GitHub passe par `.claude/skills/coderabbit/scripts/coderabbi
 ### Étape 0 : Contexte (une fois)
 1. `.claude/skills/coderabbit/scripts/coderabbit.sh state <pr>` : branche de tête, état de la PR, statut du check CodeRabbit. Si la PR est mergée ou fermée, arrête-toi. Si tu n'es pas sur sa branche, fais `git switch <headRefName>` (ou travaille dans son worktree) puis `git pull --ff-only`.
 2. Lis `AGENTS.md` à la racine et celui des dossiers touchés par la PR (`apps/api/AGENTS.md`, `apps/web/AGENTS.md`), les grilles de revue `docs/agents/review-*.md` qui s'appliquent aux fichiers modifiés, puis les `path_instructions` de `.coderabbit.yaml` : CodeRabbit lit ces fichiers comme directives de code, ils sont donc la grille pour juger ses commentaires. Lis aussi `.claude/shared/common-rules.md` (**Règles de livraison** : taille de la PR, format des commits, pushes).
-3. Lis la PR : `gh pr view <pr> --json title,body` et `gh pr diff <pr>`. Si le titre contient un identifiant Linear (ex. `BON-16`), lis l'issue via le MCP `linear` : ses critères d'acceptation délimitent le périmètre.
+3. Lis la PR : `gh pr view <pr> --json title,body` et `gh pr diff <pr>`. Si le titre contient un identifiant Linear (ex. `BON-16`), lis l'issue via le MCP `linear` : ses critères d'acceptation délimitent le périmètre. **Session sans Linear** (`/implement`, Étape 1, point 1) : prends-la dans le prompt système, sans appel au MCP `linear`.
 4. Note le scope du titre de la PR (ex. `M0-US1-T1`) et l'identifiant Linear : ils servent aux commits de correction.
 
 ---

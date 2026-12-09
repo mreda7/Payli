@@ -70,7 +70,7 @@ Tickets : BON-168, BON-170.
 ### D6. Lire en parallèle, écrire en série
 
 - `/review` lance en parallèle les relecteurs utiles selon les fichiers modifiés.
-- Un agrégateur supprime les doublons et garde seulement les constats prouvés. Trois preuves sont acceptées : une reproduction, un test qui échoue, ou un raisonnement sur le code qui cite `fichier:ligne` et montre le défaut (ex. une requête sans filtre `companyId`). Un constat sans aucune de ces preuves est écarté.
+- Un agrégateur supprime les doublons et garde seulement les constats prouvés. Trois preuves sont acceptées : une reproduction, un test qui échoue, ou un raisonnement sur le code qui cite `fichier:ligne` et montre le défaut (ex. une requête sans filtre `companyId`). Un constat sans aucune de ces preuves est écarté. En relecture de spec (avant l'arrêt 1, sans code), la preuve est une citation : la phrase du ticket ou de la source officielle en cause ; pour un manque, la règle ou le point de grille qui exige l'information et la section du ticket où elle devrait figurer.
 - Un seul agent corrige, en une passe, puis revue de ce qui a changé : 3 tours au maximum.
 
 **Pourquoi :** les relectures sont indépendantes ; les corrections en parallèle entrent en conflit ; sans agrégateur, plusieurs relecteurs produisent surtout du bruit. Ticket : BON-171.
