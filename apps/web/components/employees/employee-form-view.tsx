@@ -4,9 +4,19 @@ import type { ContractType, EmployeeStatus } from '@payli/contracts';
 import { Archive, ChevronLeft, CircleAlert, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -36,6 +46,10 @@ export interface EmployeeFormViewProps {
   focusRequest?: EmployeeFocusRequest | undefined;
   isSaving: boolean;
   onSubmit: () => void;
+  /** The form differs from the file it opened with: leaving it asks first. */
+  isDirty: boolean;
+  /** Leaves the form for the list, after the user confirmed. */
+  onLeave: () => void;
 }
 
 type FieldProps = Pick<EmployeeFormViewProps, 'values' | 'onFieldChange' | 'errors'> & {
@@ -171,7 +185,7 @@ function ChoiceField<T extends string>({
     <FieldShell
       id={id}
       label={
-        <span id={`${id}-label`} className="text-sm font-medium">
+        <span id={`${id}-label`} className="text-md font-medium">
           {label}
         </span>
       }
@@ -197,6 +211,7 @@ function ChoiceField<T extends string>({
               'flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2 text-sm transition-colors has-data-checked:border-primary has-data-checked:bg-primary/5 sm:min-h-10',
               !disabled && 'cursor-pointer hover:bg-muted',
               error && 'border-destructive',
+              disabled && 'opacity-50',
             )}
           >
             <RadioGroupItem value={option.value} />
@@ -227,9 +242,18 @@ export function EmployeeFormView({
   focusRequest,
   isSaving,
   onSubmit,
+  isDirty,
+  onLeave,
 }: EmployeeFormViewProps) {
   const t = useTranslations('employees.form');
   const formRef = useRef<HTMLFormElement>(null);
+  const [isLeaving, setIsLeaving] = useState(false);
+  // Back and Cancel stay links; with unsaved changes they ask before leaving.
+  const confirmLeave = (event: MouseEvent) => {
+    if (!isDirty) return;
+    event.preventDefault();
+    setIsLeaving(true);
+  };
   const fieldProps: FieldProps = { values, onFieldChange, errors, disabled: isArchived };
 
   useEffect(() => {
@@ -256,6 +280,7 @@ export function EmployeeFormView({
       <div className="flex max-w-2xl flex-col gap-3">
         <Link
           href="/employees"
+          onClick={confirmLeave}
           className={cn(
             buttonVariants({ variant: 'ghost', size: 'sm' }),
             '-ml-2 self-start text-muted-foreground',
@@ -384,6 +409,7 @@ export function EmployeeFormView({
                 {...fieldProps}
                 field="classification"
                 label={t('classification')}
+                hint={t('hints.classification')}
                 optional
                 maxLength={100}
               />
@@ -444,6 +470,7 @@ export function EmployeeFormView({
             <div className="flex flex-col-reverse gap-2 border-t pt-6 sm:flex-row sm:justify-end">
               <Link
                 href="/employees"
+                onClick={confirmLeave}
                 className={cn(buttonVariants({ variant: 'outline' }), 'h-11 sm:h-10')}
               >
                 {t('cancel')}
@@ -462,6 +489,19 @@ export function EmployeeFormView({
           )}
         </form>
       </Card>
+
+      <AlertDialog open={isLeaving} onOpenChange={setIsLeaving}>
+        <AlertDialogContent className="rounded-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('leave.title')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('leave.description')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('leave.stay')}</AlertDialogCancel>
+            <AlertDialogAction onClick={onLeave}>{t('leave.confirm')}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

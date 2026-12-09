@@ -212,3 +212,34 @@ describe('employeeFormValues', () => {
     );
   });
 });
+
+describe('conversion edge cases', () => {
+  it('reads an amount under one euro and refuses one of 11 digits', () => {
+    expect(parseEuros('0,05')).toBe(5);
+    expect(parseEuros('12345678901')).toBeNull();
+  });
+
+  it.each([
+    [5, 0, '0,05', '0'],
+    [189_735, 1_000_000, '1897,35', '100'],
+  ])(
+    'writes back a salary of %i cents and a PAS rate of %i, read again unchanged',
+    (baseSalary, pasRate, salaryText, rateText) => {
+      const employee = {
+        ...EmployeeInputSchema.parse(toEmployeeInput(values)),
+        baseSalary,
+        pasRate,
+        id: '00000000-0000-4000-8000-000000000000',
+        archivedAt: null,
+        createdAt: '2026-12-09T10:00:00.000Z',
+        updatedAt: '2026-12-09T10:00:00.000Z',
+      } as Employee;
+      const typed = employeeFormValues(employee);
+      expect(typed).toMatchObject({ baseSalary: salaryText, pasRate: rateText });
+      expect(EmployeeInputSchema.parse(toEmployeeInput(typed))).toMatchObject({
+        baseSalary,
+        pasRate,
+      });
+    },
+  );
+});

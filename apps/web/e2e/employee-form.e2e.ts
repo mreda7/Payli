@@ -150,3 +150,39 @@ test('une fiche inconnue répond par la page introuvable', async ({ page, db }) 
 
   expect(response?.status()).toBe(404);
 });
+
+test('quitter un formulaire modifié demande confirmation', async ({ page, db }) => {
+  await signUp(page, db, 'quitter@boulangerie-martin.fr');
+  await page.goto('/employees/new');
+
+  // An untouched form leaves at once.
+  await page.getByRole('link', { name: form.cancel }).click();
+  await expect(page).toHaveURL('/employees');
+
+  await page.goto('/employees/new');
+  await page.getByLabel(form.lastName, { exact: true }).fill('Durand');
+  await page.getByRole('link', { name: form.back }).click();
+  const dialog = page.getByRole('alertdialog', { name: form.leave.title });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: form.leave.stay }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL('/employees/new');
+  await expect(page.getByLabel(form.lastName, { exact: true })).toHaveValue('Durand');
+
+  await page.getByRole('link', { name: form.cancel }).click();
+  await page
+    .getByRole('alertdialog', { name: form.leave.title })
+    .getByRole('button', { name: form.leave.confirm })
+    .click();
+  await expect(page).toHaveURL('/employees');
+});
+
+test('une fiche inconnue affiche une page introuvable en français', async ({ page, db }) => {
+  await signUp(page, db, 'introuvable@boulangerie-martin.fr');
+
+  await page.goto('/employees/00000000-0000-4000-8000-000000000000');
+
+  await expect(page.getByRole('heading', { level: 1, name: text.notFound.title })).toBeVisible();
+  await page.getByRole('link', { name: text.notFound.back }).click();
+  await expect(page).toHaveURL('/employees');
+});

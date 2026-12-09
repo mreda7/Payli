@@ -4,6 +4,7 @@
  * `employee-form.test.ts`. No amount is computed here: digits are only moved around.
  */
 import {
+  DEFAULT_MONTHLY_HOURS,
   EmployeeInputSchema,
   SalaryBelowSmicDetailsSchema,
   rateToPercent,
@@ -45,6 +46,14 @@ export interface EmployeeFormValues {
 
 export type EmployeeField = keyof EmployeeFormValues;
 
+/** Hundredths as typed text: `189735` → `1897,35`; `,00` dropped when `trimZeros`. */
+function hundredthsText(value: number, trimZeros = false): string {
+  const digits = String(value).padStart(3, '0');
+  const decimals = digits.slice(-2);
+  const units = digits.slice(0, -2);
+  return trimZeros && decimals === '00' ? units : `${units},${decimals}`;
+}
+
 export const EMPTY_EMPLOYEE_VALUES: EmployeeFormValues = {
   lastName: '',
   firstName: '',
@@ -60,8 +69,8 @@ export const EMPTY_EMPLOYEE_VALUES: EmployeeFormValues = {
   contractType: '',
   hireDate: '',
   exitDate: '',
-  // The legal full-time month, as typed.
-  monthlyHours: '151,67',
+  // The legal full-time month of the contract, as typed: `151,67`.
+  monthlyHours: hundredthsText(DEFAULT_MONTHLY_HOURS, true),
   baseSalary: '',
   pasRate: '',
 };
@@ -256,14 +265,6 @@ export function describeEmployeeError(
   // An issue on the whole body (`path: []`) is stored under "" and matches no input.
   const hasFieldError = Object.keys(fields).some((key) => key !== '');
   return hasFieldError ? { fields } : { message, fields };
-}
-
-/** Hundredths as typed text: `189735` → `1897,35`; `,00` dropped when `trimZeros`. */
-function hundredthsText(value: number, trimZeros = false): string {
-  const digits = String(value).padStart(3, '0');
-  const decimals = digits.slice(-2);
-  const units = digits.slice(0, -2);
-  return trimZeros && decimals === '00' ? units : `${units},${decimals}`;
 }
 
 /** An employee file written back as the text the form shows, read again unchanged. */

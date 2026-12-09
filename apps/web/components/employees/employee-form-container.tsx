@@ -4,7 +4,7 @@ import type { Employee, ParsedEmployeeInput } from '@payli/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { createEmployee, updateEmployee } from '@/app/(app)/employees/actions';
 import {
@@ -34,9 +34,10 @@ export function EmployeeFormContainer({ employee }: EmployeeFormContainerProps) 
   const locale = useLocale();
   const tErrors = useTranslations('errors');
   const tEmployee = useTranslations('employees.form.errors');
-  const [values, setValues] = useState(() =>
+  const [initialValues] = useState(() =>
     employee ? employeeFormValues(employee) : EMPTY_EMPLOYEE_VALUES,
   );
+  const [values, setValues] = useState(initialValues);
   const [formError, setFormError] = useState<EmployeeFormError>({ fields: {} });
   const [focusRequest, setFocusRequest] = useState<EmployeeFocusRequest>();
 
@@ -65,6 +66,21 @@ export function EmployeeFormContainer({ employee }: EmployeeFormContainerProps) 
     onError: showError,
   });
 
+  const isDirty =
+    !save.isSuccess &&
+    (Object.keys(values) as EmployeeField[]).some((key) => values[key] !== initialValues[key]);
+  // Closing or reloading the tab with unsaved changes asks the browser's confirmation.
+  useEffect(() => {
+    if (!isDirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+    };
+  }, [isDirty]);
+
   return (
     <EmployeeFormView
       employeeName={employee ? `${employee.firstName} ${employee.lastName}` : undefined}
@@ -85,6 +101,10 @@ export function EmployeeFormContainer({ employee }: EmployeeFormContainerProps) 
       focusRequest={focusRequest}
       // Still saving while the list opens: the form is not sent twice.
       isSaving={save.isPending || save.isSuccess}
+      isDirty={isDirty}
+      onLeave={() => {
+        router.push('/employees');
+      }}
       onSubmit={() => {
         const result = validateEmployeeForm(values);
         if (!result.ok) {
